@@ -91,6 +91,7 @@
 #include <QWheelEvent>
 #include <QWidget>
 #include <QWindow>
+#include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Cryptography/SecretSeal.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
@@ -100,6 +101,8 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
+#include "CommonFramework/Panels/PanelDescriptor.h"
+#include "CommonFramework/Panels/PanelSession.h"
 #include "CommonFramework/PersistentSettings.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Logging/Logger.h"
@@ -109,6 +112,7 @@
 #include "CommonFramework/VideoPipeline/Backends/QCameraWorker.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonTools/StartupChecks/AudioInputCheck.h"
+#include "Integrations/ProgramTracker.h"
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_ButtonWatch.h"
@@ -130,6 +134,8 @@
 #include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_Embed.h"
+#include "AIPlaysAll_ErrorHelp.h"
+#include "AIPlaysAll_ErrorPictures.h"
 #include "AIPlaysAll_Favorites.h"
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_HardwareOverview.h"
@@ -142,10 +148,12 @@
 #include "AIPlaysAll_MacroSharePanel.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_NetConsoles.h"
+#include "AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_QtFaults.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
+#include "AIPlaysAll_SaveBackupPanel.h"
 #include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_RemotePlayChat.h"
 #include "AIPlaysAll_RemotePlayAudio.h"
@@ -883,6 +891,16 @@ public:
     virtual PlayNow playing() const{
         return PlayNow();
     }
+
+    //  ---- an AI agent (AIPlaysAll_PaMcpServer.h): AppView::picked_program()
+    //  and AppView::start_picked()
+    virtual QString picked_program() const{
+        return QString();
+    }
+    virtual StartPicked start_picked(Canvas& canvas){
+        (void)canvas;
+        return StartPicked::NOTHING;
+    }
 };
 
 struct Hit{
@@ -1312,6 +1330,21 @@ public:
     virtual void pick_program(int game, const QString& program) override;
     virtual void host(QWidget* content, int game, const QString& game_name, const QString& title) override;
     virtual void unhost(QWidget* content) override;
+    virtual QString picked_program() const override{
+        return m_page == nullptr || m_pending ? QString() : m_page->picked_program();
+    }
+    virtual StartPicked start_picked() override{
+        if (m_page == nullptr){
+            return StartPicked::NOTHING;
+        }
+        //  (What plays while another room is shown is closed from there.)
+        if (m_pending || (m_parked != nullptr && m_parked->plays())){
+            return StartPicked::BUSY;
+        }
+        const StartPicked done = m_page->start_picked(*this);
+        redraw();
+        return done;
+    }
     virtual bool hosting() const override{
         return m_hosting;
     }
@@ -6230,6 +6263,8 @@ std::atomic<bool> g_window_on_screen{true};
 QString g_test_missing_card;
 //  The phone that "does not let this computer in" (LiveInput::phone_missing()).
 bool g_test_no_phone = false;
+//  Another error on the card that is there.
+QString g_test_error;
 //  The board that "came loose" (ProgramsPage::board_away()).
 QString g_test_lost_board;
 //  And how far (ms) it is ahead of the clock, for a restart that waits.
@@ -7558,31 +7593,68 @@ void lane_icon(QPainter& painter, Lane lane, const QPointF& c, const QColor& col
     }
 }
 
-//  What to do when a program stopped because the console does not take the
-//  buttons of its board (AIPlaysAll_ButtonWatch.h). Empty: another error.
-QString no_buttons_advice(const QString& error){
-    if (error.contains(NOT_TAKEN_TEXT)){
-        return error.contains("paired")
-            ? T("The Switch sees the board, but does not take it as a controller. Open Controllers, then Change Grip/Order on the Switch, and wait until the board shows up. Slide the Joy-Cons off the console, turn off the other controllers and press Start again.")
-            : T("The Switch sees the board, but does not take it as a controller. On the Switch, open System Settings, then Controllers and Sensors, and turn on Pro Controller Wired Communication. Then unplug the USB cable between the board and the Switch, wait 10 seconds, plug it in again and press Start. If it is on already, another controller is probably player 1: slide the Joy-Cons off the console and turn off the other controllers.");
-    }
-    if (!error.contains(NO_BUTTONS_TEXT)){
-        return QString();
-    }
-    return error.contains("paired")
-        ? T("The console does not take the buttons of the board. Check that the console is on and that the board is paired with it, and press Start again.")
-        : T("The console does not take the buttons of the board. Check that the console is on. Unplug the USB cable between the board and the console, wait 10 seconds, plug it in again and press Start. On a Switch, Pro Controller Wired Communication has to be on.");
-}
+//  The steps of the help after an error (AIPlaysAll_ErrorHelp.h), with their
+//  numbers, in letters of one size.
+struct StepLines{
+    QFont font;
+    std::vector<QStringList> lines;
+    double pitch;       //  from one line to the next
+    double gap;         //  between two steps
+    double in;          //  the room for a number
+    double height;
 
-//  What to do when the board does not answer this computer any more
-//  (AIPlaysAll_ButtonWatch.h); empty: "error" is another one. "by_itself": the
-//  program starts again without a press of Start.
-QString board_lost_advice(const QString& error, bool by_itself = false){
-    if (!error.contains(BOARD_LOST_TEXT)){
-        return QString();
+    StepLines(const QStringList& steps, double width, int size)
+        : font(ui_font(size, 500))
+        , pitch(std::round(size * 1.32))
+        , gap(std::round(size * 0.55))
+        , in(steps.size() > 1 ? std::round(size * 2.0) : 0)     //  One step is no list.
+        , height(-gap)
+    {
+        for (const QString& step : steps){
+            lines.push_back(wrap_text(font, step, width - in));
+            height += (double)lines.back().size() * pitch + gap;
+        }
     }
-    const QString cable = T("The USB cable between the board and this computer came loose, or the board restarted. Check that cable: straight into the computer is better than into a hub.");
-    return by_itself ? cable : cable + " " + T("Press Start when the light Board is green again.");
+};
+bool steps_fit(const QStringList& steps, const QRectF& r, int size){
+    return StepLines(steps, r.width(), size).height <= r.height() + 0.5;
+}
+struct StepColors{
+    QColor words;
+    QColor disc;
+    QColor number;
+};
+//  In the first of the sizes in which they fit in "r". Returns whether all of
+//  them are there.
+bool draw_help_steps(QPainter& painter, const QStringList& steps, const QRectF& r, std::initializer_list<int> sizes, const StepColors& colors){
+    int size = 13;
+    for (int one : sizes){
+        size = one;
+        if (steps_fit(steps, r, size)){
+            break;
+        }
+    }
+    const StepLines shown(steps, r.width(), size);
+    const auto& [font, lines, pitch, gap, in, height] = shown;
+    const bool numbers = in > 0;
+    double y = r.top();
+    for (size_t c = 0; c < lines.size() && y + pitch <= r.bottom() + 0.5; c++){
+        if (numbers){
+            const double radius = in * 0.36;
+            const QPointF center(r.left() + radius, y + pitch / 2);
+            panel(painter, QRectF(center.x() - radius, center.y() - radius, 2 * radius, 2 * radius), radius, colors.disc);
+            draw_text_cy(painter, QString::number(c + 1), center.x(), center.y(), ui_font(radius * 1.25, 700), colors.number, Qt::AlignHCenter);
+        }
+        for (const QString& line : lines[c]){
+            if (y + pitch > r.bottom() + 0.5){
+                break;
+            }
+            draw_text_cy(painter, line, r.left() + in, y + pitch / 2, font, colors.words);
+            y += pitch;
+        }
+        y += gap;
+    }
+    return height <= r.height() + 0.5;
 }
 
 //  A check that is done, one that is still waiting, or one that failed.
@@ -7947,6 +8019,7 @@ public:
             report_on_github(canvas);
         }else if (id == "errcard:close"){
             m_error_card.clear();
+            m_error_picture = QImage();
             cancel_auto_restart();
         }else if (id == "runs"){
             if (canvas.app().runs){
@@ -8749,6 +8822,22 @@ protected:
         m_run_spans.push_back({m_clock, -1.0});
         canvas.set_focus_id("start");
     }
+    //  The same as the button Start, for an AI agent (AppView::start_picked()).
+    virtual QString picked_program() const override{
+        const HomeProgram* program = selected_program();
+        return m_run == RunState::NONE && program != nullptr && program->runs
+            ? m_game_name + ": " + program->name : QString();
+    }
+    virtual StartPicked start_picked(Canvas& canvas) override{
+        if (m_run != RunState::NONE && m_run != RunState::PLAYING){
+            return StartPicked::BUSY;
+        }
+        if (m_run == RunState::NONE && picked_program().isEmpty()){
+            return StartPicked::NOTHING;
+        }
+        activate(canvas, "start");
+        return m_run == RunState::STARTING ? StartPicked::STARTED : StartPicked::REFUSED;
+    }
     void stop_here(Canvas& canvas){
         if (m_run != RunState::RUNNING){
             return;
@@ -8892,6 +8981,10 @@ protected:
         //  Why it stopped, before the program and its error are gone.
         const QString error = canvas.app_error();
         m_not_started = m_run == RunState::STARTING && !error.isEmpty();
+        //  What the console showed then: the card shows it when something was
+        //  wrong in the game. Only kept here, until the card is closed.
+        m_error_picture = error.isEmpty() || !m_input.has_picture() || m_input.picture().isNull() ? QImage()
+            : m_input.picture().scaled(QSize(960, 960), Qt::KeepAspectRatio, Qt::SmoothTransformation);
         //  The keyboard is the page's again, and the console lets go of
         //  what it held (before it is closed).
         if (m_keys_given && canvas.hosting_run_here() && canvas.app().program_keyboard){
@@ -11960,75 +12053,6 @@ protected:
     //  A line of the log as the page shows it: without "[Console 0]: " in
     //  front (there is one console on this page; the tool tip and the log
     //  file keep it).
-public:
-    //  What an error means for you and what to do, in plain words, for the
-    //  errors that come most (from the testers' logs); otherwise in general.
-    //  Public for the setup test.
-    static QString error_advice(const QString& error){
-        if (error.contains(missing_card_advice())){
-            return missing_card_advice();
-        }
-        if (phone_waits_for_person(error)){
-            return phone_permission_advice() + " " + T("Then press Start again.");
-        }
-        const QString e = error.toLower();
-        const QString no_buttons = no_buttons_advice(error);
-        if (!no_buttons.isEmpty()){
-            return no_buttons;
-        }
-        //  PokemonFRLG_HardReset.cpp.
-        if (e.contains("rng program only works on a nintendo switch")){
-            return T("This program counts in the times of a real Switch, so it cannot play in an emulator. Choose another program there. Does the game run on a Switch? Then set Device in the Game Settings to Nintendo Switch 1 and 2.");
-        }
-        const QString board_lost = board_lost_advice(error);
-        if (!board_lost.isEmpty()){
-            return board_lost;
-        }
-        if (e.contains("home menu")){
-            //  Of a game that also runs in an emulator: the card shows only the
-            //  first two lines of the error, not what it says of that.
-            if (e.contains("gba emulator")){
-                return T("The Home menu of the Switch was not found. Check the picture and the Board light. In an emulator: set Device in the Game Settings to GBA Emulator.");
-            }
-            return T("The program could not find the Home menu of the Switch. Check that the picture shows the Switch and that the Board light is green, then press Start again.");
-        }
-        if (e.contains("overworld")){
-            return T("The program did not see the game where it expected it: perhaps a menu or a battle was open. Go back to walking around in the game and press Start again.");
-        }
-        if (e.contains("does not move") || e.contains("did not move")){
-            return T("The player did not get where the route expected: something was in the way. Press Start: the story goes on from the last save.");
-        }
-        if (e.contains("cannot reach the phone")){
-            return T("The phone on USB could not be reached. Check that it is plugged into this computer, unlocked, and with USB debugging on.");
-        }
-        if (e.contains("built-in mgba gives no sound")){
-            return T("The built-in mGBA has no sound, and this program listens for the shiny sound. Play on a console, or in mGBA itself with its sound as the Audio Input.");
-        }
-        //  Before the words "board" and "capture" below: these errors have
-        //  them too, but nothing is wrong with the board or the picture.
-        if (e.contains("no sound comes in")){
-            return T("No sound of the game came in, and this program listens for it. Check that the sound of the capture card is chosen and that the console sends its sound over HDMI. When the Audio light is green, press Start again.");
-        }
-        if (e.contains("port of the board does not open") && e.contains("is in use")){
-            return T("Another program uses the port of the board. Close it (for example the Arduino IDE, a 3D printer slicer or another AIPlaysAll), then press Start again.");
-        }
-        if (e.contains("port of the board does not open") && e.contains("may not use")){
-            return T("Your user may not use the port of the board yet. On Linux, add it once to the group that may (often \"dialout\"), log out and in again, then press Start.");
-        }
-        //  (Not a keyboard, or a step of a story such as "to_signboard".)
-        static const QRegularExpression board(QStringLiteral("\\bboards?\\b"));
-        if (e.contains("serial") || e.contains(board) || e.contains("microcontroller")){
-            return T("The board stopped answering. Unplug it, plug it in again and press Start.");
-        }
-        if (e.contains("black all over")){
-            return T("The picture is black. Check that the console is on and awake, and that its HDMI cable goes to the capture card, then press Start again.");
-        }
-        if (e.contains("video") || e.contains("capture") || e.contains("no picture")){
-            return T("The picture of the capture card stopped. Check its cable, and that no other program has the card.");
-        }
-        return T("The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for AI gives the log and the pictures for help.");
-    }
-protected:
     //  The phone did not let this computer in: the card asks to look at the
     //  phone. Not an error, so nothing to copy or to report.
     bool phone_card() const{
@@ -12040,7 +12064,70 @@ protected:
             ? T("Starts by itself as soon as the phone lets this computer in. Close this message to prevent it.")
             : T("The phone is there. Starts by itself in %1 s. Close this message to prevent it.").arg(left);
     }
+    //  What is wrong and what to do about it, in plain words (AIPlaysAll_ErrorHelp.h).
+    const ErrorHelp& help_now(){
+        const bool by_itself = m_restart_at_msec != 0;
+        const QString of = current_language_code() + (by_itself ? "|1|" : "|0|") + m_error_card;
+        if (of != m_help_of){
+            m_help = error_help(m_error_card, by_itself);
+            m_help_of = of;
+        }
+        return m_help;
+    }
+    //  The error itself, small, for who wants to look it up. Empty: the help says it already.
+    QString error_detail(){
+        if (help_now().own_words){
+            return QString();
+        }
+        //  What to do comes after the first empty line, or in the language of the interface.
+        return QString(m_error_card).remove(phone_permission_advice()).remove(missing_card_advice()).section("\n\n", 0, 0).simplified();
+    }
+    //  When it starts again by itself (AIPlaysAll_AutoRestart.h); empty: it does not.
+    QString restart_words() const{
+        if (m_restart_at_msec == 0){
+            return QString();
+        }
+        const qint64 left = std::max<qint64>(0, (m_restart_at_msec - restart_clock() + 999) / 1000);
+        return m_restart_on_phone ? phone_restart_text(left)
+            : m_restart_on_card && m_input.card_missing()
+            ? T("Starts again by itself as soon as %1, the capture card of this installation, is connected. Close this message to prevent it.").arg(m_input.missing_card())
+            : m_restart_board_away
+            ? T("Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.").arg(m_restart_board)
+            : m_resume_card || m_restart_on_card
+            ? T("Starts again by itself in %1 s, from the last save for a story program. Close this card to prevent it.").arg(left)
+            : T("Starts again by itself from the last save in %1 s. Close this card to prevent it.").arg(left);
+    }
+    QStringList steps_now(){
+        if (m_resume_card){
+            return {T("\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.")};
+        }
+        return help_now().steps;
+    }
+    //  Next to the steps: what the console showed, or a drawing.
+    void paint_help_picture(QPainter& painter, const QRectF& r, double a){
+        const double old = painter.opacity();
+        painter.setOpacity(old * a);
+        if (!help_now().in_game || m_error_picture.isNull()){
+            draw_help_picture(painter, r, help_now().picture);
+            painter.setOpacity(old);
+            return;
+        }
+        painter.save();
+        QPainterPath clip;
+        clip.addRoundedRect(r, 10, 10);
+        painter.setClipPath(clip, Qt::IntersectClip);
+        painter.fillRect(r, QColor(6, 6, 8));
+        //  All of it, also of a phone that stands up.
+        const QSizeF size = QSizeF(m_error_picture.size()).scaled(r.size(), Qt::KeepAspectRatio);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter.drawImage(QRectF(r.center().x() - size.width() / 2, r.center().y() - size.height() / 2, size.width(), size.height()), m_error_picture);
+        painter.restore();
+        painter.setOpacity(old);
+    }
     void paint_error_card(Canvas& canvas, QPainter& painter, double a){
+        if (!g_test_error.isEmpty()){
+            m_error_card = g_test_error;
+        }
         const QRectF card = m_video_rect.united(m_checks_rect);
         //  Blue for a start again after a crash or a restart of the computer
         //  (AIPlaysAll_Resume.h): nothing went wrong in the game.
@@ -12049,72 +12136,40 @@ protected:
         panel(painter, card, 26, with_alpha(QColor(24, 24, 27), 0.97 * a), with_alpha(edge, 0.9 * a), 2.0);
         const double x = card.left() + 28;
         const double w = card.width() - 56;
-        double y = card.top() + 26;
-        draw_text(painter, m_resume_card ? T("Going on where it was") : phone ? T("Look at your phone") : T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(edge, a));
-        y += 42;
-        const QFont error_font = ui_font(19, 500);
-        //  (What to do is not cut off: it comes below, error_advice().)
-        const QString error = phone ? QString(m_error_card).remove(phone_permission_advice()).trimmed()
-            : no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty()
-            ? QString(m_error_card).remove(error_advice(m_error_card)).trimmed()
-            : m_error_card.simplified().section(". ", 0, 0);
-        QStringList error_lines = wrap_text(error_font, error, w);
-        if (error_lines.size() > 2){
-            error_lines = error_lines.mid(0, 2);
-            error_lines.back() = QFontMetricsF(error_font).elidedText(error_lines.back() + QString(QChar(0x2026)), Qt::ElideRight, w);
+        double y = card.top() + 22;
+        const QFont title_font = ui_font(25, 700);
+        for (const QString& line : wrap_text(title_font, m_resume_card ? T("Going on where it was") : help_now().title, w)){
+            draw_text(painter, line, x, y, title_font, with_alpha(edge, a));
+            y += 33;
         }
-        for (const QString& line : error_lines){
-            draw_text(painter, line, x, y, error_font, white(0.6 * a));
-            y += 26;
-        }
-        y += 12;
-        const QFont text = ui_font(22, 500);
-        if (m_restart_at_msec != 0){
-            //  It starts again by itself (AIPlaysAll_AutoRestart.h).
-            const qint64 left = std::max<qint64>(0, (m_restart_at_msec - restart_clock() + 999) / 1000);
-            const QString restart = m_restart_on_phone ? phone_restart_text(left)
-                : m_restart_on_card && m_input.card_missing()
-                ? T("Starts again by itself as soon as %1, the capture card of this installation, is connected. Close this message to prevent it.").arg(m_input.missing_card())
-                : m_restart_board_away
-                ? T("Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.").arg(m_restart_board)
-                : m_resume_card || m_restart_on_card
-                ? T("Starts again by itself in %1 s, from the last save for a story program. Close this card to prevent it.").arg(left)
-                : T("Starts again by itself from the last save in %1 s. Close this card to prevent it.").arg(left);
-            for (const QString& line : wrap_text(text, restart, w)){
-                draw_text(painter, line, x, y, text, with_alpha(QColor(120, 190, 255), a));
-                y += 30;
+        y += 8;
+        const QString restart = restart_words();
+        if (!restart.isEmpty()){
+            const QFont font = ui_font(18, 600);
+            for (const QString& line : wrap_text(font, restart, w)){
+                draw_text(painter, line, x, y, font, with_alpha(QColor(120, 190, 255), a));
+                y += 25;
             }
             y += 8;
         }
-        const QString advice = m_resume_card
-            ? T("\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.")
-            : m_restart_on_card ? QString()     //  (What it waits for is said above.)
-            : m_restart_on_phone ? phone_permission_advice()
-            : m_restart_at_msec != 0 && !board_lost_advice(m_error_card).isEmpty()
-            ? board_lost_advice(m_error_card, true)
-            : error_advice(m_error_card);
-        //  Smaller letters for an advice that does not fit: the card of the
-        //  classic layout is small, and what to do was cut off without a sign.
-        QFont advice_font = text;
-        QStringList advice_lines;
-        double line_height = 30;
-        for (int size : {22, 19, 17, 15}){
-            advice_font = ui_font(size, 500);
-            advice_lines = wrap_text(advice_font, advice, w);
-            line_height = std::round(size * 1.36);
-            m_card_whole = y + (double)(advice_lines.size() - 1) * line_height <= card.bottom() - 90;
-            if (m_card_whole){
-                break;
-            }
-        }
-        for (const QString& line : advice_lines){
-            if (y > card.bottom() - 90){
-                break;
-            }
-            draw_text(painter, line, x, y, advice_font, white(0.92 * a));
-            y += line_height;
-        }
         const double by = card.bottom() - 74;
+        //  The error itself, on one line above the buttons.
+        const QFont small_font = ui_font(14, 500);
+        const QString detail = m_resume_card ? m_error_card : error_detail();
+        const double bottom = by - 10 - (detail.isEmpty() ? 0 : 24);
+        if (!detail.isEmpty()){
+            draw_text(painter, QFontMetricsF(small_font).elidedText(detail, Qt::ElideRight, w), x, bottom + 4, small_font, white(0.5 * a));
+        }
+        //  What to do is never cut off: smaller letters, or no picture, when
+        //  the card of this layout is too small for it.
+        const StepColors colors{white(0.94 * a), with_alpha(edge, 0.9 * a), with_alpha(QColor(24, 24, 27), a)};
+        const QStringList steps = steps_now();
+        const double picture_w = m_resume_card ? 0 : std::min({260.0, w * 0.36, (bottom - y) * HELP_PICTURE_RATIO});
+        const bool picture = picture_w >= 150 && steps_fit(steps, QRectF(x, y, w - picture_w - 24, bottom - y), 16);
+        if (picture){
+            paint_help_picture(painter, QRectF(x + w - picture_w, y, picture_w, picture_w / HELP_PICTURE_RATIO), a);
+        }
+        m_card_whole = draw_help_steps(painter, steps, QRectF(x, y, w - (picture ? picture_w + 24 : 0), bottom - y), {21, 19, 18, 17, 16, 15, 14, 13}, colors);
         if (phone){
             draw_button(canvas, painter, "errcard:close", T("Close"), x - 4, by, ButtonKind::PRIMARY, a);
             return;
@@ -12153,6 +12208,10 @@ protected:
     std::vector<QString> m_line_tips;   //  The lines of the log on the page, whole (tip()).
     QString m_error_card;               //  The error the last run here stopped with, until closed.
     bool m_not_started = false;             //  It did not start at all: a choice is missing, say.
+    QImage m_error_picture;             //  What the console showed then.
+    //  The help for it, as help_now() made it last.
+    ErrorHelp m_help;
+    QString m_help_of;
     QString m_health_tip;               //  The run health line, whole.
     const HomeGame* m_game_info;
     QString m_game_name;
@@ -15455,11 +15514,11 @@ const NetSpec& net_spec(const QString& route, const QString& console){
         "On the 3DS",
         {
             {"The 3DS or 2DS needs Luma3DS. Skip this page for the games of the DS, or if boards are built in.", nullptr},
-            {"Open the Rosalina menu (L, DOWN and SELECT together), choose Miscellaneous options, \"Start InputRedirection\", and note the address at the top right of the menu.", nullptr},
+            {"Open the Rosalina menu (L, DOWN and SELECT together), choose Miscellaneous options, \"Start InputRedirection\", and note the address at the top right of the menu. Then close the menu with B: no picture comes while it is open.", nullptr},
             {"For the picture: on a New 3DS or New 2DS start NTR-HR with BootNTR Selector. On an older 3DS or 2DS start ChirunoMod, open the game, and do step 2 again. Only Shiny RNG or Trainer ID RNG? Skip this step: they need no picture.", nullptr},
             {"Type the address here (numbers, like 192.168.1.70) and test the connection. When Windows asks, allow AIPlaysAll on the network: the pictures come in on UDP port 8001.", nullptr},
         },
-        "Keep the 3DS near the router. A press takes a few milliseconds. A New 3DS or New 2DS sends 40 to 60 pictures a second, an older one only a few.",
+        "Keep the 3DS near the router. An older 3DS or 2DS sends only 1 to 2 pictures a second of each screen (measured on a 2DS with ChirunoMod). A New 3DS or New 2DS sends 40 to 60, says the maker of NTR-HR. A press takes a few milliseconds, but shows only in the next picture.",
         false,
     };
     //  A Switch with custom firmware and sys-botbase 3: no board, the
@@ -21650,8 +21709,10 @@ void test_phone_permission(Checker& checker, const QString& folder, const SetupR
         checker.check(ink.over.isEmpty(), QString("the card about the phone in ") + code + ": texts over each other: " + ink.over.join("; "));
         checker.check(!new_look || !(words.contains("adb") || words.contains("exception") || words.contains("UserSetupError")),
             QString("what happens says nothing of an error in ") + code + ": " + words);
+        const QStringList todo = error_help(phone_permission_advice()).steps;
         checker.check(
-            new_look ? words.contains(phone_permission_advice().remove(' ')) && words.contains(T("Look at your phone").remove(' ')) : canvas.page_state().contains(";card=whole;"),
+            canvas.page_state().contains(";card=whole;") && words.contains(T("Look at your phone").remove(' ')) &&
+                std::all_of(todo.begin(), todo.end(), [&](const QString& step){ return words.contains(QString(step).remove(' ')); }),
             QString("the card about the phone says all that has to be done in ") + code
         );
         save(canvas, folder, name + "-" + code);
@@ -21707,6 +21768,121 @@ void test_phone_permission(Checker& checker, const QString& folder, const SetupR
     g_test_ahead_ms = 0;
     //  (The tests after this one have restarts of their own.)
     forget_restarts();
+}
+
+//  A program that stopped by an error: each help that there is
+//  (AIPlaysAll_ErrorHelp.h) is on the card whole, in every language, and next
+//  to it a drawing, or what the console showed.
+void test_error_help(Checker& checker, const QString& folder, const SetupRequest& given, bool new_look){
+    const QString name = new_look ? "error-help" : "setup-64k-error-help";
+    Canvas* screen = nullptr;
+    QPointer<QWidget> content;
+    AppActions actions;
+    actions.open_program = [&](int game, const QString& program){
+        QLabel* label = new QLabel("The page of " + program);
+        content = label;
+        screen->host(label, game, screen->request().games[(size_t)game].name, program);
+        return true;
+    };
+    actions.close_program = [&]{
+        if (content != nullptr){
+            QWidget* widget = content.data();
+            screen->unhost(widget);
+            delete widget;
+        }
+        return true;
+    };
+    actions.start_program = []{};
+    actions.stop_program = []{};
+    SetupRequest request = given;
+    request.console_code = "switch";
+    int game = -1;
+    for (size_t c = 0; c < request.games.size() && game < 0; c++){
+        if (request.games[c].consoles.contains("switch") && request.games[c].name.contains("FireRed")){
+            game = (int)c;
+        }
+    }
+    checker.check(game >= 0, "FireRed is one of the games");
+    if (game < 0){
+        return;
+    }
+    if (std::none_of(request.programs.begin(), request.programs.end(), [&](const HomeProgram& one){ return one.game == game && one.name == "Auto Story"; })){
+        HomeProgram story;
+        story.game = game;
+        story.name = "Auto Story";
+        story.description = "Plays the story.";
+        request.programs.push_back(story);
+    }
+    const QString before = current_language_code();
+    Canvas canvas(request, true, nullptr, &actions);
+    screen = &canvas;
+    canvas.set_new_look(new_look);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(2.0);
+    canvas.pick_program(game, "Auto Story");
+    canvas.wait(2.0);
+
+    //  Refused before it ran: no test log is made for that.
+    const auto stops = [&](const QString& error, bool ran){
+        canvas.click("start");
+        canvas.wait(0.3);
+        if (ran){
+            canvas.set_state(true, "Running Auto Story 0:01");
+            canvas.wait(0.3);
+        }
+        canvas.set_error(error.simplified());
+        canvas.set_state(false, "Ready");
+        canvas.wait(2.0);
+        canvas.set_error(QString());
+    };
+    //  The longest error of the setup that says itself what to do, about.
+    const QString own = "No controller for this program: the board of this installation cannot play on this console in the way that the program needs. "
+        "Choose another program, or put the other firmware on the board in the setup. After that, choose the controller again in the box next to the board, "
+        "wait until it says that it is connected, and check in the options that the console, the language of the game and the number of the save are right.";
+    note_failure(own.toStdString(), FailureKind::SETUP);
+    note_failure("Unable to find the sandwich.", FailureKind::GAME);
+    note_failure("vector::_M_range_check", FailureKind::PROGRAM);
+    stops(own, false);
+    checker.check(canvas.has_hit("errcard:close"), name + ": the card is there");
+    for (const char* code : {"en", "nl", "de", "fr", "es", "ja", "zh"}){
+        preview_language(code);
+        canvas.wait(0.1);
+        //  (Some of them are in the language of the interface.)
+        std::vector<std::pair<QString, QString>> errors = error_help_examples();
+        errors.emplace_back("setup", own);
+        errors.emplace_back("game", "Unable to find the sandwich.");
+        errors.emplace_back("program", "vector::_M_range_check");
+        errors.emplace_back("unknown", "Something that nobody has seen before.");
+        for (const auto& [id, error] : errors){
+            g_test_error = error.simplified();
+            Ink ink;
+            g_ink = &ink;
+            canvas.picture();
+            g_ink = nullptr;
+            const QString what = name + ", " + id + " in " + code + ": ";
+            checker.check(error_help(error.simplified()).id == id, what + "is taken for " + error_help(error.simplified()).id);
+            checker.check(canvas.page_state().contains(";card=whole;"), what + "all that has to be done is on the card");
+            checker.check(ink.over.isEmpty(), what + "texts over each other: " + ink.over.join("; "));
+            if (QLatin1String(code) == QLatin1String("nl")){
+                save(canvas, folder, name + "-" + id);
+            }
+        }
+        g_test_error.clear();
+    }
+    preview_language(before);
+    canvas.click("errcard:close");
+    canvas.wait(0.3);
+
+    //  In the game: what the console showed is next to the steps.
+    stops("walk_leg(): The player does not move.", true);
+    checker.check(canvas.has_hit("errcard:report") && canvas.page_state().contains(";card=whole;"), name + ": an error in the game can be reported");
+    save(canvas, folder, name + "-in-the-game");
+    canvas.click("errcard:close");
+    canvas.wait(0.3);
+    checker.check(!canvas.has_hit("errcard:close"), name + ": and Close puts it away");
 }
 
 //  The page with the settings asks for a newer build when it opens, and says
@@ -21826,6 +22002,7 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
     test_other_consoles(checker, folder, request);
     test_settings_update(checker, folder, request);
     test_phone_permission(checker, folder, request, true);
+    test_error_help(checker, folder, request, true);
     test_network_page(checker, folder, request, true);
     look(before);
     QFile report(QDir(folder).filePath("report.txt"));
@@ -24338,6 +24515,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         auto_play.description = "Plays by itself.";
         phone_request.programs.push_back(auto_play);
         test_phone_permission(checker, folder, phone_request, false);
+        test_error_help(checker, folder, phone_request, false);
     }
 
     //  ---- a 3DS: its page shows its own picture, and no capture card
@@ -25337,6 +25515,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         const int macro_share_failed = run_macro_share_panel_check(folder, macro_share_log);
         checker.check(macro_share_failed == 0, "macros to a file and back (the panels of Macro):\n" + macro_share_log);
 
+        QString saves_log;
+        const int saves_failed = run_save_copies_panel_check(folder, saves_log);
+        checker.check(saves_failed == 0, "the copies of the saves (the panel in the settings):\n" + saves_log);
+
         QString player2_log;
         const int player2_failed = RemotePlay::run_remote_play_self_check(player2_log);
         checker.check(player2_failed == 0, "player 2 over the internet (code, pad, page, a real connection):\n" + player2_log);
@@ -25497,6 +25679,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             int claude_width = 0;
             int started = 0;
             int stopped = 0;
+            std::function<void()> on_start;
             int open_game = -1;
             QString open_program;
             QString console;
@@ -25542,7 +25725,12 @@ int run_setup_test(QApplication& application, const QString& folder){
             screen->show_claude(show);
         };
         actions.claude_width_changed = [&](int width){ record.claude_width = width; };
-        actions.start_program = [&]{ record.started++; };
+        actions.start_program = [&]{
+            record.started++;
+            if (record.on_start){
+                record.on_start();
+            }
+        };
         actions.stop_program = [&]{ record.stopped++; };
         actions.program_keyboard = [&](bool on){
             if (on){
@@ -25606,6 +25794,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         save(window_screen, folder, "setup-60-window-games");
         save_preview(window_screen, folder, "preview-window-games");
         checker.check(has_content(window_screen.picture()), "the games are drawn");
+        checker.check(window_screen.picked_program().isEmpty() && window_screen.start_picked() == StartPicked::NOTHING && record.opened == 0,
+            "an AI agent finds no program to start on the games");
 
         //  The programs, and Start opens one in the window.
         window_screen.click("game:0");
@@ -25717,6 +25907,144 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(0.6);
         checker.check(record.opened == 1 && record.started == 1 && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
             "and nothing opens them out of sight (the page keeps the card)");
+        checker.check(window_screen.picked_program().isEmpty() && window_screen.start_picked() == StartPicked::NOTHING && record.opened == 1,
+            "nor does an AI agent start them");
+
+        //  An AI agent presses Start (start_program of the MCP server).
+        {
+            const int opened = record.opened;
+            const int started = record.started;
+            const int closed = record.closed;
+            window_screen.click("prog:3");
+            window_screen.wait(0.2);
+            checker.check(window_screen.picked_program().endsWith(": Push Joy Sticks"),
+                "an AI agent sees which program is picked: " + window_screen.picked_program());
+            checker.check(window_screen.start_picked() == StartPicked::STARTED
+                && record.opened == opened + 1 && record.open_program == "Push Joy Sticks" && record.started == started + 1
+                && window_screen.hosting() && window_screen.page_state().contains(";run=starting;running=Push Joy Sticks"),
+                "its Start opens and starts that program, as the button does");
+            checker.check(window_screen.picked_program().isEmpty() && window_screen.start_picked() == StartPicked::BUSY && record.started == started + 1,
+                "a second Start does nothing");
+            window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+            window_screen.wait(0.6);
+            const int stopped = record.stopped;
+            checker.check(window_screen.start_picked() == StartPicked::BUSY && record.stopped == stopped && window_screen.page_state().contains(";run=running;"),
+                "nor while it runs: that button is Stop then");
+            window_screen.set_state(false, "Ready");
+            window_screen.wait(0.6);
+            checker.check(record.closed == closed + 1 && !window_screen.hosting() && window_screen.picked_program().endsWith(": Push Joy Sticks"),
+                "when it has stopped, the program is picked for the next start");
+
+            //  The same from the thread of the server, which asks the window.
+            class OpenPanel final : public PanelDescriptor{
+            public:
+                OpenPanel() : PanelDescriptor("Test:PushJoySticks", "Test", "Push Joy Sticks", "", "", PanelQualityStanding::DEVELOPER, false) {}
+                virtual std::unique_ptr<PanelSession> make_panel() const override{
+                    return nullptr;
+                }
+            };
+            class OpenProgram final : public TrackableProgram{
+            public:
+                std::atomic<ProgramState> state{ProgramState::STOPPED};
+                virtual const std::string& identifier() const override{
+                    return m_identifier;
+                }
+                virtual WallClock last_state_change() const override{
+                    return WallClock();
+                }
+                virtual ProgramState current_state() const override{
+                    return state.load();
+                }
+                virtual std::string current_stats() const override{
+                    return std::string();
+                }
+                virtual std::string async_start() override{
+                    return "not through the window";
+                }
+                virtual std::string async_stop() override{
+                    return std::string();
+                }
+            private:
+                std::string m_identifier = "Test:PushJoySticks";
+            };
+            const OpenPanel open_panel;
+            OpenProgram open_program;
+            ProgramTracker& tracker = ProgramTracker::instance();
+            const uint64_t panel_id = tracker.new_panel_id();
+            bool open = false;
+            //  What the main window does: the program is open when Start is done.
+            record.on_start = [&]{
+                if (!open){
+                    open = true;
+                    tracker.add_panel(panel_id, open_panel, &open_program);
+                }
+            };
+            const auto from_server = [&](const std::function<std::string(CancellableScope&)>& ask){
+                std::string answer;
+                std::atomic<bool> done{false};
+                std::thread server([&]{
+                    CancellableHolder<CancellableScope> server_scope;
+                    try{
+                        answer = ask(server_scope);
+                    }catch (const std::exception& e){
+                        answer = std::string("Refused: ") + e.what();
+                    }
+                    done.store(true);
+                });
+                while (!done.load()){
+                    //  (wait() only moves the clock of the page: the question of
+                    //  the server comes as an event.)
+                    QCoreApplication::processEvents();
+                    QThread::msleep(5);
+                    window_screen.wait(0.016);
+                    if (open){
+                        open_program.state.store(ProgramState::RUNNING);
+                    }
+                }
+                server.join();
+                return QString::fromStdString(answer);
+            };
+            const auto start_program = [](CancellableScope& server_scope){
+                return std::string(pa_mcp_start_program(ProgramTracker::MAX_ID, server_scope) ? "started" : "not in the window");
+            };
+            set_pa_mcp_window(&window_screen);
+            QString answer = from_server([](CancellableScope& server_scope){
+                return pa_mcp_picked_program(server_scope);
+            });
+            checker.check(answer.endsWith(": Push Joy Sticks"), "the MCP server sees which program is picked: " + answer);
+            window_screen.click("prog:9");
+            window_screen.wait(0.2);
+            answer = from_server(start_program);
+            checker.check(answer.startsWith("Refused: No program is picked.") && record.started == started + 1,
+                "its start_program says so when there is none: " + answer);
+            window_screen.click("prog:3");
+            window_screen.wait(0.2);
+            answer = from_server(start_program);
+            checker.check(answer == "started" && record.started == started + 2 && window_screen.hosting(),
+                "its start_program presses Start, and waits until the program runs: " + answer);
+            answer = from_server(start_program);
+            checker.check(answer.startsWith("Refused: The program \"Test:PushJoySticks\" already runs.") && record.started == started + 2,
+                "it does not start a program that runs: " + answer);
+            record.on_start = nullptr;
+            if (open){
+                tracker.remove_panel(panel_id);
+            }
+            window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+            window_screen.wait(0.3);
+            window_screen.set_state(false, "Ready");
+            window_screen.wait(0.6);
+            set_pa_mcp_window(nullptr);
+            answer = from_server([](CancellableScope& server_scope){
+                return pa_mcp_picked_program(server_scope);
+            });
+            checker.check(answer.isEmpty() && !window_screen.hosting(), "and without a window there is no program");
+
+            record.opened = opened;
+            record.started = started;
+            record.closed = closed;
+            window_screen.click("prog:9");
+            window_screen.wait(0.2);
+        }
 
         //  The keyboard plays the console (MajorLOL, 10 December 2026: on the
         //  big picture of FireRed W, A, S and D did not walk: the page took
@@ -26162,18 +26490,16 @@ int run_setup_test(QApplication& application, const QString& folder){
         {
             const QString wired = QString::fromStdString(no_buttons_error("COM4", false));
             const QString wireless = QString::fromStdString(no_buttons_error("COM4", true));
-            checker.check(!no_buttons_advice(wired).isEmpty() && !no_buttons_advice(wireless).isEmpty() &&
-                no_buttons_advice(wired) != no_buttons_advice(wireless) && no_buttons_advice("The board (COM4) does not answer.").isEmpty(),
-                "a console that takes no buttons has an advice of its own, with and without a cable");
             const QString refused = QString::fromStdString(not_taken_error(ControllerType::NintendoSwitch_WiredProController, ""));
-            const QString unpaired = QString::fromStdString(not_taken_error(ControllerType::NintendoSwitch_WirelessProController, "Rejected by console."));
             //  In English, whatever language the pictures are made in.
             const QString before = current_language_code();
             preview_language("en");
-            checker.check(no_buttons_advice(refused).contains("Pro Controller Wired Communication") && no_buttons_advice(refused).contains("other controllers") &&
-                no_buttons_advice(unpaired).contains("Change Grip/Order") && no_buttons_advice(unpaired).contains("other controllers") &&
-                no_buttons_advice(refused) != no_buttons_advice(wired),
-                "and so has a Switch that refuses the board");
+            checker.check(
+                error_help(wired).steps.join(' ').contains("Unplug the USB cable between the board and the console") &&
+                    error_help(wireless).steps.join(' ').contains("Change Grip/Order") &&
+                    error_help(refused).steps.join(' ').contains("Pro Controller Wired Communication"),
+                "a console that takes no buttons has steps of its own, with and without a cable"
+            );
             preview_language(before);
             window_screen.click("start");
             window_screen.wait(1.0);
@@ -26184,28 +26510,6 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(0.6);
             checker.check(window_screen.has_hit("errcard:close"), "and it is on the card");
             save(window_screen, folder, "setup-64f-programs-error-no-buttons");
-            window_screen.set_error(QString());
-            window_screen.click("errcard:close");
-            window_screen.wait(0.3);
-
-            //  The longest advice, in every language, with the error on one
-            //  line like the main window gives it.
-            window_screen.click("start");
-            window_screen.wait(1.0);
-            window_screen.set_state(true, "Running Push Joy Sticks 0:02");
-            window_screen.wait(0.3);
-            window_screen.set_error(refused.simplified());
-            window_screen.set_state(false, "Ready");
-            window_screen.wait(0.6);
-            for (const char* code : {"en", "nl", "de", "fr", "es", "ja", "zh"}){
-                preview_language(code);
-                window_screen.wait(0.2);
-                (void)window_screen.picture();
-                checker.check(window_screen.page_state().contains(";card=whole;"), QString("the card says all that has to be done in \"") + code + "\"");
-            }
-            preview_language(before);
-            window_screen.wait(0.2);
-            save(window_screen, folder, "setup-64g-programs-error-refused");
             window_screen.set_error(QString());
             window_screen.click("errcard:close");
             window_screen.wait(0.3);
@@ -26268,26 +26572,22 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("errcard:close");
         window_screen.wait(0.3);
         checker.check(!window_screen.has_hit("errcard:close"), "and Close puts it away");
-        //  The advice on the card fits errors that also name the capture card
+        //  The help on the card fits errors that also name the capture card
         //  or the board. (The texts of the port are those of
         //  serial_open_error_windows() and serial_open_error_posix(), whose
         //  own test holds the words that are looked for.)
         {
-            //  In English, whatever language the pictures are made in.
-            const QString before = current_language_code();
-            preview_language("en");
-            const auto advice = [](const std::string& error){
-                return ProgramsPage::error_advice(QString::fromStdString(error));
+            const auto help = [](const std::string& error){
+                return error_help(QString::fromStdString(error)).id;
             };
             const std::string refused = "The port of the board does not open (COM4):\n\n";
-            checker.check(advice(no_audio_message()).startsWith("No sound of the game"), "no sound: the card is about the sound, not the picture");
-            checker.check(advice(refused + "COM4 is in use, most likely by another program. (Error = 5)").startsWith("Another program uses the port"), "a port in use: the card says to close the other program");
-            checker.check(advice(refused + "Your user may not use /dev/ttyUSB0: permission denied. (Error = 13)").startsWith("Your user may not use the port"), "no permission for the port: the card says what to do");
-            checker.check(advice(refused + "There is no board on COM4 now. (Error = 2)").startsWith("The board stopped answering"), "no board on the port: plug it in again");
-            checker.check(advice("Auto Story stopped at 01.20, step 2 board_crown_tundra: the keyboard did not show.").startsWith("The program saw something"), "a keyboard or the name of a step is no board");
-            checker.check(advice("The picture is black all over: the program cannot see the game.\n\n3. Close other programs that use the capture card").startsWith("The picture is black"), "a black picture: the card asks about the console");
-            checker.check(advice("No frames come in from the capture card.").startsWith("The picture of the capture card stopped"), "a picture that stopped keeps its own advice");
-            preview_language(before);
+            checker.check(help(no_audio_message()) == "no-sound", "no sound: the card is about the sound, not the picture");
+            checker.check(help(refused + "COM4 is in use, most likely by another program. (Error = 5)") == "port-taken", "a port in use: the card says to close the other program");
+            checker.check(help(refused + "Your user may not use /dev/ttyUSB0: permission denied. (Error = 13)") == "port-refused", "no permission for the port: the card says what to do");
+            checker.check(help(refused + "There is no board on COM4 now. (Error = 2)") == "no-board", "no board on the port: plug it in");
+            checker.check(help("Auto Story stopped at 01.20, step 2 board_crown_tundra: the keyboard did not show.") == "unknown", "a keyboard or the name of a step is no board");
+            checker.check(help("The picture is black all over: the program cannot see the game.\n\n3. Close other programs that use the capture card") == "black-picture", "a black picture: the card asks about the console");
+            checker.check(help("No frames come in from the capture card.") == "no-picture", "a picture that stopped keeps its own help");
         }
 
         //  A story program that starts again by itself (AIPlaysAll_AutoRestart.h),
@@ -26388,14 +26688,13 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(0.6);
             checker.check(record.started == started + 2 && !window_screen.has_hit("errcard:close"), "not when the message was closed");
             g_test_ahead_ms = 0;
-            const QString before = current_language_code();
-            preview_language("en");
+            const ErrorHelp by_hand = error_help(lost);
+            const ErrorHelp by_itself = error_help(lost, true);
             checker.check(
-                ProgramsPage::error_advice(lost).startsWith("The USB cable between the board and this computer came loose") &&
-                    ProgramsPage::error_advice(lost).contains("Press Start") && !board_lost_advice(lost, true).contains("Press Start"),
+                by_hand.id == "board-lost" && by_hand.steps.size() == by_itself.steps.size() + 1 &&
+                    by_hand.steps.mid(0, by_itself.steps.size()) == by_itself.steps && by_hand.steps.back() == T("Press Start when the light Board is green again."),
                 "a lost board: the card says which cable, and to press Start when it does not start again by itself"
             );
-            preview_language(before);
         }
 
         //  The settings opened just as a program that ran on the page stopped:

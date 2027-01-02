@@ -832,6 +832,27 @@ void preview_language(const QString& code){
     use_language(code);
 }
 
+void use_language_words(const QString& code){
+    QHash<QString, QString> words;
+    size_t count = 0;
+    const LanguageInfo* const list = language_list(count);
+    const bool known = std::any_of(list, list + count, [&](const LanguageInfo& info){
+        return code == info.code;
+    });
+    if (known && code != "en"){
+        for (const QString& file : built_in_files(code)){
+            read_dictionary(file, words, nullptr);
+        }
+    }
+    State& s = state();
+    {
+        QWriteLocker lock(&s.lock);
+        s.words = std::move(words);
+        s.code = known ? code : QString("en");
+    }
+    g_active.store(known && code != "en", std::memory_order_release);
+}
+
 void on_language_changed(QObject* owner, std::function<void()> callback){
     std::vector<ChangeListener>& list = change_listeners();
     //  The ones whose window is gone.
@@ -1735,6 +1756,16 @@ int run_language_test(QApplication& application){
             }
         }
     }
+
+    //  The words alone, for a copy without a window.
+    for (auto iter = all.begin(); iter != all.end(); ++iter){
+        const QString text = "The update could not be installed, so the build you had was put back. %1";
+        use_language_words(iter.key());
+        result.check(current_language_code() == iter.key() && tr_ui(text) == iter.value().value(text, text), iter.key() + ": only the words of it");
+        use_language_words("../" + iter.key());
+        result.check(current_language_code() == "en" && tr_ui(text) == text, "a language that is not in the list is English");
+    }
+    use_language_words("en");
 
     global_logger_command_line().log(
         result.failures == 0 ? "Language test: passed." : "Language test: FAILED.",

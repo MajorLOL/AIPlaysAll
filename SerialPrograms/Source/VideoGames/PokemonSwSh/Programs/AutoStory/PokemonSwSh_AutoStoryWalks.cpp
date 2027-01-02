@@ -11,6 +11,7 @@
 #include <iterator>
 #include "PokemonSwSh_AutoStoryMenus.h"
 #include "PokemonSwSh_AutoStoryWalks.h"
+#include "PokemonSwSh_AutoStoryWatch.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -29,6 +30,8 @@ constexpr Milliseconds SIDESTEP = 600ms;
 constexpr double SIDESTEP_ANGLE = 60;
 //  A shorter rest of a leg is not walked.
 constexpr Milliseconds MIN_LEG = 250ms;
+//  A player who stands still is seen about this long after they stopped.
+constexpr Milliseconds STALL_SEEN_AFTER = 500ms;
 //  A leg that a wall ends is held this much longer than it takes to get there:
 //  a player who stands still is only seen after a while.
 constexpr Milliseconds AT_WALL = 1000ms;
@@ -36,44 +39,9 @@ constexpr Milliseconds AT_WALL = 1000ms;
 //  the walk, and reads as a white fade.
 constexpr double MENU_FADE_OUT_MS = 600;
 
-//  A full turn of the camera takes 3.9 seconds.
-constexpr double CAMERA_MS_PER_DEGREE = 10.8;
-constexpr Milliseconds CAMERA_SETTLE = 300ms;
+using Seen = StorySeen;
+using AreaWatch = StoryAreaWatch;
 
-
-//  What takes the player off the overworld, by the kind of end of a walk.
-enum class Seen{
-    OVERWORLD,
-    BATTLE,
-    DIALOG,
-    FADE_BLACK,
-    FADE_WHITE,
-};
-
-Seen seen_on(const StoryScreen& screen){
-    if (screen.battle_slot){
-        return Seen::BATTLE;
-    }
-    switch (screen.fade){
-    case StoryFade::BLACK:
-        return Seen::FADE_BLACK;
-    case StoryFade::WHITE:
-        return Seen::FADE_WHITE;
-    case StoryFade::NONE:
-        break;
-    }
-    return screen.dialog == StoryDialog::NONE ? Seen::OVERWORLD : Seen::DIALOG;
-}
-const char* name_of(Seen seen){
-    switch (seen){
-    case Seen::OVERWORLD:   return "the overworld";
-    case Seen::BATTLE:      return "a battle";
-    case Seen::DIALOG:      return "a dialog";
-    case Seen::FADE_BLACK:  return "a black fade";
-    case Seen::FADE_WHITE:  return "a white fade";
-    }
-    return "";
-}
 
 //  What the walk ends on. None: on its own legs, or a wall.
 std::optional<Seen> end_seen(const StoryWalk& walk){
@@ -93,96 +61,24 @@ std::optional<Seen> end_seen(const StoryWalk& walk){
 }
 
 
-//  The banners that show on the way of a walk.
-class AreaWatch{
-public:
-    AreaWatch(SwShStoryBackend& backend, const std::string& expected)
-        : m_backend(backend)
-        , m_expected(expected)
-        , m_knows_names(backend.is_english())
-    {}
-
-    void add(const std::optional<StoryAreaBanner>& banner){
-        if (m_expected.empty() || !banner){
-            return;
-        }
-        //  Without the names of this language, a banner is all there is to see.
-        //  A loaded save can show the one of the area that the walk starts in.
-        if (!m_knows_names && m_at_start){
-            m_start = banner;
-        }
-        if (!m_knows_names && m_start && same_area_name(*banner, *m_start)){
-            return;
-        }
-        std::optional<std::string> name = m_knows_names ? area_on_banner(*banner) : m_expected;
-        if (name && name != m_name){
-            m_name = std::move(name);
-            m_backend.log_detail(std::format("Walk: the banner of an area showed ({}).", m_knows_names ? *m_name : "its name is not read"));
-        }
-    }
-    bool reached() const{
-        return !m_expected.empty() && m_name == m_expected;
-    }
-
-    //  For a walk that ends as soon as the area shows: which banner is not the
-    //  one that it is looking for.
-    void look_at_start(){
-        if (m_expected.empty() || m_knows_names){
-            return;
-        }
-        m_at_start = true;
-        m_backend.wait_for(5s, [&]{
-            add(m_backend.read_area_banner());
-            return m_start.has_value();
-        });
-    }
-    //  The first leg is behind the player.
-    void left_start(){
-        m_at_start = false;
-    }
-
-    //  The banner slides in a moment after the player came into the area.
-    void wait_for_late_banner(){
-        m_backend.wait_for(5s, [&]{
-            add(m_backend.read_area_banner());
-            return reached();
-        });
-    }
-    //  Another area than the expected one.
-    StoryResult wrong_area() const{
-        if (m_expected.empty() || !m_name || reached()){
-            return std::nullopt;
-        }
-        return StoryFailure{
-            .code = "wrong_area",
-            .detail = std::format("the walk led into {} instead of {}", *m_name, m_expected)
-        };
-    }
-    StoryFailure no_banner() const{
-        return StoryFailure{
-            .code = "no_area_banner",
-            .detail = std::format(
-                "the name of {} did not show{}", m_expected,
-                m_knows_names ? " (is Game Language the language of the game?)" : ""
-            )
-        };
-    }
-
-private:
-    SwShStoryBackend& m_backend;
-    const std::string m_expected;
-    const bool m_knows_names;
-    //  The last one that showed.
-    std::optional<std::string> m_name;
-
-    bool m_at_start = false;
-    std::optional<StoryAreaBanner> m_start;
+//  One that is being walked.
+struct Leg{
+    double degrees = 0;
+    //  What is left to walk of it: the time in which the player went the way of
+    //  the stick is off.
+    Milliseconds duration = 0ms;
+    //  In the walk.
+    Milliseconds planned = 0ms;
+    //  What is left of it by the clock: all the time that it took is off, also
+    //  of standing still and of the ways around something.
+    Milliseconds by_clock = 0ms;
+    //  Not one of the walk, but around something that is in the way.
+    bool around = false;
 };
-
 
 //  What is left of a walk.
 struct Rest{
-    std::vector<StoryWalkLeg> legs = {};
+    std::vector<Leg> legs = {};
     Milliseconds earliest_end = 0ms;
 };
 
@@ -211,9 +107,12 @@ struct Interruption{
 //  One try at the legs of a walk.
 class WalkAttempt{
 public:
-    WalkAttempt(SwShStoryBackend& backend, const StoryWalk& walk, AreaWatch& area)
+    //  "walk" without its legs: these are in "rest".
+    WalkAttempt(SwShStoryBackend& backend, const StoryWalk& walk, const Rest& rest, AreaWatch& area)
         : m_backend(backend)
         , m_walk(walk)
+        , m_legs(rest.legs)
+        , m_earliest_end(rest.earliest_end)
         , m_area(area)
         , m_end(end_seen(walk))
     {}
@@ -229,8 +128,8 @@ public:
                 : Interruption::Kind::FAILED;
             return interrupted(kind, std::move(*failure));
         }
-        const size_t before_end = m_walk.legs.size() - (m_end ? 1 : 0);
-        while (m_leg < before_end){
+        const size_t before_end = m_legs.size() - (m_end ? 1 : 0);
+        while (m_leg < before_end && !m_end_seen){
             if (std::optional<Interruption> stop = walk_leg()){
                 return stop;
             }
@@ -238,7 +137,7 @@ public:
                 return std::nullopt;
             }
         }
-        if (m_end){
+        if (m_end && !m_end_seen){
             if (std::optional<Interruption> stop = walk_to_end()){
                 return stop;
             }
@@ -273,16 +172,17 @@ private:
 
     //  What is left after "walked" of the current leg.
     Rest rest_after(Milliseconds walked) const{
-        Rest ret{.earliest_end = m_walk.earliest_end};
-        if (m_leg >= m_walk.legs.size()){
+        Rest ret{.earliest_end = m_earliest_end};
+        if (m_leg >= m_legs.size()){
             return ret;
         }
-        ret.legs.assign(m_walk.legs.begin() + (std::ptrdiff_t)m_leg, m_walk.legs.end());
+        ret.legs.assign(m_legs.begin() + (std::ptrdiff_t)m_leg, m_legs.end());
         if (ret.legs.size() == 1){
             ret.earliest_end = std::max(ret.earliest_end - walked, 0ms);
         }
-        StoryWalkLeg& leg = ret.legs.front();
+        Leg& leg = ret.legs.front();
         leg.duration -= walked;
+        leg.by_clock -= m_held;
         if ((m_end || ends_at_wall()) && ret.legs.size() == 1){
             //  Its end has not shown yet, so there is always some of it left.
             leg.duration = std::max(leg.duration, MIN_LEG);
@@ -307,16 +207,16 @@ private:
     }
 
     Interruption stalled(const WalkMonitor& monitor) const{
-        const StoryWalkLeg& leg = m_walk.legs[m_leg];
+        const Leg& leg = m_legs[m_leg];
         std::string detail = std::format(
             "the player stood still {:.0f} ms into leg {} ({:.0f} degrees, {} ms)",
             monitor.elapsed_ms(), m_leg + 1, leg.degrees, leg.duration.count()
         );
         m_backend.log_detail("Walk: " + detail + ".");
         Interruption ret = interrupted(Interruption::Kind::STALLED, StoryFailure{.code = "walk_stalled", .detail = std::move(detail)});
-        ret.too_early = m_walk.earliest_end > 0ms && (
-            m_leg + 1 < m_walk.legs.size() ||
-            monitor.elapsed_ms() < (double)m_walk.earliest_end.count()
+        ret.too_early = m_earliest_end > 0ms && (
+            m_leg + 1 < m_legs.size() ||
+            monitor.elapsed_ms() < (double)m_earliest_end.count()
         );
         return ret;
     }
@@ -325,7 +225,7 @@ private:
     //  "earliest_stop": of what takes over from the player. None: it does not
     //  stop the walk.
     bool hold(WalkMonitor& monitor, std::optional<double> earliest_stop){
-        const StoryWalkLeg& leg = m_walk.legs[m_leg];
+        const Leg& leg = m_legs[m_leg];
         m_facing = leg.degrees;
         std::optional<double> first;
         const Milliseconds duration = leg.duration + (ends_at_wall() ? AT_WALL : 0ms);
@@ -348,6 +248,7 @@ private:
         }
         m_walked = Milliseconds((int64_t)monitor.progress_ms());
         m_ridden = Milliseconds((int64_t)monitor.ridden_ms());
+        m_held = Milliseconds((int64_t)monitor.elapsed_ms());
         if (monitor.slide_heading()){
             m_slide_heading = monitor.slide_heading();
             m_backend.log_detail(std::format(
@@ -360,11 +261,11 @@ private:
 
     //  The current leg is the one that a wall ends.
     bool ends_at_wall() const{
-        return m_walk.end == StoryWalkEnd::WALL && m_leg + 1 == m_walk.legs.size();
+        return m_walk.end == StoryWalkEnd::WALL && m_leg + 1 == m_legs.size();
     }
 
     WalkMonitor monitor_of_leg() const{
-        return WalkMonitor(m_walk.legs[m_leg].degrees, m_walk.stall_check, m_walk.free_camera);
+        return WalkMonitor(m_legs[m_leg].degrees, m_walk.stall_check, m_walk.free_camera);
     }
 
     //  A leg before the one that the walk ends in.
@@ -378,12 +279,19 @@ private:
         if (stopped){
             return stalled(monitor);
         }
+        const bool around = m_legs[m_leg].around;
         m_leg++;
         m_walked = 0ms;
         m_ridden = 0ms;
+        m_held = 0ms;
         m_slide_heading.reset();
 
         const Seen seen = seen_on(m_backend.read_screen());
+        if (around && m_leg + 1 == m_legs.size() && m_earliest_end == 0ms && seen == m_end){
+            //  The way around what was beside the door led into the door.
+            m_end_seen = true;
+            return std::nullopt;
+        }
         switch (seen){
         case Seen::OVERWORLD:
             return std::nullopt;
@@ -392,7 +300,7 @@ private:
         default:
             //  The opening fade of a battle, or a note on an item.
             return interrupted(Interruption::Kind::BATTLE, StoryFailure{
-                .code = "walk_early_end", .detail = std::format("{} showed before the last leg", name_of(seen))
+                .code = "walk_early_end", .detail = std::format("{} showed before the last leg", story_seen_name(seen))
             });
         }
     }
@@ -400,12 +308,13 @@ private:
     //  The last leg: one hold until its end shows, so that the player does
     //  not stop on the way.
     std::optional<Interruption> walk_to_end(){
-        const StoryWalkLeg& leg = m_walk.legs[m_leg];
+        const Leg& leg = m_legs[m_leg];
         WalkMonitor monitor = monitor_of_leg();
-        const bool stopped = hold(monitor, std::max(MENU_FADE_OUT_MS, (double)m_walk.earliest_end.count()));
+        const bool stopped = hold(monitor, std::max(MENU_FADE_OUT_MS, (double)m_earliest_end.count()));
         if (!stopped){
             m_walked = leg.duration;
             m_ridden = leg.duration;
+            m_held = leg.duration;
         }
 
         //  The start of a fade can look like something else.
@@ -426,14 +335,14 @@ private:
             }
             return interrupted(Interruption::Kind::FAILED, StoryFailure{
                 .code = "walk_no_end",
-                .detail = std::format("{} did not show in the last leg ({} ms)", name_of(*m_end), leg.duration.count())
+                .detail = std::format("{} did not show in the last leg ({} ms)", story_seen_name(*m_end), leg.duration.count())
             });
         default:
             return interrupted(
                 seen == Seen::FADE_BLACK ? Interruption::Kind::FAILED : Interruption::Kind::BATTLE,
                 StoryFailure{
                     .code = "walk_wrong_end",
-                    .detail = std::format("{} showed instead of {}", name_of(seen), name_of(*m_end))
+                    .detail = std::format("{} showed instead of {}", story_seen_name(seen), story_seen_name(*m_end))
                 }
             );
         }
@@ -445,17 +354,23 @@ private:
 
     SwShStoryBackend& m_backend;
     const StoryWalk& m_walk;
+    const std::vector<Leg>& m_legs;
+    const Milliseconds m_earliest_end;
     AreaWatch& m_area;
     const std::optional<Seen> m_end;
 
     size_t m_leg = 0;
-    //  Of the current leg: how far the player got, and for how long.
+    //  Of the current leg: how far the player got, for how long, and all the
+    //  time of the stick.
     Milliseconds m_walked = 0ms;
     Milliseconds m_ridden = 0ms;
+    Milliseconds m_held = 0ms;
     std::optional<double> m_slide_heading;
     std::optional<double> m_facing;
     //  The banner that the walk ends on shows.
     bool m_in_area = false;
+    //  The end of the walk shows before its last leg.
+    bool m_end_seen = false;
 };
 
 
@@ -467,17 +382,24 @@ public:
         , m_walk(std::move(walk))
         , m_area(backend, m_walk.area)
         , m_battles_left(m_walk.clear_battles ? MAX_BATTLES : 0)
-    {}
+    {
+        for (const StoryWalkLeg& leg : m_walk.legs){
+            m_rest.legs.emplace_back(Leg{
+                .degrees = leg.degrees, .duration = leg.duration, .planned = leg.duration, .by_clock = leg.duration
+            });
+        }
+        m_rest.earliest_end = m_walk.earliest_end;
+    }
 
     StoryResult run(){
         if (m_walk.end == StoryWalkEnd::AREA){
             m_area.look_at_start();
-            if (m_walk.legs.size() == 1){
+            if (m_rest.legs.size() == 1){
                 m_area.left_start();
             }
         }
         while (true){
-            std::optional<Interruption> stop = WalkAttempt(m_backend, m_walk, m_area).run();
+            std::optional<Interruption> stop = WalkAttempt(m_backend, m_walk, m_rest, m_area).run();
             if (!stop){
                 return std::nullopt;
             }
@@ -493,7 +415,7 @@ public:
             if (failure || m_done){
                 return failure;
             }
-            if (m_walk.legs.empty()){
+            if (m_rest.legs.empty()){
                 switch (m_walk.end){
                 case StoryWalkEnd::WALL:
                     return StoryFailure{.code = "walk_no_wall", .detail = "the walk ended before a wall"};
@@ -508,8 +430,15 @@ public:
 
 private:
     void go_on_with(const Rest& rest){
-        m_walk.legs = rest.legs;
-        m_walk.earliest_end = rest.earliest_end;
+        const size_t before = legs_of_walk();
+        m_rest = rest;
+        if (legs_of_walk() != before){
+            m_sidesteps = 0;
+        }
+    }
+    //  That are left of it.
+    size_t legs_of_walk() const{
+        return (size_t)std::count_if(m_rest.legs.begin(), m_rest.legs.end(), [](const Leg& leg){ return !leg.around; });
     }
 
     StoryResult after_interruption(const Interruption& stop){
@@ -529,21 +458,10 @@ private:
             return failure;
         }
         go_on_with(stop.after_battle);
-        if (m_walk.free_camera && !m_walk.legs.empty() && m_facing){
-            turn_camera_back(*m_facing);
+        if (m_walk.free_camera && !m_rest.legs.empty() && m_facing){
+            turn_free_camera_back(m_backend, *m_facing);
         }
         return std::nullopt;
-    }
-
-    //  The player went that way, and the battle put the camera behind them.
-    void turn_camera_back(double degrees){
-        const double turned = std::fmod(degrees + 180 + 360, 360) - 180;
-        const Milliseconds hold((int64_t)std::llround(std::abs(turned) * CAMERA_MS_PER_DEGREE));
-        if (hold <= 0ms){
-            return;
-        }
-        m_backend.log_detail(std::format("Walk: turning the camera back by {:.0f} degrees.", turned));
-        m_backend.turn_camera(turned > 0 ? -1 : 1, hold, CAMERA_SETTLE);
     }
 
     bool end_shows(){
@@ -565,7 +483,9 @@ private:
             }
         }
 
-        const bool control = !confirm_story_control(m_backend);
+        //  One X: a slow door or a scene does not take it, and a later one would open the
+        //  menu in the next room.
+        const bool control = !confirm_story_control(m_backend, 1);
         if (!control){
             if (end_seen(m_walk) && (!m_walk.clear_battles || end_shows())){
                 m_backend.log("Walk: a scene took over, so the end is reached.");
@@ -612,26 +532,52 @@ private:
     //  First the way the player slid, or to the right; then to the left.
     StoryResult sidestep(const Interruption& stop){
         go_on_with(stop.rest);
-        if (m_walk.legs.empty()){
+        //  Not on with a way around that ended against something itself.
+        std::erase_if(m_rest.legs, [](const Leg& leg){ return leg.around; });
+        if (m_rest.legs.empty()){
             return std::nullopt;
         }
         if (m_sidesteps >= MAX_SIDESTEPS){
-            return stop.failure;
+            return leg_is_over() ? next_leg() : StoryResult(stop.failure);
         }
-        const double ahead = m_walk.legs.front().degrees;
+        const double ahead = m_rest.legs.front().degrees;
         double degrees = m_sidesteps == 0
             ? stop.slide_heading.value_or(ahead + SIDESTEP_ANGLE)
             : ahead - SIDESTEP_ANGLE;
         degrees = std::fmod(degrees + 360, 360);
         m_sidesteps++;
         m_backend.log(std::format("Walk: something is in the way. Around it, to {:.0f} degrees.", degrees));
-        m_walk.legs.insert(m_walk.legs.begin(), StoryWalkLeg{.degrees = degrees, .duration = SIDESTEP});
+        m_rest.legs.front().by_clock -= SIDESTEP;
+        m_rest.legs.insert(m_rest.legs.begin(), Leg{
+            .degrees = degrees, .duration = SIDESTEP, .planned = SIDESTEP, .by_clock = SIDESTEP, .around = true
+        });
+        return std::nullopt;
+    }
+
+    //  Some legs are longer than the way: they end in a corner, where the next
+    //  one starts. The player slides into it, and stands there until the time of
+    //  the leg is up.
+    bool leg_is_over() const{
+        const Leg& leg = m_rest.legs.front();
+        const bool last = m_rest.legs.size() == 1;
+        //  The end of the walk tells whether that was right.
+        const bool sees_end = !last && (end_seen(m_walk) || m_walk.end == StoryWalkEnd::AREA);
+        const bool by_clock = m_walk.by_clock && (!last || m_walk.end == StoryWalkEnd::DONE);
+        return (sees_end || by_clock) && leg.by_clock <= STALL_SEEN_AFTER && leg.duration <= leg.planned / 2;
+    }
+    StoryResult next_leg(){
+        m_backend.log(std::format(
+            "Walk: the player stands against something, and the time of the leg to {:.0f} degrees is up. {}",
+            m_rest.legs.front().degrees, m_rest.legs.size() > 1 ? "On with the next one." : "That was the last one."
+        ));
+        m_rest.legs.erase(m_rest.legs.begin());
+        m_sidesteps = 0;
         return std::nullopt;
     }
 
     SwShStoryBackend& m_backend;
-    //  What is left of it.
     StoryWalk m_walk;
+    Rest m_rest;
     AreaWatch m_area;
     size_t m_battles_left;
     size_t m_sidesteps = 0;
@@ -653,9 +599,8 @@ StoryResult walk_story(SwShStoryBackend& backend, StoryWalk walk){
 }
 
 StoryResult turn_story_camera(SwShStoryBackend& backend, double degrees){
-    const Milliseconds hold((int64_t)std::llround(std::abs(degrees) * CAMERA_MS_PER_DEGREE));
     for (size_t battles = 0;; battles++){
-        backend.turn_camera(degrees > 0 ? 1 : -1, hold, CAMERA_SETTLE);
+        turn_free_camera(backend, degrees);
         StoryResult failure = confirm_story_control(backend);
         if (!failure || battles >= MAX_BATTLES){
             return failure;

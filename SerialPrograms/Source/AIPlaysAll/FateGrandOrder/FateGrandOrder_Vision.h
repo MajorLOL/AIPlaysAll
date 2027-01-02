@@ -139,6 +139,9 @@ public:
     //  empty small picture is never seen.
     std::optional<Seen> find(const cv::Mat& mark, const Area& area, double alike = ALIKE) const;
     bool has(const cv::Mat& mark, const Area& area, double alike = ALIKE) const;
+    //  The same for white letters that stand on something that can be seen through: only what is white counts, and not
+    //  what moves behind them. Never when there is nothing white.
+    bool has_white(const cv::Mat& mark, const Area& area, double alike) const;
     //  Each place where it is, from top to bottom.
     std::vector<Seen> find_all(const cv::Mat& mark, const Area& area, double alike = ALIKE) const;
     //  How alike the best place is (0 to 1), whatever it is.

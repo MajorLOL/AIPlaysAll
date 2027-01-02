@@ -1,0 +1,47 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09l",
+    "title": "Route 6: past the Diglett carvings to Stow-on-Side",
+    "metadata": {
+      "notes": "Starts on Route 6 at the stone arch or in the passage before it, where 07.09k saves. On north (Artist Duncan battles here if he did not yet), past the big Diglett carvings, then west and up the stairs into Stow-on-Side. Ends just inside the town. Guessed: the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_stow_on_side",
+        "action": "explore",
+        "why": "North through the stone arch and on past the Diglett carvings in the rock, then west and up the stairs, until the name of Stow-on-Side shows. If Artist Duncan still stands in the arch, beat him first.",
+        "args": {
+          "id": "route_6_to_stow_on_side",
+          "hints": [
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "until": "wall"},
+              {"toward": 0, "until": "wall"}
+          ],
+          "end": "area",
+          "area": "Stow-on-Side",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "settle_town",
+        "action": "mash_until_overworld",
+        "why": "A past the Town Map if it shows the goal, until control returns in the town.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

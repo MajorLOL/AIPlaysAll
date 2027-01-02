@@ -1,8 +1,8 @@
-# Slot Machine Farmer (FRLG, LeafGreen) - notes
+# Slot Machine Farmer (FRLG) - notes
 
 By RidoKilos (https://github.com/RidoKilos/Arduino-Source, branch frlg-slot-machine-farmer).
-The results below are theirs; AIPlaysAll has run it only against a simulated machine
-(`PokemonFRLG_SlotMachine_Tests.cpp`).
+The results below are theirs, unless it says otherwise. AIPlaysAll has run it against a simulated machine
+(`PokemonFRLG_SlotMachine_Tests.cpp`) and on the real FireRed in mGBA, not on a console.
 
 Farms coins at the Celadon Game Corner slot machines by timing reel presses from the video feed.
 Written with Claude Code; tested on a Switch 2 (LeafGreen, English) with an ESP32-S3 controller and a 1080p capture card.
@@ -43,14 +43,31 @@ approximate.
 ## Results (Switch 2)
 - 80 -> 9,999 coins in about 12 minutes (79 spins, 33 jackpots). After warm-up, reel 2 stopped on target 56/59.
 - Reel reader checked against 186 saved real-capture frames: 186/186 correct.
+- Pokémon Automation has the same program since 31 December 2026 (#2167). One of its developers played it on FireRed:
+  from 3,000 coins to a full Coin Case in about 8 minutes.
+
+## FireRed
+- FireRed draws three of the seven icons differently: Psyduck, Magnemite and Shellder, where LeafGreen has Slowpoke,
+  Voltorb and Staryu. The reels have the same order and the machine the same rules.
+- With the signatures of LeafGreen alone the reader named the right reel state in 63% of FireRed's states (reel 1: 83%,
+  reel 2: 76%, reel 3: 32%). The tracking over time made up for it: the program played just as well. With a poor picture
+  the log had 15 to 18 false messages per run that the press timing is off.
+- Since 1 January 2027 AIPlaysAll also has FireRed's own icons (`FIRERED_SIGNATURES`): 86%, and what is left are
+  states that look exactly the same (reels 2 and 3 repeat short runs of icons). No false messages any more. The six
+  screenshots of LeafGreen from Pokémon Automation's tests are still read right.
+- Measured with the program's own control loop on the real FireRed (version 1.0) in mGBA at the speed of a Switch, with
+  100 ms of delay and the noise of a capture card: 430 coins to a full Coin Case in 8.5 to 11.2 minutes, 59 to 84
+  spins. In the two runs that were compared with the game, every payout was counted right.
 
 ## RNG Mode (experimental, off by default)
 - The game draws the hidden outcome of a spin from its random numbers when the spin starts. After 20-40 normal spins
   `SlotRngTracker` (`PokemonFRLG_SlotMachineRng.*`) searches all 2^32 states for the ones that fit what was seen, on all
   but one CPU thread, and then starts each spin on a frame that can be a jackpot.
-- RidoKilos wrote it and calls it experimental. AIPlaysAll has not seen it finish in its simulated machine yet: the
-  search took more than ten minutes of processor time there.
+- RidoKilos wrote it and calls it experimental. In AIPlaysAll's simulated machine it found the state in 2 of 5 runs.
+- On the real FireRed in mGBA (1 January 2027, three CPU threads, two runs) it did not find the state within 28 spins.
+  In one run the searches after 20, 23 and 26 spins took 1, 2.5 and 2 minutes, so that 9 minutes had passed: enough
+  for a normal run to fill the Coin Case from 430 coins. In the other the search after 28 spins was stopped after
+  3 minutes. So for one Coin Case it is no gain there; a processor with more threads searches faster.
 
 ## Limits
-- LeafGreen only (FireRed's reel graphics differ; signatures would need capturing).
 - Start in front of a machine, at the bet prompt, with at least 3 coins. Never saves the game.

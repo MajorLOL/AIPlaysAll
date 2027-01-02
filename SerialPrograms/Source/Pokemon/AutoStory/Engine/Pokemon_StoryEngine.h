@@ -30,12 +30,17 @@ struct CheckpointFailure{
     StoryFailure failure = {};
 };
 
+//  AIPlaysAll: see StoryFailure::learned.
+inline constexpr size_t MAX_LEARNING_ATTEMPTS = 8;
+
 //  Runs `checkpoints` in order from `state`. Returns std::nullopt when every
 //  checkpoint passed, else the failure that ended the run.
 //  After a failure that does not repeat, game.reload says which checkpoint's
 //  start the game is at and the run goes on from there, until a checkpoint
 //  fails game.attempts_per_checkpoint times. A step that throws is logged and
 //  the exception passes through.
+//  AIPlaysAll: a failure that learned something does not count, up to
+//  MAX_LEARNING_ATTEMPTS times for each checkpoint.
 std::optional<CheckpointFailure> run_checkpoints(
     StoryBackend& backend, std::span<StoryCheckpoint> checkpoints,
     StoryGame& game, RunState& state

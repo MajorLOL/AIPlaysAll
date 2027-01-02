@@ -4,8 +4,8 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  It slides in at the bottom right when the player comes into an area. Its
- *  name is told by its width and by where its letters are thick, so only the
- *  English names are known.
+ *  name is told by its width and by where its letters are thick, so only some
+ *  English names are known. The text of the others is read.
  *
  *  Ported from GamePilot (https://github.com/dayfine/GamePilot, MIT,
  *  Copyright (c) 2026 dayfine), with its measurements.
@@ -39,6 +39,12 @@ bool same_area_name(const StoryAreaBanner& seen, const StoryAreaBanner& known);
 
 //  The English name, or none if it is not one of the known ones.
 std::optional<std::string> area_on_banner(const StoryAreaBanner& banner);
+
+//  Any English name, as the text says it (OCR, slow). "": there is no banner, or
+//  it still moves.
+std::string read_story_area_name(const ImageViewRGB32& frame);
+//  Whether that is most likely this name.
+bool is_area_name(const std::string& read, const std::string& name);
 
 //  The banner of one of the known areas, by its English name.
 std::optional<StoryAreaBanner> banner_of_area(const std::string& name);

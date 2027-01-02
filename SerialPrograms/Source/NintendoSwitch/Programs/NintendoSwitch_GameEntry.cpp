@@ -8,6 +8,7 @@
 #include <optional>
 #include "Common/Cpp/Exceptions.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
+#include "AIPlaysAll/AIPlaysAll_SwitchSaves.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramInfo.h"
 #include "CommonFramework/Tools/ErrorDumper.h"
@@ -368,10 +369,13 @@ void close_game_from_home(ConsoleHandle& console, ControllerContext& context){
 
 void close_game_from_home(ConsoleHandle& console, ProControllerContext& context){
     close_game_from_home<ProControllerContext>(console, context);
+    //  AIPlaysAll: the save of a modded Switch is copied while the game is closed.
+    AIPlaysAll::SwitchSaves::game_was_closed(console, context);
 }
 
 void close_game_from_home(ConsoleHandle& console, JoyconContext& context){
     close_game_from_home<JoyconContext>(console, context);
+    AIPlaysAll::SwitchSaves::game_was_closed(console, context);
 }
 
 

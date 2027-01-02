@@ -14,6 +14,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 #include "Decomp.h"
@@ -62,9 +63,12 @@ LegImages render_images(
 //  With Game::EMERALD: PokemonRSE_AutoStoryMapsData.h, of pret/pokeemerald.
 //  "story_json" not empty: only the maps that story goes over, and the ones
 //  that join on to them.
+//  "only" not empty: only those maps, for a program of its own with the name
+//  "program" (PokemonRSE_<program>MapsData.h, of Ruby ...MapsDataRS.h).
 std::string maps_header(
     const std::string& decomp_root, std::string& summary,
-    Game game = Game::FRLG, const std::string& story_json = ""
+    Game game = Game::FRLG, const std::string& story_json = "",
+    const std::set<std::string>& only = {}, const std::string& program = ""
 );
 
 //  start_positions.py: frlg_storygen start-positions <story.json> <pokefirered> <guide_dir>

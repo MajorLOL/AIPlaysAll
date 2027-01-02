@@ -3,9 +3,10 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  The files in StoryData/ are GamePilot's checkpoints
- *  (https://github.com/dayfine/GamePilot, MIT, Copyright (c) 2026 dayfine), in
- *  the format of Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson.h.
+ *  Most files in StoryData/ up to the fifth badge are GamePilot's checkpoints
+ *  (https://github.com/dayfine/GamePilot, MIT, Copyright (c) 2026 dayfine). The
+ *  others are made from public walkthroughs ("source" in the file says which).
+ *  They have the format of Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson.h.
  *
  */
 
@@ -49,10 +50,16 @@ bool starts_new_game(const Pokemon::StoryCheckpoint& checkpoint);
 
 //  How the battles of a checkpoint are fought, after it "lost" so many in this run.
 StoryBattlePlan story_battle_plan(const std::string& checkpoint_id, size_t lost);
-
 //  What the player does after this checkpoint before the next one can start:
 //  nobody has a route for it yet. "": nothing.
 std::string own_part_after(const std::string& checkpoint_id);
+
+//  Older versions left the way from Hammerlocke's gate to Stow-on-Side to the
+//  player, and set the start to the checkpoint after it. So the save can still be
+//  before that part. Returns the checkpoint to start at: the chosen one, or the
+//  first one of that part. "": the save is somewhere else.
+//  "place" is what the save screen says, and is only asked where it matters.
+std::string story_start_by_place(const std::string& checkpoint_id, const std::function<std::string()>& place);
 
 //  The badges of the whole story, in the order they are won.
 const std::vector<std::string>& swsh_story_badges();

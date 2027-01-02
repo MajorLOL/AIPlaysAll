@@ -1,6 +1,6 @@
 # Nintendo 3DS: the guide for testers
 
-**Everything here is experimental: none of it has run on a real 3DS yet.** The calculations were compared with [3DSRNGTool](https://github.com/wwwwwwzx/3DSRNGTool), the program that players use for this, and the connection was tried with a made-up 3DS. So the first test, *Connect the 3DS*, is the most useful thing you can send us, also when nothing works. It takes about ten minutes.
+**Everything here is experimental, and has hardly been tried on a real 3DS.** The calculations were compared with [3DSRNGTool](https://github.com/wwwwwwzx/3DSRNGTool), the program that players use for this, and the connection was tried with a made-up 3DS. So the first test, *Connect the 3DS*, is the most useful thing you can send us, also when nothing works. It takes about ten minutes.
 
 | | What it does | What you need |
 |---|---|---|
@@ -11,7 +11,7 @@
 ## Before you start
 
 - **A 3DS or 2DS of any model with Luma3DS** (custom firmware), on the same home network as your computer. Not on it yet? The guide that everybody uses is [3ds.hacks.guide](https://3ds.hacks.guide/). Changing a console is your own choice and at your own risk.
-- **AIPlaysAll, build [v0.3.24.13](https://github.com/MajorLOL/AIPlaysAll/releases/tag/v0.3.24.13) or newer.** Older builds do not have these programs. The [Releases page](https://github.com/MajorLOL/AIPlaysAll/releases) does not put the builds in the order of their numbers (v0.3.24.9 stands above v0.3.24.13), so look at the number and not at the place. Already have AIPlaysAll? Choose *Every build* in **About**, and it offers you the newest one. [QUICKSTART.md](QUICKSTART.md) tells how to install it: only take this build instead of the one it names. You need no board and no capture card.
+- **AIPlaysAll, the newest build.** Builds before v0.3.24.13 do not have these programs, and v0.3.28.6 and a few after it make ChirunoMod hang on an older 3DS or 2DS. The [Releases page](https://github.com/MajorLOL/AIPlaysAll/releases) does not put the builds in the order of their numbers (v0.3.24.9 stands above v0.3.24.13), so look at the number and not at the place. Already have AIPlaysAll? Choose *Every build* in **About**, and it offers you the newest one. [QUICKSTART.md](QUICKSTART.md) tells how to install it: only take this build instead of the one it names. You need no board and no capture card.
 - For *Shiny RNG* and *Trainer ID RNG*: **Pokémon Ultra Sun or Ultra Moon, version 1.2** (the newest update of the game; the HOME menu shows the version on the upper screen). A copy of your save first is wise, for example with Checkpoint.
 - The picture of the 3DS on your computer is **not** needed for these two. You watch the 3DS itself. Other programs do need it: [The picture of the 3DS](#the-picture-of-the-3ds).
 
@@ -84,17 +84,16 @@ Tell us: the ID that was expected, the ID that you got, and what the program sai
 | Your 3DS | The program for it | What AIPlaysAll gets |
 |---|---|---|
 | New 3DS, New 2DS | [NTR-HR](https://github.com/xzn/ntr-hr), started with BootNTR Selector | Both screens, fast |
-| An older 3DS or 2DS | [ChirunoMod](https://github.com/ChainSwordCS/ChirunoMod/releases), what HzMod became | Both screens, one or two pictures a second of each |
-| The same, with HzMod | [HzMod](https://wiki.hacks.guide/wiki/3DS:Wireless_streaming/HzMod) | **Only the top screen.** Enough for *Connect the 3DS* and *AI Plays*; the shiny hunts look at the lower one |
+| An older 3DS or 2DS | [ChirunoMod](https://github.com/ChainSwordCS/ChirunoMod/releases) | Both screens, 1 to 2 pictures a second of each (measured on a 2DS) |
 
-All of these are separate projects. Only one program on the computer can take the picture, so close Snickerstream and other viewers first.
+Both are separate projects. Only one program on the computer can take the picture, so close Snickerstream and other viewers first.
 
-**ChirunoMod, step by step.** We wrote these steps from its guide and its code, and have not tried them on a 3DS: tell us where they are wrong.
+**ChirunoMod, step by step.** We wrote these steps from its guide and its code, and they have hardly been tried: tell us where they are wrong.
 
-1. Download from its [newest release](https://github.com/ChainSwordCS/ChirunoMod/releases) the files `ChirunoMod.cia`, `ChLoad.cia` and `ChLoad_HIMEM.cia`, put them on the SD card and install the three with FBI. They can stand next to HzMod.
+1. Download from its [newest release](https://github.com/ChainSwordCS/ChirunoMod/releases) the files `ChirunoMod.cia`, `ChLoad.cia` and `ChLoad_HIMEM.cia`, put them on the SD card and install the three with FBI.
 2. On the HOME menu, start **ChLoad_HIMEM** for Sun, Moon, Ultra Sun or Ultra Moon, and **ChLoad** for other games. Such a big game restarts an older 3DS or 2DS when it opens; the HIMEM one is made for that.
 3. **Open the game now, before AIPlaysAll takes the picture.** An older 3DS or 2DS can freeze when a game is opened while its picture goes to the computer (its makers say so). The light of the 3DS turns light blue when ChirunoMod waits for the computer, yellow while it waits for the Wi-Fi, and green when the computer is connected.
-4. Turn on **Start InputRedirection** in the Rosalina menu (below): it is off again after that restart.
+4. Turn on **Start InputRedirection** in the Rosalina menu ([above](#turn-on-two-things-on-the-3ds)): it is off again after that restart. Then close the menu with B: no picture comes while it is open.
 5. Press **Start** in AIPlaysAll. The page then shows both screens, with the number of pictures a second in its corner. (Without a program that plays there is no picture: a 3DS needs no capture card.)
 
 *To look at both screens in a viewer, without AIPlaysAll:* Snickerstream does not know ChirunoMod, [Chokistream](https://github.com/Eiim/Chokistream/releases) does (it needs Java 17 or newer). It asks for the top screen only until you choose **Mod Settings**, set *Requested Screen* to **Both** and press **Apply**. Close it again before you press Start in AIPlaysAll.
@@ -107,14 +106,15 @@ All of these are separate projects. Only one program on the computer can take th
 | *Luma3DS does not let the program into it*, or the game stands still after the program lost the connection | In the Rosalina menu, **Debugger options**: choose *Disable debugger* and then *Enable debugger*. That lets the game go on too. |
 | *It is in another process* | Press **Start** again: the program has let go of it. The same again? In the Rosalina menu, **Debugger options**: choose *Disable debugger* and then *Enable debugger*. |
 | *No answer from the 3DS*, on the page of the setup | *Shiny RNG* and *Trainer ID RNG* need no picture. Press **Continue**: the address is kept. |
-| *HzMod sends only the top screen* | Start ChirunoMod instead of HzMod: [The picture of the 3DS](#the-picture-of-the-3ds). |
+| *No picture came*, or *it may be another program than ChirunoMod* | Close the Rosalina menu with B: no picture comes while it is open. Close Snickerstream and other viewers. Does another program for the picture run on the 3DS? Start ChirunoMod instead: [The picture of the 3DS](#the-picture-of-the-3ds). |
+| The light of the 3DS keeps flashing yellow and purple, and there is *no answer* or no picture | ChirunoMod hangs: in version 0.2.2 a connection that ends within a tenth of a second does that. Hold POWER until the 3DS is off, turn it on, and start ChirunoMod again. The first builds of AIPlaysAll that knew ChirunoMod (v0.3.28.6 and a few after it) caused this themselves: take a newer one. |
 | *Buttons: HOME did not stop the game* | Turn *Start InputRedirection* on again. Another program on your computer that sends buttons to the 3DS must be closed. |
 | *Memory: not as expected* | Is the game version 1.2? Send us the report: the numbers in it tell us what is different. |
 | *The program could not find out who blinks on the screen*, or *Who blinks when was not clear* in the report | Move the player to a quieter place, save there and start again, and tell us where you were. |
 | *The program saw no Pokemon come* | Look at the 3DS first: it can be the shiny. Did the A do nothing? Then this Pokémon may start its battle with a step forward and not with A (we do not know that for an Ultra Beast that you meet for the first time). Tell us which one it was. |
 | *It came before the moment* | Now and then this is normal: a press of A on the way into the world came just too late. The program looks whether that one is a shiny, and tries again. Every time? Then the number of presses of A is probably too high. |
 | The shiny does not come, time after time | Is the Shiny Charm set right? For a gift: is the number of presses of A right? Send the log. |
-| The 3DS freezes | Hold POWER until it goes off. Tell us what was on: InputRedirection, the debugger, NTR-HR, HzMod or ChirunoMod. |
+| The 3DS freezes | Hold POWER until it goes off. Tell us what was on: InputRedirection, the debugger, NTR-HR or ChirunoMod. |
 
 ## Where to send it
 
@@ -129,7 +129,7 @@ Send the report of *Connect the 3DS*, the log (**Copy for AI** under the log), a
 - How long a press takes over Wi-Fi, and how much that changes. A 3DS close to the router is best.
 - By how many places the trainer ID is off.
 - Whether the debugger, InputRedirection and the program that sends the picture work together at the same time.
-- How well the picture of HzMod and ChirunoMod comes in with AIPlaysAll: it was tried with a made-up 2DS only. With other viewers, one player with a 2DS gets 6 to 8 pictures a second of the top screen with HzMod, and 1.7 a second of each screen with ChirunoMod (1 January 2027, on the HOME menu; with a game open it can be less).
+- How well the picture of ChirunoMod comes in with AIPlaysAll: it was tried with a made-up 2DS only. With another viewer (Chokistream), a player with a 2DS gets 1.7 pictures a second of each screen (1 January 2027, on the HOME menu; with a game open it can be less).
 - Whether an older 3DS or 2DS also restarts when the game is **reset** with L + R + START + SELECT. Then *Shiny RNG* cannot go on after its first try there, and ChirunoMod may have to be started again. Tell us what you see.
 
 The other programs for the 3DS, such as *Shiny Hunt - Soft Reset* and *AI Plays*, do need [the picture of the 3DS](#the-picture-of-the-3ds); more about them is in [CONSOLES.md](CONSOLES.md). All tests for the 3DS are in section 4 of [HARDWARE-TESTS.md](HARDWARE-TESTS.md).

@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: ein Update, das eine Datei nicht ersetzen konnte, nennt das Programm, das sie verwendet, in dieser Sprache.",
+ "%1 is in use by %2. Close that first, then update again.": "%1 wird von %2 verwendet. Schließe das zuerst und aktualisiere dann erneut.",
+ "%1 is in use by %2. Wait a few minutes, then update again.": "%1 wird von %2 verwendet. Warte ein paar Minuten und aktualisiere dann erneut."
+}

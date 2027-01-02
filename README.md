@@ -33,7 +33,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | 🔶 | FireRed / LeafGreen **Auto Story** on a Switch: from a new game to the Hall of Fame and on, toward a full Pokédex. It played the whole story once, in 57 hours over 34 runs, and still stops at some places ([known limitations](#known-limitations)) |
 | ⬜ | Pokémon Emerald **Auto Story**: from the moving truck to the fifth badge (Norman) |
 | ⬜ | Pokémon Brilliant Diamond and Shining Pearl **Auto Story**: from a new game to the Hall of Fame ([how](docs/BDSP-AUTOSTORY.md); up to Floaroma Town played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch, the rest only in a model of the game; not with AIPlaysAll yet) |
-| ⬜ | Pokémon: Let's Go, Pikachu! and Eevee! **Auto Story**: from a new game through Brock, the first badge ([how](docs/LGPE-AUTOSTORY.md)). It needs a board that plays as a right Joy-Con, and has not run on a Switch yet |
+| ⬜ | Pokémon: Let's Go, Pikachu! and Eevee! **Auto Story**: from a new game through Misty, the second badge ([how](docs/LGPE-AUTOSTORY.md)). It needs a board that plays as a right Joy-Con, and has not run on a Switch yet |
 | ⬜ | Pokémon Legends: Z-A **Auto Story**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet), and **Follow the Story** from there on, Main Missions 4 to 42 (never tried on a Switch) |
 | ⬜ | Pokémon Sword and Shield **Auto Story**: from a new game through the fifth badge, with two parts to play yourself ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
 | ⬜ | Pokémon Red, Blue, Yellow, Gold, Silver and Crystal **Auto Story**: from a new game to the Hall of Fame (Gold, Silver and Crystal: on to Red on Mt. Silver), in the built-in mGBA emulator with your own game file, only tried on a model of the games ([Red, Blue, Yellow](docs/RBY-AUTOSTORY.md), [Gold, Silver, Crystal](docs/GSC-AUTOSTORY.md)) |
@@ -55,7 +55,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ⬜ | **Co-op** (not tried yet): players 2, 3 and 4 next to you on the Switch, each with a gamepad of this computer or from a browser anywhere with a link and a code (with the game's picture and sound), and viewers who take turns from the Twitch chat with `!join` |
 | ⬜ | **Linux** and **macOS**, and remote control in the browser: built and tested without a screen only ([Linux and macOS](docs/LINUX-MAC.md)) |
 
-Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
+Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see; for the Auto Stories there is [one short table](docs/AUTO-STORY-TESTS.md). What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
 
 ## Known limitations
 
@@ -132,7 +132,7 @@ AIPlaysAll stands on the work of others. Thank you:
 |---|---|
 | [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source) | The project this is a fork of: the programs for the Switch games, the image reading and the firmware of the boards |
 | [dayfine](https://github.com/dayfine/Arduino-Source) | The bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, the RNG target search, and the AutoStories of Legends: Z-A, of Sword and Shield, and of Brilliant Diamond and Shining Pearl as far as Floaroma Town |
-| [RidoKilos](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer) | The Slot Machine Farmer for LeafGreen |
+| [RidoKilos](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer) | The Slot Machine Farmer for FireRed and LeafGreen |
 | [Fate/Grand Automata](https://github.com/Fate-Grand-Automata/FGA) | How the programs for Fate/Grand Order find their way through the game |
 | [island-finder](https://github.com/loopwic/island-finder), [sunbreak-augment-automation](https://github.com/pace-menggoyang/sunbreak-augment-automation), [IEVR Helper](https://github.com/veerack/ievr-automatch), [ArknightsAutoHelper](https://github.com/ninthDevilHAUNSTER/ArknightsAutoHelper), [arknights-macro](https://github.com/aynh/arknights-macro) and [Pokecon-BDSPRNG](https://github.com/niart120/Pokecon-BDSPRNG) | What the programs for Animal Crossing, Monster Hunter Rise, Inazuma Eleven, Arknights and Brilliant Diamond are based on |
 | [RegiBot](https://github.com/Juancavr6/RegiBot) and [PvPoke](https://github.com/pvpoke/pvpoke) | The screen models and the battle data for Pokémon GO |

@@ -187,6 +187,32 @@ std::optional<Seen> Sight::find(const cv::Mat& mark, const Area& area, double al
 bool Sight::has(const cv::Mat& mark, const Area& area, double alike) const{
     return find(mark, area, alike).has_value();
 }
+bool Sight::has_white(const cv::Mat& mark, const Area& area, double alike) const{
+    //  A bright sky or a cloud behind the bar at the top is 175 at most, and mostly under 150; the letters are 200 to 255.
+    constexpr double FROM = 160;
+    constexpr double WHITE = 200;
+    const cv::Rect where = box(area);
+    if (mark.empty() || where.width < mark.cols || where.height < mark.rows){
+        return false;
+    }
+    const auto white_of = [](const cv::Mat& gray, cv::Mat& white){
+        double most = 0;
+        cv::minMaxLoc(gray, nullptr, &most);
+        cv::subtract(gray, cv::Scalar(FROM), white);
+        cv::threshold(white, white, WHITE - FROM, 0, cv::THRESH_TRUNC);
+        return most >= WHITE;
+    };
+    cv::Mat here;
+    cv::Mat there;
+    if (!white_of(m_gray(where), here) || !white_of(mark, there)){
+        return false;
+    }
+    cv::Mat scores;
+    cv::matchTemplate(here, there, scores, cv::TM_CCOEFF_NORMED);
+    double score = 0;
+    cv::minMaxLoc(scores, nullptr, &score);
+    return std::isfinite(score) && score >= alike;
+}
 double Sight::best(const cv::Mat& mark, const Area& area) const{
     const std::optional<Seen> seen = find(mark, area, -1);
     return seen ? std::max(0.0, seen->alike) : 0;

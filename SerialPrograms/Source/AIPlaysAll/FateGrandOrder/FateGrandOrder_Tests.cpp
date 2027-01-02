@@ -66,6 +66,22 @@ std::vector<cv::Mat> made_up_source(const std::string& path){
     return {support ? made_up(path, 16, 6) : made_up(path)};
 }
 
+//  The number of a wave: white with a dark edge, on a bar that can be seen through. "cloud": something light is behind it.
+cv::Mat wave_number(int number, bool cloud){
+    cv::Mat ret(27, 17, CV_8UC1, cv::Scalar(25));
+    for (int y = 0; cloud && y < ret.rows; y++){
+        for (int x = 0; x < ret.cols; x++){
+            if (x * 2 + y >= 12){
+                ret.at<uchar>(y, x) = (uchar)(130 + 5 * ((x + y) % 3));
+            }
+        }
+    }
+    for (const auto& [light, thick] : {std::pair<int, int>{35, 4}, {245, 2}}){
+        cv::putText(ret, std::to_string(number), cv::Point(1, 22), cv::FONT_HERSHEY_SIMPLEX, 0.75, cv::Scalar(light), thick);
+    }
+    return ret;
+}
+
 const Pictures& english_pictures(){
     static const Pictures pictures(Server::EN, made_up_source);
     return pictures;
@@ -213,6 +229,7 @@ struct GameSetup{
     int ap_battles = 1;                 //  how many battles the AP are enough for at first
     std::map<Fruit, int> fruits;        //  how many there are
     std::vector<int> turns{1, 1, 1};    //  for each wave
+    bool clouds = false;                //  they pass behind the number of the wave
     std::vector<std::string> supports{"Merlin", "Waver", "Mash"};       //  one page of three after the other
     int servants = 3;
     std::set<int> asks_target;          //  skills that open the window
@@ -497,7 +514,10 @@ public:
         case Screen::QUESTION:
             mark(Pic::BATTLE, m_places.battle_mark());
             mark(Pic::BATTLE_MENU, m_places.battle_menu());
-            drawing.mark(made_up("wave " + std::to_string(m_wave), 8, 13), m_places.wave(master()));
+            drawing.mark(
+                m_setup.clouds ? wave_number(m_wave + 1, m_turn % 2 == 1) : made_up("wave " + std::to_string(m_wave), 8, 13),
+                m_places.wave(master())
+            );
             if (m_setup.danger >= 0){
                 mark(Pic::TARGET_DANGER, m_places.target_mark(m_setup.danger));
             }
@@ -1402,6 +1422,31 @@ public:
             }
             check(!sight.has(cv::Mat(), places.menu()) && !sight.has(english.get(Pic::MENU), Area{-500, -500, 20, 20}), "nothing in nothing" + phone);
         }
+
+        //  The number of a wave is the same one with a cloud behind it, and another number is not.
+        for (const QSize& size : {QSize(1280, 720), QSize(1584, 720), QSize(2400, 1080)}){
+            const Layout layout(size.width(), size.height());
+            const Area area = Places(layout, Server::EN).wave(2400);
+            const auto sight_of = [&](int number, bool cloud){
+                Drawing drawing(layout, empty_screen(layout, size.width(), size.height()));
+                drawing.mark(wave_number(number, cloud), area);
+                return Sight(drawing.picture(), layout);
+            };
+            const std::string phone = " (" + std::to_string(size.width()) + " x " + std::to_string(size.height()) + ")";
+            for (int number = 1; number <= 3; number++){
+                const cv::Mat clear = sight_of(number, false).cut(area);
+                const Sight cloudy = sight_of(number, true);
+                check(!cloudy.has(clear, area, 0.85) && cloudy.has_white(clear, area, 0.9), "a cloud behind number " + std::to_string(number) + phone);
+                for (int other = 1; other <= 3; other++){
+                    for (bool cloud : {false, true}){
+                        check(other == number || !sight_of(other, cloud).has_white(clear, area, 0.7), "number " + std::to_string(other) + " is not number " + std::to_string(number) + phone);
+                    }
+                }
+            }
+            const Sight nothing(empty_screen(layout, size.width(), size.height()), layout);
+            check(!nothing.has_white(nothing.cut(area), area, 0.5) && !nothing.has_white(cv::Mat(), area, 0.5), "nothing white" + phone);
+        }
+
         const Layout layout(1280, 720);
         Drawing list(layout, empty_screen(layout, 1280, 720));
         for (int y : {200, 530, 860}){
@@ -2070,6 +2115,44 @@ public:
                 START + "4+5+1 support:Merlin battle 4+5+1", true, "All runs are done."
             },
         });
+
+        //  A raid: one wave that takes more turns, with clouds that pass behind its number.
+        for (const QSize& phone : {QSize(1280, 720), QSize(1584, 720), QSize(2400, 1080)}){
+            play_cases(check, {
+                QuestCase{
+                    "one wave with four turns, and clouds", [](G& g){ g.turns = {4}; g.clouds = true; },
+                    [](Q& q){ q.runs = 1; q.command = command_of("a,b,c,d"); },
+                    START + "a 4+5+1 b 4+5+1 c 4+5+1 d 4+5+1", true, "All runs are done."
+                },
+                QuestCase{
+                    "two waves, and clouds", [](G& g){ g.turns = {2, 3}; g.clouds = true; },
+                    [](Q& q){ q.runs = 1; q.command = command_of("a,b,#,c,d,e"); },
+                    START + "a 4+5+1 b 4+5+1 c 4+5+1 d 4+5+1 e 4+5+1", true, "All runs are done."
+                },
+            }, phone);
+        }
+        //  A command that waits for a wave that does not come: the program says so, once.
+        for (const auto& [command, turns, said] : {
+            std::tuple<std::string, std::vector<int>, bool>{"a,#,b", {3}, true},
+            {"a,#,b", {1, 3}, false},
+            {"a,b", {3}, false},
+            {"", {3}, false},
+        }){
+            GameSetup setup;
+            setup.ap_battles = 9;
+            setup.turns = turns;
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.runs = 2;
+            settings.command = command_of(command);
+            const Ending ending = QuestBot(game, game.pictures(), settings, nullptr).run();
+            const std::string hint = "has nothing for turn 2 of wave 1";
+            const size_t at = game.logged.find(hint);
+            check(
+                ending.good && (at != std::string::npos) == said && (!said || game.logged.find(hint, at + 1) == std::string::npos),
+                "what waits for the next wave, \"" + command + "\" with " + std::to_string(turns.size()) + " waves: " + ending.why
+            );
+        }
 
         //  The button "Stop after this run", at any moment.
         for (const auto& [seconds, should, why] : {

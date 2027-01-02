@@ -37,9 +37,9 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [theAstroGoth/Arduino-Source](https://github.com/theAstroGoth/Arduino-Source/tree/blinks), a fork of Pokémon Automation, branch `blinks`, commit `18ae01b`. MIT, the same license text as Pokémon Automation's. The files: Starter, Static, Wild, Fishing, Egg and Fossil RNG and State Recovery in `PokemonBDSP/Programs/RngManipulation`, and what they use in `PokemonBDSP/Rng`, `PokemonBDSP/Inference/Rng` and `PokemonBDSP_RngOptions.*`; AIPlaysAll added more Pokémon to Static RNG, and the translations.
 
-- **RidoKilos**: the Slot Machine Farmer for LeafGreen
+- **RidoKilos**: the Slot Machine Farmer for FireRed and LeafGreen
 
-  From [RidoKilos/Arduino-Source](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-rng-experimental), a fork of Pokémon Automation, branches `frlg-slot-machine-farmer-pr` (commit `8e3bc675`) and `frlg-slot-machine-rng-experimental` (commit `ed67f3f5`). MIT, the same license text as Pokémon Automation's. The files: `PokemonFRLG_SlotMachine*` and `PokemonFRLG_SlotReelReader.*`; AIPlaysAll added the tests, the translations and a change to the coin target.
+  From [RidoKilos/Arduino-Source](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-rng-experimental), a fork of Pokémon Automation, branches `frlg-slot-machine-farmer-pr` (commit `8e3bc675`) and `frlg-slot-machine-rng-experimental` (commit `ed67f3f5`). MIT, the same license text as Pokémon Automation's. The files: `PokemonFRLG_SlotMachine*` and `PokemonFRLG_SlotReelReader.*`; AIPlaysAll added the icons of FireRed, the tests, the translations and a change to the coin target.
 
 - **RegiBot**: the models that find things on the screen of Pokémon GO
 
@@ -143,6 +143,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | The walkthroughs of [Bulbapedia](https://bulbapedia.bulbagarden.net/), [Serebii](https://www.serebii.net/), [RankedBoost](https://rankedboost.com/), [GameFAQs](https://gamefaqs.gamespot.com/) and [Smogon](https://www.smogon.com/) | Pokémon Colosseum and Pokémon XD: the order of the story, the trainers with their teams, and the solutions of the puzzles (told in our own words) |
 | [azukiss](https://azukiss.hatenablog.com/entry/2024/05/15/205210) and a [5ch thread](https://fate.5ch.io/test/read.cgi/hunter/1658801244/) (both Japanese) | Which buttons to press, and how long to wait, for the Kelbi Horns of Monster Hunter XX and for melding talismans in Monster Hunter Rise (no code taken) |
 | [xhinzz/firered-ai-switch](https://github.com/xhinzz/firered-ai-switch) | The idea to find the player's place on the map from the picture (no code taken) |
+| [pokebot-gen3](https://github.com/40Cakes/pokebot-gen3) by 40Cakes and contributors (GPL-3.0) | The idea to look for the roaming Latias and Latios on Route 118, through the house of the Berry Master (no code taken) |
 | [AutoController2](https://github.com/brianuuu/AutoController2) by brianuuuSonic | Mega Man Star Force: the button presses through the menus and in the battles, the times, and where on the screen the list of ciphers, the Custom Screen and the end of a battle are to be seen follow its command and frame capture files (GPL-3.0); the code of the programs here is new |
 | [dism-exe/bn6f](https://github.com/dism-exe/bn6f) | How the traders and the battles of the Battle Network games answer to the buttons, looked up in the sixth game (no code taken) |
 | [The Rockman EXE Zone](https://www.therockmanexezone.com/) | The numbers for the Number Trader of Mega Man Battle Network 5 |
@@ -157,7 +158,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
 | [switch-bcon](https://github.com/Moi-poke/Switch-bcon) by Moi-poke and [switch2-wake-up](https://github.com/tv/switch2-wake-up) by tv | That a second board can wake a sleeping Switch 2, and which message does it (no code taken) |
 | [InputRedirectionClient-Qt](https://github.com/TuxSH/InputRedirectionClient-Qt), Snickerstream and Chokistream | How a program on the computer talks to Luma3DS and NTR-HR on a Nintendo 3DS (no code taken) |
-| The wikis of [ChirunoMod](https://github.com/ChainSwordCS/ChirunoMod/wiki) by ChainSwordCS and [Chokistream](https://github.com/Eiim/Chokistream/wiki) by Eiim and ChainSwordCS, with their source | How HzMod and ChirunoMod send the screens of a Nintendo 3DS over the network (no code taken) |
+| The wikis of [ChirunoMod](https://github.com/ChainSwordCS/ChirunoMod/wiki) by ChainSwordCS and [Chokistream](https://github.com/Eiim/Chokistream/wiki) by Eiim and ChainSwordCS, with their source | How ChirunoMod sends the screens of a Nintendo 3DS over the network (no code taken) |
 | [Billo's guides](https://billo-guides.github.io/retail/swsh/overworld) | The steps of the overworld RNG of Sword and Shield on a Switch without changes |
 | [owoow](https://github.com/LegoFigure11/owoow) by LegoFigure11 and contributors (GPL-3.0) | In which order Sword and Shield draw their random numbers for a Pokémon in the overworld, and numbers to compare the calculation with; its code was not copied |
 | [pla-reverse-gui](https://github.com/Lincoln-LM/pla-reverse-gui) by Lincoln-LM (GPL-3.0), its wiki "Usage Guide" | Legends: Arceus: how the seed of a spawn spot follows from two Pokémon that came from it, and which of their details are needed; its code was not copied |
@@ -232,7 +233,7 @@ And projects that you install yourself, each only for the console or the way of 
 | [chiaki-ng](https://github.com/streetpea/chiaki-ng) by streetpea | Remote Play of the PS4 and PS5 | AGPL 3.0 |
 | [vita-agent-bridge](https://github.com/hotdog-face/vita-agent-bridge) by Mitchell Vizensky | The PlayStation Vita | MIT |
 | [Luma3DS](https://github.com/LumaTeam/Luma3DS) and [NTR-HR](https://github.com/xzn/ntr-hr) by xzn | The Nintendo 3DS: the buttons and the picture | GPL 3.0; GPL 2.0 |
-| [ChirunoMod](https://github.com/ChainSwordCS/ChirunoMod) by ChainSwordCS, after HzMod by Sono | The picture of a 3DS or 2DS that is not a New one | GPL 3.0 |
+| [ChirunoMod](https://github.com/ChainSwordCS/ChirunoMod) by ChainSwordCS | The picture of a 3DS or 2DS that is not a New one | GPL 3.0 |
 | [cc3dsfs](https://github.com/Lorenzooone/cc3dsfs) by Lorenzooone | The picture of a 3DS or DS with a capture board built in: AIPlaysAll takes it from its window | MIT |
 | [sys-botbase 3](https://github.com/PokemonAutomation/sys-botbase-cpp) by Pokémon Automation, after [sys-botbase](https://github.com/olliz0r/sys-botbase) by olliz0r | A modded Nintendo Switch | GPL 3.0 |
 
