@@ -143,6 +143,10 @@ bool fly_to_overworld_from_map(const ProgramInfo& info, VideoStream& stream, Pro
     const size_t MAX_PRESSES_WITHOUT_MENU = 3;
     size_t presses_without_menu = 1;
     size_t nudges = 0;
+    //  AIPlaysAll: how many times snow on the map looked like the menu without "Fly".
+    const size_t MAX_SNOW = 3;
+    size_t snow = 0;
+    bool was_snow = false;
 
     WallClock start = current_time();
     while (true){
@@ -168,8 +172,11 @@ bool fly_to_overworld_from_map(const ProgramInfo& info, VideoStream& stream, Pro
         std::vector<PeriodicInferenceCallback> callbacks{overworld, map, spot_dialog_watcher, confirm_watcher, battle};
         if (check_fly_menuitem){ // callbacks: overworld, map, flyMenuItemWatcher, confirm_watcher, battle, destinationMenuItemWatcher
             callbacks[2] = flyMenuItemWatcher;
-            callbacks.push_back(destinationMenuItemWatcher);
+            if (!was_snow){
+                callbacks.push_back(destinationMenuItemWatcher);
+            }
         }
+        was_snow = false;
 
         ret = wait_until(stream, context, std::chrono::minutes(2), callbacks);
         context.wait_for(std::chrono::milliseconds(100));
@@ -207,6 +214,21 @@ bool fly_to_overworld_from_map(const ProgramInfo& info, VideoStream& stream, Pro
                 stream
             ); 
         case 5: //destinationMenuItemWatcher
+            //  AIPlaysAll: once without this one, so that the others can tell what it is.
+            if (snow < MAX_SNOW){
+                bool is_menu = false;
+                for (size_t looks = 0; looks < 3 && !is_menu; looks++){
+                    context.wait_for(std::chrono::milliseconds(200));
+                    const VideoSnapshot screen = stream.video().snapshot();
+                    is_menu = !screen || is_map_menu_open(screen);
+                }
+                if (!is_menu){
+                    stream.log("That is not a menu, but something white on the map.");
+                    snow++;
+                    was_snow = true;
+                    continue;
+                }
+            }
             stream.log("Detected no fly spot here.");
             stream.overlay().add_log("No fly spot", COLOR_RED);
             return false;

@@ -80,6 +80,27 @@ const std::vector<MapPlace>& paldea_pokecenters(){
 MapPlace los_platos_pokecenter(){
     return paldea_place(2458, 4379);
 }
+MapPlace porto_marinada_pokecenter(){
+    return paldea_place(627, 2355);
+}
+MapPlace medali_west_pokecenter(){
+    return paldea_place(1908, 2324);
+}
+MapPlace glaseado_mountain_pokecenter(){
+    return paldea_place(2229, 1384);
+}
+MapPlace montenevera_pokecenter(){
+    return paldea_place(2720, 1397);
+}
+MapPlace glaseado_gym_pokecenter(){
+    return paldea_place(2888, 1719);
+}
+MapPlace north_province_area_one_pokecenter(){
+    return paldea_place(3582, 1653);
+}
+MapPlace north_province_area_three_pokecenter(){
+    return paldea_place(2256, 1041);
+}
 MapPlace closest_pokecenter(const MapPlace& place){
     const std::vector<MapPlace>& all = paldea_pokecenters();
     return *std::min_element(all.begin(), all.end(), [&](const MapPlace& a, const MapPlace& b){
@@ -363,7 +384,7 @@ void PaldeaWalk::go_on(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const std::function<void(ProControllerContext& context, Milliseconds duration)>& careful
 ){
-    const size_t MAX_LOOKS = 60;
+    const size_t MAX_LOOKS = std::max<size_t>(60, 3 * m_route.size());
     const size_t MAX_NOT_SEEN = 4;
     //  A point of the route takes one or two. Around a rock it takes some more.
     const size_t MAX_AT_ONE_POINT = 12;

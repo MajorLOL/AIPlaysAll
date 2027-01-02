@@ -16,6 +16,8 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_PaldeaMap.h"
+#include "PokemonSV_StoryTrainingTrip.h"
 #include "PokemonSV_AutoStory_Segment_25.h"
 
 //#include <iostream>
@@ -344,6 +346,10 @@ void checkpoint_60(
         // this clears Pokemon in minimap
         move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::ZOOM_OUT, -1, 0, 4800ms}, FlyPoint::POKECENTER);
 
+        //  AIPlaysAll: the training of the starter can have been there.
+        if (fly_if_been_there(env, context, stats, porto_marinada_pokecenter(), medali_west_pokecenter())){
+            return;
+        }
 
         move_from_porto_marinada_to_medali(env, context);
     });    

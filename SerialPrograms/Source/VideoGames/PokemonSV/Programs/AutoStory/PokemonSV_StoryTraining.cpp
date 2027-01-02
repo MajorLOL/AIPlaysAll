@@ -80,6 +80,7 @@ StoryTrainingPlace make_place(
 const bool OPEN_COUNTRY = true;
 
 StoryTrainingPlace cascarrafa(){
+    //  Only to heal: at Porto Marinada, the next one, the starter trains faster.
     //  Out along the Asado Desert, which begins some way from the town.
     StoryTrainingPlace place = make_place("Cascarrafa", 35, 20, 44, {
         {{{2.17, 12, 9600ms}}, nullptr},
@@ -119,6 +120,10 @@ const std::vector<StoryTrainingPlace>& story_training_places(){
             {{{0.88, 12}}, nullptr},
         }, OPEN_COUNTRY),
         cascarrafa(),
+        //  Twice: before the gym of Cascarrafa, and after it.
+        make_place("Porto Marinada", 37, 24, 50, {
+            {{{4.68, 0, 1200ms}, {4.04, 12}}, nullptr},
+        }),
         make_place("Porto Marinada", 39, 24, 50, {
             {{{4.68, 0, 1200ms}, {4.04, 12}}, nullptr},
         }),
@@ -557,6 +562,10 @@ std::string StoryTrainingWatch::stop_reason(WallClock now) const{
     if (m_settings.time_limit > WallDuration::zero() && now - m_start >= m_settings.time_limit){
         return "the time for it is over (" + duration_text(now - m_start) + ")";
     }
+    const double hours = std::chrono::duration<double>(now - m_start).count() / 3600;
+    if (hours >= 1 && (double)m_wins < m_settings.least_wins_per_hour * hours){
+        return "there were only " + std::to_string(m_wins) + " wins in " + duration_text(now - m_start);
+    }
     return "";
 }
 
@@ -591,14 +600,16 @@ public:
         const StoryTrainingPlace& place, const StoryTrainingSettings& settings
     );
 
-    void run();
+    //  False: better somewhere else, see can_go_elsewhere.
+    bool run();
     void catch_until(size_t party, size_t wanted, const std::function<std::optional<size_t>()>& read_party_size);
     std::vector<std::string> catch_wanted(const StoryWanted& wanted);
     bool is_out_of_balls() const{ return m_out_of_balls; }
 
 private:
-    void go_on_until_reached();
-    void stop_if_it_has_to();
+    bool go_on_until_reached();
+    //  Returns true if it can go on somewhere else. Without that, it throws.
+    bool stop_if_it_has_to();
     void back_to_last_save(const std::string& why);
 
     //  Returns true if the level is reached.
@@ -691,6 +702,8 @@ private:
 
     //  Not known: it flies to the closest one on the map.
     bool m_looked_for_pokecenters = false;
+    bool m_go_elsewhere = false;
+    bool m_heal_at_story = false;       //  Nobody answers at the desk where it trains.
     std::optional<MapPlace> m_story;    //  Where the story goes on.
     std::optional<MapPlace> m_home;     //  Where it trains and heals.
     PaldeaGuess m_here;
@@ -769,10 +782,10 @@ void Training::show_level(){
 }
 
 
-void Training::run(){
+bool Training::run(){
     if (check_level()){
         tell("level " + std::to_string(m_watch.level()) + " is enough already, nothing to do.");
-        return;
+        return true;
     }
     if (m_watch.level() != 0 && (m_watch.level() < m_place.lowest_level || m_watch.level() > m_place.highest_level)){
         tell(
@@ -785,9 +798,9 @@ void Training::run(){
     while (true){
         PartCounts::Go go("Train the first Pokemon");
         try{
-            go_on_until_reached();
+            const bool reached = go_on_until_reached();
             go.worked();
-            return;
+            return reached;
         }catch (OperationFailedException& e){
             //  A lost battle, a flight that failed, no answer at the desk, ...
             go.failed(e.message());
@@ -797,11 +810,14 @@ void Training::run(){
                 m_way.reset();
             }
             back_to_last_save(e.message());
+            if (m_go_elsewhere){
+                return false;
+            }
         }
     }
 }
 
-void Training::go_on_until_reached(){
+bool Training::go_on_until_reached(){
     find_pokecenters();
     const bool save_first = save_is_due();
     round(nullptr, save_first);
@@ -825,7 +841,11 @@ void Training::go_on_until_reached(){
         }
 
         m_watch.won(knockouts() + m_wins, current_time());
-        stop_if_it_has_to();
+        if (stop_if_it_has_to()){
+            round(nullptr, true);
+            save_here();
+            return false;
+        }
 
         look_around();
         const bool battles = m_evolution.due();
@@ -856,6 +876,7 @@ void Training::go_on_until_reached(){
     //  The checkpoints start where a flight ends, not at the desk.
     round(nullptr, true);
     save_here();
+    return true;
 }
 
 bool Training::save_is_due() const{
@@ -867,10 +888,15 @@ bool Training::save_is_due() const{
     return age >= m_settings.save_every || (m_evolution.due() && age >= m_settings.save_every / 5);
 }
 
-void Training::stop_if_it_has_to(){
+bool Training::stop_if_it_has_to(){
     const std::string reason = m_watch.stop_reason(current_time());
     if (reason.empty()){
-        return;
+        return false;
+    }
+    if (m_settings.can_go_elsewhere){
+        tell(reason + ". Going on where the story is.", COLOR_ORANGE);
+        m_go_elsewhere = true;
+        return true;
     }
     throw_and_log<FatalProgramException>(
         m_env.logger(), ErrorReportMode::NO_ERROR_REPORT,
@@ -1601,6 +1627,9 @@ void Training::stop_catching(const std::string& why){
 
 void Training::heal(){
     tell("healing at the Pokemon Center.");
+    if (m_heal_at_story){
+        round(nullptr, true);
+    }
     for (size_t tries = 1;; tries++){
         try{
             heal_at_pokecenter(m_env.program_info(), m_console, m_context);
@@ -1609,7 +1638,7 @@ void Training::heal(){
             tell("that failed. " + e.message(), COLOR_ORANGE);
             press_Bs_to_back_to_overworld(m_env.program_info(), m_console, m_context);
             if (tries == 1){
-                round(nullptr);
+                round(nullptr, m_heal_at_story);
             }else if (tries > 2 || !train_at_next_pokecenter()){
                 throw;
             }
@@ -1618,6 +1647,9 @@ void Training::heal(){
     //  Back from the desk.
     pbf_move_left_joystick(m_context, {0, -1}, 800ms, 400ms);
     m_context.wait_for_all_requests();
+    if (m_heal_at_story){
+        round(nullptr);
+    }
     m_hp.clear();
     m_heal = false;
     m_rounds_since_heal = 0;
@@ -1631,6 +1663,12 @@ bool Training::train_at_next_pokecenter(){
         }
         tell("nobody can be asked here. Healing at another Pokemon Center.", COLOR_ORANGE);
         round(nullptr);
+        return true;
+    }
+    if (m_settings.can_go_elsewhere && is_away() && !m_heal_at_story){
+        tell("nobody can be asked here. Healing where the story is.", COLOR_ORANGE);
+        m_heal_at_story = true;
+        round(nullptr, true);
         return true;
     }
     if (!m_story || is_away()){
@@ -1737,7 +1775,7 @@ std::vector<std::string> catch_wanted(
     return caught;
 }
 
-void train_lead_to_level(
+bool train_lead_to_level(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     AutoStoryStats& stats,
     int level,
@@ -1749,7 +1787,7 @@ void train_lead_to_level(
         throw InternalProgramError(&env.logger(), PA_CURRENT_FUNCTION, "Training without a place, a goal or a way to read the level.");
     }
     context.wait_for_all_requests();
-    Training(env, context, stats, level, read_level, place, settings).run();
+    return Training(env, context, stats, level, read_level, place, settings).run();
 }
 
 void catch_for_party(
@@ -1822,6 +1860,20 @@ public:
             never.won(1000, start + minutes(359));
             if (!never.stop_reason(start + minutes(359)).empty() || never.stop_reason(start + minutes(360)).empty()){
                 return "Knock-outs, but never a level.";
+            }
+        }
+        {
+            //  Away from the story, a slow place is left. Not in the first hour.
+            StoryTrainingSettings elsewhere;
+            elsewhere.least_wins_per_hour = 25;
+            StoryTrainingWatch few(90, elsewhere, start);
+            few.won(20, start + minutes(59));
+            if (!few.stop_reason(start + minutes(59)).empty() || few.stop_reason(start + minutes(60)) != "there were only 20 wins in 1h 0m"){
+                return "Too few knock-outs: " + few.stop_reason(start + minutes(60));
+            }
+            few.won(51, start + minutes(119));
+            if (!few.stop_reason(start + minutes(120)).empty() || few.stop_reason(start + minutes(130)).empty()){
+                return "Enough knock-outs, and then too few.";
             }
         }
         for (size_t c = 0; c < 4; c++){

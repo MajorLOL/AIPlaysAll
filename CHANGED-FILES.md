@@ -1978,6 +1978,15 @@ AIPlaysAll's own:
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryRide.cpp` (with a test), `PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_AutoStory_Segment_16.cpp` (since 2 January without the old way)
 
+## Better places to train, in the Auto Story of Scarlet and Violet (2 January 2027)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTrainingTrip.cpp`, `PokemonSV_StoryTrainingTrip.h` (with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryRide.cpp`, `PokemonSV_StoryRide.h`, `PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_AutoStory.cpp` (one text)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_{25,27,28,29,30}.cpp`, `PokemonSV_AutoStory_Segment_30.h` (a flight when the player has been there already)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Map/PokemonSV_MapMenuDetector.cpp`, `PokemonSV_MapMenuDetector.h` (snow on the map is not a menu, with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-story-starter.json`
+
 ## Around a rock on the way to a marker, in the Auto Story of Scarlet and Violet (1 January 2027)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp`, `PokemonSV_StoryRide.cpp`, `PokemonSV_StoryRide.h` (with a test)
