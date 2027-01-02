@@ -1028,14 +1028,14 @@ jobs:
             "my second installation" | Out-File "$old/Installations/2/installation.json" -Encoding ascii
             return (Resolve-Path $old).Path
           }
-          function Apply($old, $program = 0) {
+          function Apply($old, $program = 0, $language = "en") {
             #  Where the program puts a download: Updates/<version>/package/AIPlaysAll.
             $new = Join-Path $old "Updates/0.0.0.1/package/AIPlaysAll"
             Remove-Item -Recurse -Force (Join-Path $old "Updates") -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path (Split-Path $new) | Out-Null
             Copy-Item -Recurse "package/AIPlaysAll" $new
             $p = Start-Process -FilePath "$new/AIPlaysAll.exe" -WorkingDirectory $new -PassThru -ArgumentList @(
-              "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "$program", "--build", "0.0.0.1", "--no-restart"
+              "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "$program", "--build", "0.0.0.1", "--language", $language, "--no-restart"
             )
             if (-not $p.WaitForExit(180000)) { $p.Kill(); return -1 }
             Write-Host "---- Updates/update.log ----"
@@ -1075,12 +1075,14 @@ jobs:
           $outcome = Outcome $old
           if ($null -eq $outcome -or -not $outcome.ok -or $outcome.build -ne "0.0.0.1") { Fail "the note for the next start does not say that it worked." }
 
-          #  2. A file of the old copy is in use: everything is put back.
+          #  2. A file of the old copy is in use: everything is put back, and the
+          #  note names the program that has it (this one, PowerShell), in the
+          #  language of the program that was updated.
           $old = New-Copy "update-test-2"
           $before = (Get-FileHash "$old/AIPlaysAll.exe").Hash
           $held = [System.IO.File]::Open("$old/version.txt", "Open", "Read", "None")
           try {
-            $code = Apply $old
+            $code = Apply $old 0 "nl"
           } finally {
             $held.Close()
           }
@@ -1091,6 +1093,8 @@ jobs:
           if ((Get-FileHash "$old/AIPlaysAll.exe").Hash -ne $before) { Fail "the program of the old copy was changed." }
           $outcome = Outcome $old
           if ($null -eq $outcome -or $outcome.ok) { Fail "the note for the next start does not say that it failed." } else { Write-Host "What the program will say: $($outcome.message)" }
+          if ("$($outcome.message)" -notmatch "pwsh") { Fail "the note does not name the program that has the file in use." }
+          if ("$($outcome.message)" -notmatch "in gebruik door") { Fail "the note is not in the language that was asked for." }
 
           #  3. A process that is left of the old copy (its main window, another
           #  installation) hangs, with its lock: it is ended after half a minute.

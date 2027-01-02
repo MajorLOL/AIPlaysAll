@@ -53,6 +53,10 @@ public:
     StoryResult scene(const Route& next, bool catches = false);
     //  See StepType::CATCH.
     StoryResult catch_wild(const Route& grass, const std::vector<std::string>& slugs, size_t count);
+    //  See StepType::TRAIN.
+    StoryResult train(const Route& place, size_t count);
+    //  See StepType::LESSON. "degrees": the way to the teacher.
+    StoryResult lesson(double degrees);
     //  The player stands inside the door of a Pokemon Center. Until the party is
     //  healed and the player stands at the start of "outside", before the door.
     StoryResult heal(const Route& outside);
@@ -63,6 +67,10 @@ public:
     //  The player stands in the world.
     StoryResult set_options();
     StoryResult save();
+
+    //  The next battles start with a move of the type Fighting, if there is one.
+    //  Otherwise with one of the type Electric.
+    void fighting_first(bool yes){ m_fighting_first = yes; }
 
 
 private:
@@ -79,6 +87,13 @@ private:
         std::optional<size_t> best;
         std::array<bool, 4> empty{};        //  No PP.
         size_t next_pokemon = 0;
+        //  Two against two: each turn has two menus, and then the HP of the
+        //  opponents does not say which move took it.
+        bool two = false;
+        size_t turns = 0;
+        size_t targets = 0;                 //  Presses on the opponents to choose from.
+        double second_menu = -1e9;          //  The last press on the second menu.
+        bool from_back = false;             //  The cursor of the second menu starts on BACK.
     };
 
     void tell(const std::string& line);
@@ -93,12 +108,17 @@ private:
     void answer(const StoryLook& look);
     void start_turn(const StoryLook& look);
     void choose_move(const StoryLook& look);
+    size_t move_for_two(const StoryLook& look, const std::vector<size_t>& order) const;
+    void choose_target();
+    void choose_lesson();
     void learn_move(const StoryLook& look);
     void leave_page(const StoryLook& look);
     void run_away(const StoryLook& look);
     //  The player stands in the world again.
     void in_the_world();
 
+    //  CATCH and TRAIN. "must": it fails when it does not catch all of them.
+    StoryResult catch_some(const Route& grass, const std::vector<std::string>& slugs, size_t count, bool must);
     //  Throws a ball at the wild Pokemon of the catch menu. Ends when something
     //  comes of it.
     StoryResult throw_ball(const StoryLook& look);
@@ -108,6 +128,9 @@ private:
     StoryResult talk(const Route& route, double degrees);
     //  Whether something comes on the screen after this A.
     bool somebody_answers();
+    //  Not found again on the same spot: a step aside, where there is more to see.
+    //  "way": the one that the player went last.
+    void step_aside(double way, size_t times_lost);
     //  Whether the player stands at the start of this walk.
     bool at_start(const Route& route, const StoryLook& look) const;
 
@@ -130,6 +153,14 @@ private:
     double m_closed_keyboard = -1e9;
     double m_closed_page = -1e9;
     size_t m_learn_pages = 0;
+    bool m_fighting_first = false;
+    struct Lesson{
+        bool on = false;
+        size_t row = 0;                     //  The move to ask for.
+        size_t presses = 0;
+        bool refused = false;               //  It has another type.
+        bool learnt = false;
+    } m_lesson;
 
     //  The way to throw that worked last.
     size_t m_throw_way = 0;

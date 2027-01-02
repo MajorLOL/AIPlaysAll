@@ -91,15 +91,25 @@ std::set<std::string> maps_of_story(const Decomp& d, const std::string& story_js
 
 }
 
-std::string maps_header(const std::string& decomp_root, std::string& summary, Game game, const std::string& story_json){
+std::string maps_header(
+    const std::string& decomp_root, std::string& summary, Game game, const std::string& story_json,
+    const std::set<std::string>& only, const std::string& program
+){
     const Decomp d(decomp_root, game);
+    if (!only.empty() && (program.empty() || game == Game::FRLG)){
+        throw std::runtime_error("Maps of a program: with its name, and of Emerald or Ruby.");
+    }
+    for (const std::string& id : only){
+        d.map(id);
+    }
     Renderer renderer(d);
 
     std::vector<const MapData*> all;
     {
-        const std::set<std::string> wanted = story_json.empty() ? std::set<std::string>() : maps_of_story(d, story_json);
+        const bool all_maps = only.empty() && story_json.empty();
+        const std::set<std::string> wanted = all_maps || !only.empty() ? only : maps_of_story(d, story_json);
         for (const auto& m : d.maps()){
-            if (story_json.empty() || wanted.count(m->id)){
+            if (all_maps || wanted.count(m->id)){
                 all.push_back(m.get());
             }
         }
@@ -241,6 +251,24 @@ std::string maps_header(const std::string& decomp_root, std::string& summary, Ga
             const std::string to = change.second;
             for (size_t p = out.find(from); p != std::string::npos; p = out.find(from, p + to.size())){
                 out.replace(p, from.size(), to);
+            }
+        }
+    }
+    if (!only.empty()){
+        const std::string rs = d.ruby() ? "RS" : "";
+        const std::string old = d.ruby() ? "LevelTrainerMapsDataRS" : "AutoStoryMapsData";
+        for (const auto& change : {
+            std::pair<std::string, std::string>(d.ruby() ? "Level Trainer Maps" : "Autostory Maps", program + " Maps"),
+            {d.ruby() ? "(the maps of the walks)" : "(the story's maps)", "(the maps of the walks)"},
+            {"PokemonRSE_" + old + "_H", "PokemonRSE_" + program + "MapsData" + rs + "_H"},
+            {"namespace " + old + "{", "namespace " + program + "MapsData" + rs + "{"},
+        }){
+            const size_t p = out.find(change.first);
+            if (p == std::string::npos){
+                throw std::runtime_error("Not in the header: " + change.first);
+            }
+            for (size_t c = p; c != std::string::npos; c = out.find(change.first, c + change.second.size())){
+                out.replace(c, change.first.size(), change.second);
             }
         }
     }

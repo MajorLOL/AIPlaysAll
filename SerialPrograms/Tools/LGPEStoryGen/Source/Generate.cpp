@@ -44,7 +44,7 @@ double length_of(const MeasuredWalk& walk){
 //  What the program relies on.
 std::vector<std::string> faults_of(const std::vector<MeasuredWalk>& list, const Walks& walks){
     std::vector<std::string> faults;
-    static const std::set<std::string> TYPES{"NEW_GAME", "WALK", "SCENE", "SCENE_CATCH", "OPTIONS", "CATCH", "HEAL"};
+    static const std::set<std::string> TYPES{"NEW_GAME", "WALK", "SCENE", "SCENE_CATCH", "OPTIONS", "CATCH", "TRAIN", "LESSON", "HEAL"};
     static const std::set<std::string> ENDS{"STAND", "DOOR", "TALK", "SCENE"};
 
     for (const MeasuredWalk& walk : list){
@@ -99,15 +99,18 @@ std::vector<std::string> faults_of(const std::vector<MeasuredWalk>& list, const 
                     continue;
                 }
                 used.insert(step.walk);
-                if ((step.type == "CATCH") != (step.count > 0)){
-                    faults.emplace_back(where + "only CATCH has a count, and it needs one");
+                if ((step.type == "CATCH" || step.type == "TRAIN") != (step.count > 0)){
+                    faults.emplace_back(where + "only CATCH and TRAIN have a count, and they need one");
                 }
                 //  A scene leads to the walk after it, and so does a visit to a
-                //  Pokemon Center, which begins behind a door.
-                if (step.type == "HEAL" && (i == 0 || segment.steps[i - 1].end != "DOOR")){
+                //  Pokemon Center. That begins behind its door, or at the end of
+                //  the walk back from a lesson.
+                if (step.type == "HEAL" && (i == 0 || segment.steps[i - 1].end != "DOOR")
+                    && (i < 2 || segment.steps[i - 2].type != "LESSON" || segment.steps[i - 1].end != "STAND")
+                ){
                     faults.emplace_back(where + "no door goes into the Pokemon Center");
                 }
-                if ((step.type == "SCENE" || step.type == "SCENE_CATCH" || step.type == "HEAL")
+                if ((step.type == "SCENE" || step.type == "SCENE_CATCH" || step.type == "HEAL" || step.type == "LESSON")
                     && i + 1 < segment.steps.size() && segment.steps[i + 1].walk != step.walk
                 ){
                     faults.emplace_back(where + "it ends at " + step.walk + ", and that does not come next");

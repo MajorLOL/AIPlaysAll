@@ -74,6 +74,8 @@ int usage(){
         "      The same for Emerald (PokemonRSE_AutoStoryMapsData.h): only the maps that\n"
         "      story goes over, and the ones that join on to them.\n"
         "      --game ruby --decomp <pokeruby>: PokemonRSE_LevelTrainerMapsDataRS.h.\n"
+        "      --maps <MAP_A,MAP_B> --program <name> instead of --story: only those maps,\n"
+        "      PokemonRSE_<name>MapsData.h (Ruby: ...MapsDataRS.h).\n"
         "  frlg_storygen chapter-guide --repo <repository> [--out <file>] [--check]\n"
         "      Writes docs/FRLG-AUTOSTORY.md, the guide to the chapters;\n"
         "      --check writes nothing and fails when the guide in the repository is not it.\n"
@@ -285,6 +287,8 @@ int main(int argc, char* argv[]){
     bool check = false;
     std::string variants;
     std::string from;
+    std::set<std::string> only;
+    std::string program;
     bool trace = false;
     Game game = Game::FRLG;
     int show = 5;
@@ -301,6 +305,13 @@ int main(int argc, char* argv[]){
             repo = argv[++i];
         }else if (a == "--story" && i + 1 < argc){
             story = argv[++i];
+        }else if (a == "--maps" && i + 1 < argc){
+            std::stringstream ids(argv[++i]);
+            for (std::string id; std::getline(ids, id, ',');){
+                only.insert(id);
+            }
+        }else if (a == "--program" && i + 1 < argc){
+            program = argv[++i];
         }else if (a == "--check"){
             check = true;
         }else if (a == "--md" && i + 1 < argc){
@@ -345,7 +356,9 @@ int main(int argc, char* argv[]){
         }
         if ((cmd == "gen-dex" || cmd == "gen-maps") && !decomp.empty() && !out.empty()){
             std::string summary;
-            std::string text = cmd == "gen-dex" ? dex_header(decomp, summary) : maps_header(decomp, summary, game, story);
+            std::string text = cmd == "gen-dex"
+                ? dex_header(decomp, summary)
+                : maps_header(decomp, summary, game, story, only, program);
             std::ofstream f(out, std::ios::binary);
             f << text;
             if (!f){

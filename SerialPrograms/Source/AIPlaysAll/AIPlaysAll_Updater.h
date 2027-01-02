@@ -117,12 +117,14 @@ struct CopyReport{
     int added = 0;      //  Files that were not there.
     int kept = 0;       //  The user's files that were left as they were.
     QString error;      //  Why it stopped (everything was put back then).
+    QString holders;    //  Who had the file in use, for the log (AIPlaysAll_FileHolders.h).
 };
 
 //  Puts the files of "package" over "target", keeping the user's
 //  (keep_users_file()). A replaced file is moved into "backup" first. When a
 //  file cannot be written, everything that was done is undone and false is
-//  returned. "attempts": how often a file that is in use is tried, half a
+//  returned, with the program that has the file in use in the error, when there
+//  is one. "attempts": how often a file that is in use is tried, half a
 //  second apart (the old process may take a moment to let go of it).
 bool copy_package(const QString& package, const QString& target, const QString& backup, CopyReport& report, int attempts = 1);
 

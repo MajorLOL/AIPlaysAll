@@ -1,0 +1,4 @@
+{
+ "%1 is in use by %2. Close that first, then update again.": "%1は%2が使用中です。先にそちらを閉じてから、もう一度アップデートしてください。",
+ "%1 is in use by %2. Wait a few minutes, then update again.": "%1は%2が使用中です。数分待ってから、もう一度アップデートしてください。"
+}

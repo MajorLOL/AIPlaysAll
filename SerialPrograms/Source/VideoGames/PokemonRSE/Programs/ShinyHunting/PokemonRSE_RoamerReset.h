@@ -11,8 +11,9 @@
  *      Latios), in Ruby (Latios) and Sapphire (Latias) when the player looks at
  *      the TV at home.
  *      Only a reset to a save before that gives another one.
- *   -  So each try is: the TV, out of the house, Fly to Slateport City, and
- *      then the search on Route 110 (PokemonRSE_RoamerLogic.h says why there).
+ *   -  So each try is: the TV, out of the house, Fly to Mauville City, Surf to
+ *      the grass of Route 118, and the search there; or Fly to Slateport City
+ *      and the search on Route 110 (PokemonRSE_RoamerLogic.h says why there).
  *   -  On mGBA the game's memory tells after the TV whether it is shiny. Then
  *      only that one is searched, and all others cost no search.
  *
@@ -72,10 +73,15 @@ private:
         BOY,
         GIRL,
     };
+    enum class Place{
+        ROUTE_118,
+        ROUTE_110,
+    };
 
     StaticTextOption HOW_TO;
     EnumDropdownOption<Target> TARGET;
     EnumDropdownOption<Player> PLAYER;
+    EnumDropdownOption<Place> PLACE;
     SimpleIntegerOption<uint8_t> FLY_SLOT;
     SimpleIntegerOption<uint8_t> MOVES_ABOVE_FLY;
     SimpleIntegerOption<uint8_t> MAX_REPELS;
