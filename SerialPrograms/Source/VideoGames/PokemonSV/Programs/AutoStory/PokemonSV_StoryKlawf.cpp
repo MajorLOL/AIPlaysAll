@@ -58,7 +58,8 @@ const std::vector<MapPlace>& path_up_to_klawf(){
         paldea_place(3387, 3565),
         paldea_place(3401, 3563),   //  From here on the wall is on the left.
         paldea_place(3411, 3555.5), //  Seen on a Switch: from (3408, 3556) the wall is straight to the north.
-        paldea_place(3415, 3547.5), //  Around the corner of it.
+        paldea_place(3412, 3547.5), //  Around the corner of it, and left of a dead tree at about (3415, 3548).
+        paldea_place(3412.5, 3541),
         paldea_place(3412, 3537),
         paldea_place(3407.3, 3525),
         paldea_place(3406, 3519.5), //  From here on the left is the edge above the valley.
@@ -206,9 +207,10 @@ std::optional<NarrowPath::Step> NarrowPath::next(const MapPlace& place){
     m_farthest = std::max(m_farthest, here);
 
     //  Something is in the way: to the middle of the path first. If that does not help, the map is a few
-    //  meters off there: a little to the right, where there is no wall, and then to the left.
+    //  meters off there, or a tree stands on the path: around it on the right, where there is no wall, and
+    //  then on the left. Straight to the side first, as the player does not slide along a round thing.
     static const struct{ double ahead, aside; } TRIES[] = {
-        {LOOK_AHEAD, 0}, {2, 0}, {4, 1.5}, {4, 3}, {4, -2}, {LOOK_AHEAD, 4}, {2, 0}, {LOOK_AHEAD, 2}, {4, 0},
+        {LOOK_AHEAD, 0}, {2, 0}, {4, 1.5}, {0, 3}, {LOOK_AHEAD, 3}, {0, -2.5}, {5, -2.5}, {LOOK_AHEAD, 2}, {4, 0},
     };
     const auto& plan = TRIES[std::min<size_t>(m_stuck, std::size(TRIES) - 1)];
     //  The valley is on the left. Where the player fell down into it, further to the right.
@@ -560,7 +562,8 @@ public:
 
     //  How many steps it took, or 0 if the player fell off or gave up.
     //  `wall`: how far to the left of the path it is, in meters.
-    static size_t climb(const MapPlace& start, double off_x, double off_z, double wall){
+    //  `tree`: the player stops against it, and does not slide along it.
+    static size_t climb(const MapPlace& start, double off_x, double off_z, double wall, const MapPlace* tree = nullptr){
         NarrowPath climb(path_up_to_klawf());
         MapPlace player = start;
         for (size_t steps = 1; steps < 60; steps++){
@@ -586,6 +589,9 @@ public:
                     MapPlace{player.x, player.y + ahead.y},
                 }){
                     const double next_side = side_of(next);
+                    if (tree && paldea_distance(next, *tree) < 0.9){
+                        break;
+                    }
                     if (next_side > 6){
                         return 0;
                     }
@@ -620,6 +626,33 @@ public:
             }
         }
         const NarrowPath path(path_up_to_klawf());
+        //  Measured in a recording of a Switch: the edge of the rock next to the path, and a dead tree.
+        for (const MapPlace& place : {
+            paldea_place(3400, 3559), paldea_place(3405, 3556), paldea_place(3408, 3551), paldea_place(3410, 3540),
+            paldea_place(3415, 3548),
+        }){
+            if (path.away_from(place) < 2){
+                return "The path is too close to the rock or to the tree.";
+            }
+        }
+        //  A tree on the path, and a meter next to it.
+        for (size_t leg = 3; leg < path_up_to_klawf().size() - 1; leg++){
+            const MapPlace& a = path_up_to_klawf()[leg - 1];
+            const MapPlace& b = path_up_to_klawf()[leg];
+            const double length = paldea_distance(a, b);
+            for (double aside : {-1.0, 0.0, 1.0}){
+                for (const std::pair<double, double>& off : OFF){
+                    const MapPlace middle = between(a, b, 0.5);
+                    const MapPlace tree{middle.x + (b.y - a.y) / length * aside, middle.y - (b.x - a.x) / length * aside};
+                    const size_t steps = climb(STARTS[0], off.first, off.second, 3, &tree);
+                    if (steps == 0 || steps > 30){
+                        return "With a tree on leg " + std::to_string(leg) + ", " + std::to_string(aside) +
+                            " and a map that is off by " + std::to_string(off.first) + ", " + std::to_string(off.second) + ": " +
+                            (steps == 0 ? std::string("did not get up.") : std::to_string(steps) + " steps.");
+                    }
+                }
+            }
+        }
         //  Where the fifth try ended after it had fallen off, and where the fourth one did.
         if (path.away_from(paldea_place(3414, 3571)) < FALLEN || path.away_from(paldea_place(3343, 3605)) < FALLEN){
             return "It does not notice that the player fell off.";
