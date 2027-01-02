@@ -8,6 +8,7 @@
  */
 
 #include "World.h"
+#include "Decomp_Platinum.h"
 #include "Tiles.h"
 
 #include <algorithm>
@@ -44,6 +45,9 @@ void World::new_game(){
     m_flags.clear();
     m_vars.clear();
     m_visited.clear();
+    if (is_platinum()){
+        check_platinum_numbers();
+    }
     //  Where Diamond puts a new player: his bedroom, looking at the TV.
     const MapHeader& bedroom = m_decomp->map("TWINLEAF_TOWN_PLAYER_HOUSE_2F");
     m_map = bedroom.id;
@@ -92,6 +96,19 @@ int World::item_count(int item) const{
 }
 
 bool World::can_use(FieldMove move) const{
+    if (is_platinum()){
+        switch (move){
+        case FieldMove::Cut:       return badge(1) && has_move(15);
+        case FieldMove::Surf:      return badge(3) && has_move(57) && !m_partner;
+        case FieldMove::Strength:  return badge(5) && has_move(70);
+        case FieldMove::Defog:     return badge(4) && has_move(432);
+        case FieldMove::RockSmash: return badge(0) && has_move(249);
+        case FieldMove::Waterfall: return badge(7) && has_move(127) && !m_partner;
+        case FieldMove::RockClimb: return badge(6) && has_move(431) && !m_partner;
+        case FieldMove::Flash:     return false;
+        }
+        return false;
+    }
     //  HM01 Cut, 02 Fly, 03 Surf, 04 Strength, 05 Defog, 06 Rock Smash,
     //  07 Waterfall, 08 Rock Climb. The badges as the scripts ask for them.
     switch (move){
@@ -111,6 +128,8 @@ bool World::can_use(FieldMove move) const{
 //  The tiles.
 
 int World::header_at(int x, int z) const{
+    x -= m_origin.x;
+    z -= m_origin.z;
     const Matrix& matrix = m_decomp->matrix(m_matrix);
     if (x < 0 || z < 0 || x >= matrix.width * CELL_TILES || z >= matrix.height * CELL_TILES){
         return -1;
@@ -122,6 +141,8 @@ int World::header_at(int x, int z) const{
 }
 
 int World::behaviour(int x, int z) const{
+    x -= m_origin.x;
+    z -= m_origin.z;
     const Matrix& matrix = m_decomp->matrix(m_matrix);
     int land = x < 0 || z < 0 ? -1 : matrix.land_at(x / CELL_TILES, z / CELL_TILES);
     if (land < 0){
@@ -131,6 +152,8 @@ int World::behaviour(int x, int z) const{
 }
 
 bool World::blocked_tile(int x, int z) const{
+    x -= m_origin.x;
+    z -= m_origin.z;
     const Matrix& matrix = m_decomp->matrix(m_matrix);
     int land = x < 0 || z < 0 ? -1 : matrix.land_at(x / CELL_TILES, z / CELL_TILES);
     if (land < 0){
@@ -151,6 +174,9 @@ bool World::height(int x, int z, int32_t near_y, int32_t& out, uint32_t parts) c
         out = near_y;
         return true;
     }
+    x -= m_origin.x;
+    z -= m_origin.z;
+    near_y -= m_origin.y;
     const Matrix& matrix = m_decomp->matrix(m_matrix);
     int land = x < 0 || z < 0 ? -1 : matrix.land_at(x / CELL_TILES, z / CELL_TILES);
     if (land < 0){
@@ -170,7 +196,7 @@ bool World::height(int x, int z, int32_t near_y, int32_t& out, uint32_t parts) c
         }
     }
     if (found){
-        out = ground;
+        out = ground + m_origin.y;
     }
     return found;
 }
@@ -285,11 +311,13 @@ void World::change_map(int map, int x, int z, Dir dir, bool by_warp){
     m_puzzle = Puzzle::None;
     m_place.parts = 0;
     m_matrix = m_decomp->map(map).matrix;
+    m_origin = origin_of(map);
     m_facing = dir;
     m_place = Place();
     m_place.x = x;
     m_place.z = z;
-    height(x, z, 0, m_place.y);
+    m_place.y = m_origin.start_y;
+    height(x, z, m_place.y, m_place.y);
     m_journal.maps.emplace_back(map);
     happened(Happening::MapChange);
     m_visited.insert(map);
@@ -307,12 +335,23 @@ void World::change_map(int map, int x, int z, Dir dir, bool by_warp){
     if (by_warp && !m_decomp->map(map).bike){
         m_bike = false;
     }
+    if (by_warp && is_platinum()){
+        m_forced_bike = false;
+        m_flags.erase(m_decomp->platinum()->constant("FLAG_FORCE_BIKING_IN_GATE"));
+        m_flags.erase(m_decomp->platinum()->constant("FLAG_ON_CYCLING_ROAD"));
+    }
+    if (is_platinum()){
+        platinum_room();
+    }
     load_events(map);
     m_objects.clear();
     const InitScripts& init = m_decomp->init_scripts(m_decomp->map(map).init_scripts);
     run_init(init.on_transition);
     create_objects();
     run_init(init.on_load);
+    if (m_puzzle == Puzzle::Distortion){
+        distortion_create();
+    }
     run_init(init.on_resume);
 }
 
@@ -347,6 +386,9 @@ void World::cross_border(int map){
 void World::refresh_after_battle(){
     const InitScripts& init = m_decomp->init_scripts(m_decomp->map(m_map).init_scripts);
     run_init(init.on_load);
+    if (m_puzzle == Puzzle::Distortion){
+        distortion_create();
+    }
     run_init(init.on_resume);
 }
 
@@ -408,6 +450,12 @@ int World::warp_at(int x, int z) const{
 }
 
 void World::follow_warp(size_t index, Dir dir){
+    if (m_puzzle == Puzzle::Doors && dir == Dir::North){
+        if (m_right_door != static_cast<int>(index)){
+            throw WorldError(where() + ": the game draws which of these doors is the right one");
+        }
+        m_right_door = -1;
+    }
     m_warps_taken++;
     WarpEvent warp = m_events.warps[index];
     Location from;
@@ -466,6 +514,9 @@ void World::describe(std::ostream& out, bool all) const{
     };
     for (const Object& object : m_objects){
         const std::string gfx = names.gfx_name(object.event.gfx);
+        if (object.map != m_map && is_platinum()){
+            continue;       //  A floor lower, in the Distortion World
+        }
         if (!all && (gfx.find("SIGN") != std::string::npos || gfx == "VENT" || gfx == "BERRY_SOIL" || gfx == "ROCK_SMASH" || gfx == "CUT_TREE")){
             continue;
         }

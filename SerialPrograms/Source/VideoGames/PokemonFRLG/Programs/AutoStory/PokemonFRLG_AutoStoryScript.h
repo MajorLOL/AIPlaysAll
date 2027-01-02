@@ -612,6 +612,33 @@ inline bool story_last_level_block(const StoryScript& script, size_t& first, siz
     return true;
 }
 
+//  The segment that reads the PC's boxes (C20_24_PC_BOXES; the story's segment
+//  count without one).
+inline size_t story_boxes_segment(const StoryScript& script){
+    for (size_t s = 0; s < script.segment_count; s++){
+        if (script.segments[s].step_count > 0 && script.step(script.segments[s], 0).type == StepType::SKIP_IF_BOXES){
+            return s;
+        }
+    }
+    return script.segment_count;
+}
+
+//  The steps that open the start menu where the player stands, also in the
+//  wild: a place for the POKeDEX that has nothing to catch is left right away.
+inline bool story_opens_menu(StepType type){
+    return type == StepType::SAVE || type == StepType::USE_REPEL || type == StepType::USE_ITEM ||
+        type == StepType::HEAL_ITEMS || type == StepType::ESCAPE_ROPE || type == StepType::FLY;
+}
+
+//  Is the player outdoors after a reset to the save that "segment" starts from
+//  (the story's segment count: saved at its end)? The segments of chapter 20
+//  start with FLY, or with a check and then FLY. One that starts with a walk
+//  (C20_01_START) is saved in front of a nurse.
+inline bool story_starts_outdoors(const StoryScript& script, size_t segment){
+    return segment >= script.segment_count || (script.segments[segment].step_count > 0 &&
+        script.segments[segment].chapter >= 20 && script.step(script.segments[segment], 0).type != StepType::WALK);
+}
+
 //  The segments for what is there once that lie right before segment "at"
 //  (the story's segment count: before its end), one after the other with no
 //  other kind of segment between them. Each starts with FLY and ends with a
@@ -657,25 +684,26 @@ inline size_t story_once_open_before(
 //  segment, and is it that segment's first step? (The story's segment count:
 //  saved after the last one.) "places": the species a place of the route still
 //  has something of, "" for none. "towns": the first segment of the towns.
+//  "to_train": the species that a level brings from the PC's boxes, "" for none.
 //  The start goes back to what is there once and still open
 //  (story_once_open_before()), and at the end once round the towns for the
-//  places. (The run of 23 December 2026 ended with eggs of the Day Care open
-//  and three species left at places, and said "a start from this save ends
-//  here again".)
+//  places, and on with the trainings. (The run of 23 December 2026 ended with
+//  eggs of the Day Care open and three species left at places, and said "a
+//  start from this save ends here again".)
 template <class Have>
 inline std::string story_next_start(
     const StoryScript& script, size_t save, bool at_start, Have&& have, StoryFossil fossil,
-    const std::string& places, const std::string& towns
+    const std::string& places, const std::string& towns, const std::string& to_train = std::string()
 ){
     std::vector<size_t> open;
     if (at_start){
         story_once_open_before(script, save, have, &open, fossil);
     }
-    if (open.empty() && places.empty()){
+    if (open.empty() && places.empty() && to_train.empty()){
         return "Segments that were done in an earlier run are skipped by the save they were done from, so a start "
             "from this save ends here again.";
     }
-    if (open.empty() && save >= script.segment_count){
+    if (open.empty() && to_train.empty() && save >= script.segment_count){
         return "The last save is behind the last segment, so a start from it has nothing to play. For what a place "
             "of the route still has (" + places + "), choose segment " + towns + " with step 1 and turn off "
             "\"Check the start against the program's last save\".";
@@ -689,6 +717,10 @@ inline std::string story_next_start(
     if (!places.empty()){
         text += std::string(open.empty() ? "it goes" : ", and then") + " round the towns once more for what a place "
             "of the route still has (" + places + ")";
+    }
+    if (!to_train.empty()){
+        text += std::string(open.empty() && places.empty() ? "it goes" : ", and") + " on with the trainings of the PC's "
+            "boxes, for what evolves by a level (" + to_train + ")";
     }
     return text + ".";
 }
@@ -932,6 +964,34 @@ inline bool story_save_from_mansion(
         return true;
     }
     return false;
+}
+
+//  The same for the two segments that changed on 2 January 2027. The ESCAPE
+//  ROPE of the Berry Forest goes to its entrance at the Bond Bridge, not to the
+//  Pokemon Center of Three Island: that segment walks out now (two steps less),
+//  and the ROPE that is left is for Cerulean Cave (one step more from the third
+//  visit of B1F on, three more behind it). Returns the step in this build.
+inline int story_step_from_rope_data(const std::string& data_id, const std::string& segment_id, int step){
+    //  The story data from 21 December 2026 on that had these segments as they
+    //  were then.
+    static const char* const ROPE_DATA[] = {
+        "aafc2b0b98", "c4accca46a", "47051e4a7d", "8da9370ea3", "e33b2ba12b", "1f109ce1b9", "e65202bd9f",
+        "e5dec68981", "d95952830f", "d7910967d6", "411e164a5e", "7c14b7ee53", "dc98d29d79",
+    };
+    bool before = false;
+    for (const char* id : ROPE_DATA){
+        before = before || data_id == id;
+    }
+    if (!before){
+        return step;
+    }
+    if (segment_id == "C14_11_BOND_BRIDGE"){
+        return step >= 42 ? step - 2 : step;
+    }
+    if (segment_id == "C20_02_CERULEAN"){
+        return step >= 118 ? step + 3 : step >= 93 ? step + 1 : step;
+    }
+    return step;
 }
 
 

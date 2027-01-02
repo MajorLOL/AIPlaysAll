@@ -35,6 +35,7 @@ Stand Story::stand() const{
     ret.x = m_world.x();
     ret.z = m_world.z();
     ret.facing = m_world.facing();
+    ret.y = m_world.y();
     return ret;
 }
 
@@ -46,6 +47,7 @@ StoryStep Story::begin(const std::string& kind) const{
     step.kind = kind;
     step.from = stand();
     step.first = m_world.happenings().size();
+    step.bicycle = m_world.on_bicycle();
     return step;
 }
 
@@ -55,7 +57,10 @@ void Story::done(StoryStep step, const std::string& text){
     }
     //  A scene whose steps were read wrong ends in a wall. (In the gym of
     //  Canalave the lifts are the floor.)
-    if (m_world.map().name != "CANALAVE_CITY_GYM" && m_world.blocked_tile(m_world.x(), m_world.z())){
+    if (
+        m_world.map().name != "CANALAVE_CITY_GYM" && m_world.side() == DistortionWorld::Ground &&
+        m_world.blocked_tile(m_world.x(), m_world.z())
+    ){
         fail("after \"" + text + "\" the player stands in a wall");
     }
     step.text = text;
@@ -90,6 +95,13 @@ void Story::finish(){
         last.end = stand();
         last.journal = m_world.journal();
         last.badges = m_world.badges();
+        if (m_world.is_platinum()){
+            last.flags = m_world.flags();
+            last.vars = m_world.vars();
+            last.items = m_world.items();
+            last.party = m_world.party();
+            last.money = m_world.money();
+        }
         report();
     }
     m_open = false;
@@ -269,6 +281,28 @@ void Story::push(Dir dir, int times){
     done(std::move(step), std::string("push ") + dir_name(dir) + " " + std::to_string(times) + "x");
 }
 
+void Story::lift(int x, int z){
+    StoryStep step = begin("go");
+    step.x = x;
+    step.z = z;
+    m_world.take_lift(x, z);
+    step.target_map = m_world.map().id;
+    done(std::move(step), "the lift at (" + std::to_string(x) + ", " + std::to_string(z) + ")");
+}
+void Story::down_the_water(){
+    StoryStep step = begin("go");
+    m_world.down_the_water();
+    step.target_map = m_world.map().id;
+    done(std::move(step), "down the falling water");
+}
+void Story::boulder(int object, int x, int z){
+    StoryStep step = begin("push");
+    about(step, object);
+    const std::string where = "(" + std::to_string(x) + ", " + std::to_string(z) + ")";
+    m_world.push_boulder(object, x, z);
+    done(std::move(step), "push boulder " + std::to_string(object) + " to " + where);
+}
+
 void Story::heal(){
     const int heals = m_world.journal().heals;
     StoryStep step = begin("heal");
@@ -422,10 +456,10 @@ bool play_story(Story& story, const std::string& until, std::ostream& out){
     story.stop_after(until);
     story.world().new_game();
     try{
-        for (const Chapter& chapter : chapters()){
+        for (const Chapter& chapter : story.world().is_platinum() ? platinum_chapters() : chapters()){
             chapter.play(story);
             story.finish();
-            if (!until.empty() && until == chapter.id){
+            if (!until.empty() && (until == chapter.id || until == story.checkpoints().back().id)){
                 break;
             }
         }

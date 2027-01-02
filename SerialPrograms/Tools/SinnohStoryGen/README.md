@@ -120,3 +120,60 @@ Nothing of the later chapters has been compared with the console yet. Known so f
   the same levels.
 - The player walks freely there, not by tiles: the tiles are where to be, not how
   many presses it takes.
+
+## Pokemon Platinum
+
+The same tool plays Pokemon Platinum (US) from pret/pokeplatinum alone, for the Auto
+Story of the DS games, which plays the real game. Every command starts with
+`--game platinum --platinum <pret/pokeplatinum>`; `--starter` as above, and
+`--hour 0..23` (default: 12) is the clock of the DS for `play` and `explore`.
+
+| Command | What it does |
+|---|---|
+| `play [until]` | Plays the story and prints a report per checkpoint |
+| `ds-story <file>` | Plays it with the three starters and at five hours of the day, and writes one story file (`aiplaysall-ds-story/1`) |
+| `replay <file>` | Plays that file in the model, from the file alone, press by press: each checkpoint starts where the one before ends, every battle, question, item and flag is as written, and the last one ends in the Hall of Fame |
+| `chapter-guide <page>` | Writes [docs/PLATINUM-AUTOSTORY.md](../../../docs/PLATINUM-AUTOSTORY.md) |
+| `battle-data <file>` | Writes the tables of Pokemon, moves and trainers for the program's battles |
+| `check-scripts` | Reads every script of the game, and says what it does not know |
+| `explore`, `maps`, `map`, `script` | As above; `explore` also knows `beat`, `boulder`, `lift`, `water`, `bicycle`, `teach`, `shop` and `doors` |
+
+| File | What |
+|---|---|
+| `Decomp_Platinum`, `Assembler`, `ScriptCommandsPlatinum.inc` | Read Platinum's maps, events, tables and scripts (there as source, not compiled) |
+| `World_Platinum`, `World_PlatinumNatives` | Platinum's script instructions, and the puzzles of its Gyms |
+| `DistortionWorld`, `World_Distortion` | The Distortion World: platforms, walls and ceilings to walk on, boulders |
+| `PlatinumChapter00..10`, `PlatinumStory`, `PlatinumSteps` | The story, and the steps that only Platinum has |
+| `PlatinumLevels` | The level of the starter before each hard fight, per starter |
+| `DsStoryJson`, `PlatinumGuide`, `BattleData` | The output, and `replay` |
+
+What it takes for granted, next to the list above:
+
+- A field move needs its badge and a Pokemon of the party that was taught it; Fly is
+  not used.
+- The money in the file is what the player has for sure: what the trainers on the way pay,
+  without those who may be missed, and without what was not bought.
+- Giratina is beaten, not caught.
+- The starter's machines (`teach_fighter`) may be skipped by the program, so nothing later
+  counts on them, and TMs are in no `state`.
+- Nothing has been played on a DS yet.
+
+`beat(object)` in a chapter goes up to a trainer beside the way. Nearly all who stand within
+some 20 tiles are beaten, for the experience and the money. Counted with the experience of
+every battle of the file, the trainings then take this many wild battles (outside of the tool,
+with the average of the wild ones there; those not named take none or two):
+
+| Training for | Turtwig | Chimchar | Piplup |
+|---|---|---|---|
+| Route 203 | 13 | 0 | 0 |
+| Gardenia | 28 | 0 | 75 |
+| Fantina | 0 | 20 | 0 |
+| Spear Pillar | 19 | 0 | 0 |
+
+After a change, from the top folder of the repository:
+
+```
+sinnoh_storygen --game platinum --platinum <pokeplatinum> ds-story SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json
+sinnoh_storygen --game platinum --platinum <pokeplatinum> replay SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json
+sinnoh_storygen --game platinum --platinum <pokeplatinum> chapter-guide docs/PLATINUM-AUTOSTORY.md
+```

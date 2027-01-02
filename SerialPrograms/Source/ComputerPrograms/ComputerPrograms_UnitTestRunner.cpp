@@ -67,6 +67,12 @@
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_Gen2Memory.h"
 #include "AIPlaysAll/AIPlaysAll_Gen2Shiny.h"
+#include "AIPlaysAll/DsStory/DsStory_Battle.h"
+#include "AIPlaysAll/DsStory/DsStory_Emulator.h"
+#include "AIPlaysAll/DsStory/DsStory_Memory.h"
+#include "AIPlaysAll/DsStory/DsStory_Menus.h"
+#include "AIPlaysAll/DsStory/DsStory_Program.h"
+#include "AIPlaysAll/DsStory/DsStory_Runner.h"
 #include "AIPlaysAll/GameBoyStory/GameBoyStory_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_Gen3Wild.h"
 #include "AIPlaysAll/AIPlaysAll_Collection.h"
@@ -327,6 +333,12 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);
     AIPlaysAll::Gen2Memory::add_tests_Gen2Memory(ret);
     AIPlaysAll::add_tests_Gen2Shiny(ret);
+    AIPlaysAll::DsStory::add_tests_DsStoryEmulator(ret);
+    AIPlaysAll::DsStory::add_tests_DsStoryMemory(ret);
+    AIPlaysAll::DsStory::add_tests_DsStoryMenus(ret);
+    AIPlaysAll::DsStory::add_tests_DsStoryBattle(ret);
+    AIPlaysAll::DsStory::add_tests_DsStoryRunner(ret);
+    AIPlaysAll::DsStory::add_tests_DsStoryProgram(ret);
     AIPlaysAll::GameBoyStory::add_tests_GameBoyStory(ret);
     AIPlaysAll::add_tests_Gen3Wild(ret);
     AIPlaysAll::Collection::add_tests(ret);

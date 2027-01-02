@@ -251,6 +251,16 @@ Json StoryWriter::path(const StoryStep& step){
             break;
         case Happening::Carried:
         case Happening::Message:
+        case Happening::Shop:       //  Only in the story of Platinum
+        case Happening::Starter:
+        case Happening::Egg:
+        case Happening::Bicycle:
+        case Happening::Hop:
+        case Happening::Ride:
+        case Happening::Elevator:
+        case Happening::Cascade:
+        case Happening::Drop:
+        case Happening::Show:
             break;
         }
     }

@@ -17,9 +17,11 @@
 #define PokemonAutomation_SinnohStoryGen_World_H
 
 #include "Decomp.h"
+#include "DistortionWorld.h"
 #include "Script.h"
 
 #include <array>
+#include <compare>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -59,6 +61,7 @@ struct Object{
     int32_t y = 0;
     Dir facing = Dir::South;
     int movement = 0;
+    bool looked_around = false;     //  Before he walked up to the player
     bool persistent = false;
     bool invisible = false;
 
@@ -87,11 +90,21 @@ struct Battle{
     int map = 0;
     int x = 0, z = 0;
     bool asked = false;     //  Part of the story, not a trainer who saw us.
+    int species = 0;        //  A wild one
+    int level = 0;
+    bool certain = true;    //  False: one who looks around, and may miss the player
+    bool settled = false;   //  He did, or the player went up to him (World::settle)
 };
 struct ItemGot{
     int item = 0;
     int count = 0;
     int map = 0;
+};
+//  Platinum: who is in the party, and the field moves it was taught.
+struct PartyMon{
+    int species = 0;
+    std::set<int> moves;
+    bool egg = false;       //  Hatches some day: the program sees to that
 };
 //  What happened since the last checkpoint.
 struct Journal{
@@ -109,7 +122,7 @@ struct Happening{
     enum Kind{
         Walk,       //  One press of the D-pad: dir; count: tiles (more: a ledge, or a slide: who 1)
         Carried,    //  A scene, Surf, Rock Climb or Waterfall moves the player: dir, count
-        Push,       //  A boulder or a part of a puzzle gives way: dir
+        Push,       //  A boulder or a part of a puzzle gives way: dir (count 1: a lift that was stepped on)
         Press,      //  Button A: who (the object, -1: a tile), dir, value: the script
         Trigger,    //  value: the script of the tiles stepped on
         Scene,      //  Starts by itself on this map: value: the script
@@ -123,6 +136,17 @@ struct Happening{
         Badge,      //  value
         Fly,        //  value: the map
         Fame,       //  The Hall of Fame: the end
+        Shop,       //  Platinum: the clerk opens his shop
+        Starter,    //  Platinum: the briefcase opens: value: the starter to choose
+        Egg,        //  Platinum: an egg joins the party: value: the species
+        Bicycle,    //  Platinum: count 1: gets on it, 0: off it
+        //  Only in Platinum's Distortion World (World_Distortion.cpp).
+        Hop,        //  One press of the D-pad, dir: onto another side of the world
+        Ride,       //  The tile stepped on carries the player over a gap
+        Elevator,   //  The tile stepped on goes to the next floor: count 1: down, 0: up
+        Cascade,    //  Down the falling water, to the next floor
+        Drop,       //  The boulder that was pushed falls: who: the object, value 1: the right hole
+        Show,       //  Something flies by, and the player waits
     };
     Kind kind = Walk;
     int map = 0;
@@ -131,6 +155,10 @@ struct Happening{
     int who = -1;
     int value = 0;
     int count = 0;
+    //  Question: which line of what the player sees was chosen.
+    enum Menu{ YesNo, Lines, List };
+    int line = 0;
+    int menu = YesNo;
     //  Where the player is after it, with the height and the water.
     Place place = {};
 };
@@ -155,6 +183,18 @@ public:
     //  The starter (Diamond's number): 387 Turtwig, 390 Chimchar, 393 Piplup.
     void set_starter(int species){ m_starter = species; }
     int starter() const{ return m_starter; }
+    //  Noon on a Monday, unless the story is tried at another time. `chance` is
+    //  where Platinum's random numbers start.
+    struct Clock{
+        int time = 1;       //  0 morning, 1 day, 2 twilight, 3 night, 4 late at night
+        int hour = 12;
+        int day = 1;
+        int chance = 0;
+    };
+    void set_clock(const Clock& clock){
+        m_clock = clock;
+        m_random = clock.chance;
+    }
 
 public:
     //  State.
@@ -170,6 +210,38 @@ public:
     int party_size() const{ return m_party_size; }
     void set_party_size(int size){ m_party_size = size; }
     bool can_use(FieldMove move) const;
+    //  Platinum only (World_Platinum.cpp): a field move needs a Pokemon that
+    //  knows it, and money is counted.
+    bool is_platinum() const{ return m_decomp->platinum() != nullptr; }
+    const std::vector<PartyMon>& party() const{ return m_party; }
+    void join_party(int species);
+    void set_species(size_t slot, int species);
+    void learn_move(size_t slot, int move);
+    //  The slot of the first that knows it, or -1.
+    int knows_move(int move) const;
+    //  What the player has at least.
+    int money() const{ return m_money; }
+    void spend(int money);
+    //  What the next clerk who opens his shop is asked for: item, count.
+    void want(const std::vector<std::pair<int, int>>& list){ m_wanted = list; }
+    size_t still_wanted() const{ return m_wanted.size(); }
+    void take_item(int item, int count);
+    //  Gets on the Bicycle, or off it.
+    void bicycle(bool on);
+    bool on_bicycle() const{ return m_bike; }
+    int price(int item) const;
+    //  Which door of a room full of them goes on (the game draws it).
+    void right_door(int warp){ m_right_door = warp; }
+    //  On which side of the world the player's feet are there (DistortionWorld::Face).
+    int side(int map, const Place& place) const;
+    int side() const{ return side(m_map, m_place); }
+    //  Straight rows of tiles with wild Pokemon where nobody sees the player:
+    //  for each tile the ends of its row, when that is long enough.
+    std::map<std::pair<int, int>, std::pair<Footstep, Footstep>> wild_rows(int length) const;
+    //  For comparing two moments.
+    const std::set<int>& flags() const{ return m_flags; }
+    const std::map<int, int>& vars() const{ return m_vars; }
+    const std::map<int, int>& items() const{ return m_items; }
     bool finished() const{ return m_hall_of_fame; }
     //  On the Bicycle, and not allowed off it.
     bool cycling_road() const{ return m_forced_bike && m_bike; }
@@ -178,6 +250,7 @@ public:
     const Place& place() const{ return m_place; }
     int x() const{ return m_place.x; }
     int z() const{ return m_place.z; }
+    int32_t y() const{ return m_place.y; }
     Dir facing() const{ return m_facing; }
     const ZoneEvents& events() const{ return m_events; }
     const std::deque<Object>& objects() const{ return m_objects; }
@@ -189,6 +262,9 @@ public:
     std::vector<Footstep>& footsteps(){ return m_footsteps; }
     const std::vector<Happening>& happenings() const{ return m_happenings; }
     //  All battles since the new game.
+    //  Somebody stands on this tile, or on the next one.
+    bool person_at(int x, int z) const;
+    bool person_ahead(Dir dir) const;
     const std::vector<Battle>& battles() const{ return m_battles; }
     //  The scripts that ran since this was last cleared, as "map:script".
     std::set<int>& scripts_run(){ return m_scripts_run; }
@@ -218,17 +294,29 @@ public:
         //  Fires a trigger, or steps on a warp, that is otherwise avoided.
         int trigger = -1;
         int warp = -1;
+        int object = -1;    //  A trainer whose eyes need not be avoided
     };
     //  False when something else happened on the way (a scene, another map).
     bool walk(const Goal& goal, bool replan = true);
     void walk_to(int x, int z);
     //  To any tile of a map that joins this one.
     void walk_to_map(int map);
-    //  Next to a person or a thing, facing it, and A.
-    void talk_to(int local_id);
+    //  Next to a person or a thing, facing it, and A (or only up to it).
+    void talk_to(int local_id, bool press = true);
+    //  Platinum: a battle with this trainer, who sees the player, or else gets an
+    //  A. Returns everyone who fought: number on the map, and trainer.
+    std::vector<std::pair<int, int>> beat(int local_id);
+    //  Platinum: the player has made sure of the last battle with this trainer.
+    void settle(int trainer);
     void talk_to_tile(int x, int z);
     //  Onto the tiles of a trigger of this map.
     void step_on_trigger(int script);
+    //  Platinum: pushes one boulder (Strength) onto a tile, or down the hole there.
+    void push_boulder(int local_id, int x, int z);
+    //  Platinum: on the water that falls, to the next floor.
+    void down_the_water();
+    //  Platinum: with the lift on this tile.
+    void take_lift(int x, int z);
     //  Through a warp of this map, by its number.
     void enter_warp(size_t index);
     //  Through the nearest warp that leads to a map.
@@ -325,6 +413,12 @@ private:
         int script;
         int gfx;
     };
+    struct Plan{
+        std::multimap<std::pair<int, int>, ObjectSpot> objects;
+        std::map<std::pair<int, int>, int> cost;
+        std::set<std::pair<int, int>> warps;
+        bool live = false;
+    };
 
     //  Moving.
     bool path_free(const Place& from, Dir dir, const Object* self) const;
@@ -361,6 +455,68 @@ private:
         int depth = 0;
     };
     void execute(Context& context);
+    //  What Platinum does in another way, and what only Platinum has.
+    bool command_platinum(Context& context, const Instruction& instruction);
+    bool command_platinum_room(const Instruction& instruction);
+    void check_platinum_numbers() const;
+    int eterna_clock() const;
+    //  Where native code of Platinum closes a tile, or makes the player jump.
+    bool platinum_block(const Place& from, int x, int z) const;
+    int platinum_jump(int x, int z, Dir dir) const;
+    bool platinum_push(const Place& from, Dir dir, Place& to) const;
+    //  Rooms that no script command announces.
+    void platinum_room();
+    //  Snowpoint: over the ice from its first tile on, slopes and snowballs
+    //  counted. Place::parts has a bit for each snowball that is broken.
+    std::vector<Place> snow_slide(const Plan& plan, Place at, Dir dir) const;
+    bool snow_gone(const ObjectSpot& spot, uint32_t parts) const;
+    void slide_on_snow(const std::vector<Place>& slide);
+    //  The Distortion World (World_Distortion.cpp).
+    struct Origin{
+        int x = 0, z = 0;
+        int32_t y = 0;
+        int32_t start_y = 0;        //  The height of who arrives by a warp
+    };
+    Origin origin_of(int map) const;
+    const DistortionWorld& distortion() const;
+    const DistortionWorld::FloorMap& distortion_floor() const;
+    bool command_distortion(const Instruction& instruction);
+    void distortion_start();
+    void distortion_create();
+    void distortion_triggers();
+    void distortion_things(int map, int only);
+    void distortion_remove(int local_id);
+    bool distortion_waits(int when, int value) const;
+    void distortion_plan(Plan& plan, const Goal& goal) const;
+    bool distortion_step(const Plan& plan, const Place& from, Dir dir, Step& ret) const;
+    bool distortion_ride(Place& place) const;
+    int distortion_teleport(Dir dir) const;
+    bool distortion_wall(int x, int z) const;
+    const DistortionWorld::Command* distortion_cascade(const Place& place) const;
+    bool distortion_press(Dir dir, Moved& moved);
+    bool distortion_arrive();
+    void distortion_event(const DistortionWorld::Event& event);
+    void distortion_lift(const DistortionWorld::Lift& lift);
+    void distortion_fall(const DistortionWorld::Command& cascade);
+    void distortion_change(int map, bool down);
+    bool distortion_movement(Object* who, const MovementStep& step);
+    bool distortion_looks_at(const Place& place, const Place& target, Dir& dir) const;
+    int distortion_interact();
+    void distortion_surf();
+    int distortion_leads_to(const DistortionWorld::Lift& lift) const;
+    struct WayDown{
+        bool water = false;
+        bool one_lift = false;      //  Only the one at (x, z)
+        int x = 0, z = 0;
+    };
+    void distortion_enter(int map, const WayDown& wanted);
+    const DistortionWorld::Pit* distortion_pit(int x, int z) const;
+    void distortion_drop(int local_id, Dir dir);
+    //  How much higher the floor is a quarter of a tile further on.
+    int32_t slope(const Place& at, Dir dir) const;
+    void start_hidden_item(int script);
+    int prize_of(int trainer) const;
+    void earn_prize(const Battle& battle, bool certain);
     void run_common(int script, int depth);
     void run_init(int script);
     //  A command that is not about the flow of the script.
@@ -388,6 +544,7 @@ private:
     int floors_above() const;
     Happening& happened(Happening::Kind kind, int value = 0, int count = 0, int who = -1);
     int next_answer(int fallback);
+    void show_list(int destination, Happening::Menu kind);
     void show_menu(int destination);
     std::string message_text(const Context& context, int index) const;
     void add_item(int item, int count);
@@ -414,6 +571,11 @@ private:
     int m_money = 3000;
     int m_party_size = 0;
     int m_starter = 390;
+    std::vector<PartyMon> m_party;
+    std::vector<std::pair<int, int>> m_wanted;
+    std::set<int> m_seen_species;
+    Clock m_clock;
+    int m_random = 0;
     std::set<int> m_species;            //  What the party has (as given by scripts)
     bool m_pokedex = false;
     bool m_national_dex = false;
@@ -458,9 +620,25 @@ private:
     std::set<int> m_scripts_run;
 
     //  Which puzzle of native code this map has (World_Natives.cpp).
-    enum class Puzzle{ None, Pastoria, Hearthome, Canalave, Veilstone, Sunyshore, Lift };
+    enum class Puzzle{ None, Pastoria, Hearthome, Canalave, Veilstone, Sunyshore, Lift, Eterna, Doors, Bags, Snow, Distortion };
     Puzzle m_puzzle = Puzzle::None;
     int m_puzzle_room = 0;
+    int m_right_door = -1;
+    //  Veilstone of Platinum: where the punching bags hang and which stacks of
+    //  tires still stand. Place::parts is a number in this list.
+    struct BagRoom{
+        std::array<int, 9> bags{};
+        uint32_t tires = 0;
+        auto operator<=>(const BagRoom&) const = default;
+    };
+    uint32_t bag_room(const BagRoom& room) const;
+    //  Where the map's own files start in the Distortion World (0 anywhere else),
+    //  and what its lifts and boulders remember.
+    Origin m_origin;
+    std::set<int> m_lift_flags;
+    std::set<int> m_boulder_flags;
+    mutable std::vector<BagRoom> m_bag_rooms;
+    mutable std::map<BagRoom, uint32_t> m_bag_numbers;
 
     Journal m_journal;
     std::vector<Footstep> m_footsteps;

@@ -3397,6 +3397,7 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
     rt.trainer_battles_before_leg = rt.trainer_battles;
     rt.wild_before_talk = false;
     rt.trainer_before_talk = false;
+    rt.wild_at_stop = false;
 
     rt.trainer_came = false;
     rt.last_run_direction = DPAD_NONE;
@@ -3644,6 +3645,8 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
 
     switch (leg.end){
     case LegEnd::STOP:
+        rt.wild_at_stop = !leg.dark && !runs.empty() &&
+            (runs.back().kind == RunKind::CHECKED || runs.back().kind == RunKind::SURF_CHECKED);
         break;
     case LegEnd::WARP_PUSH:
         if (warped_early){
@@ -4048,6 +4051,37 @@ bool wild_battle_menu(StoryRuntime& rt){
         { battle_menu }
     ) >= 0;
 }
+}
+
+//  A wild battle from the last tile only shows after the walk, and the start
+//  menu does not open in it: + and B went into the battle of a KADABRA, and it
+//  took a load of the save (Cerulean Cave, 2 January 2027: the MAX REPEL on the
+//  way to MEWTWO). The game starts a battle before it looks at the buttons, so
+//  where the start menu opens there is none.
+void story_battle_before_menu(StoryRuntime& rt, const std::string& what){
+    if (!rt.wild_at_stop){
+        return;
+    }
+    rt.wild_at_stop = false;
+    StartMenuWatcher start_menu(COLOR_RED);
+    BlackScreenWatcher battle_starting(COLOR_RED);
+    AdvanceBattleDialogWatcher battle_text(COLOR_RED);
+    rt.context.wait_for_all_requests();
+    const int seen = run_until<ProControllerContext>(
+        rt.console, rt.context,
+        [](ProControllerContext& context){
+            pbf_press_button(context, BUTTON_PLUS, 200ms, 3300ms);
+        },
+        { start_menu, battle_starting, battle_text }
+    );
+    if (seen == 1 || seen == 2){
+        rt.console.log("A wild battle from the end of the walk, before the start menu: " + what + ".", COLOR_ORANGE);
+        story_battle(rt, StoryBattleKind::WILD, what + " (before the start menu)");
+        wait_for_still_screen(rt);
+        return;
+    }
+    pbf_mash_button(rt.context, BUTTON_B, 500ms);
+    rt.context.wait_for_all_requests();
 }
 
 namespace{
@@ -4571,6 +4605,27 @@ std::set<std::string> story_species_list(const char* text){
     return species;
 }
 
+static std::string story_label_slug(const char* label){
+    std::string slug;
+    for (const char* p = label; *p; p++){
+        slug += (char)std::tolower((unsigned char)*p);
+    }
+    return slug;
+}
+
+std::set<std::string> story_dex_step_species(
+    const StoryStep& step, const std::set<std::string>& left, bool short_team
+){
+    std::set<std::string> species = story_species_list(step.text);
+    if (short_team){
+        species.erase("electrode");     //  VOLTORB is not trained to 30.
+    }
+    for (const std::string& label : left){
+        species.erase(story_label_slug(label.c_str()));
+    }
+    return species;
+}
+
 std::set<std::string> story_caught_before(
     const StoryScript& script, size_t segment, size_t step,
     const std::set<std::string>& left, bool short_team
@@ -4593,20 +4648,15 @@ std::set<std::string> story_caught_before(
                 by_the_table_until = std::max(by_the_table_until, k + (size_t)std::max(0, (int)each.p0) + 1);
             }
             if (each.type == StepType::CATCH || each.type == StepType::SKIP_IF_DEX || each.type == StepType::ROAM){
-                std::set<std::string> species = story_species_list(each.text);
-                if (short_team && each.type == StepType::SKIP_IF_DEX){
-                    species.erase("electrode");     //  VOLTORB is not trained to 30.
-                }
+                const std::set<std::string> species = each.type == StepType::SKIP_IF_DEX
+                    ? story_dex_step_species(each, left, short_team)
+                    : story_species_list(each.text);
                 caught.insert(species.begin(), species.end());
             }else if (each.type == StepType::BATTLE && each.p1 == 2 && k >= by_the_table_until &&
                 left.count(each.label) == 0
             ){
                 //  (Not one that was left for later.)
-                std::string slug;
-                for (const char* p = each.label; *p; p++){
-                    slug += (char)std::tolower((unsigned char)*p);
-                }
-                caught.insert(slug);
+                caught.insert(story_label_slug(each.label));
             }
         }
     }

@@ -45,6 +45,8 @@ enum : int{
 };
 
 inline bool is_grass(int tile){ return tile == TALL_GRASS || tile == VERY_TALL_GRASS || tile == 0xA6 || tile == 0xA7; }
+//  0xA4 to 0xA7: mud, deep mud, and both with grass
+inline bool is_mud(int tile){ return tile >= 0xA4 && tile <= 0xA7; }
 inline bool is_surfable(int tile){
     switch (tile){
     case 0x10: case 0x11: case 0x12: case 0x13: case 0x14: case 0x15: case 0x19: case 0x22: case 0x2A:
