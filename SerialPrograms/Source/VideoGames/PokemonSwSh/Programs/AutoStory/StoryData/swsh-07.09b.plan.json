@@ -1,0 +1,74 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09b",
+    "title": "Hammerlocke Stadium: Chairman Rose's power plant",
+    "metadata": {
+      "notes": "Starts on Hammerlocke's street just inside the entrance, where 07.09a saves. Straight north past the Pokémon Center on the left and through the arch into Hammerlocke Stadium, where Rose and Oleana wait. The gym there cannot be tried yet (it wants seven badges). Ends in control in the stadium's lobby. The menu then names the vault as the next goal. Guessed: the distances, and whether the scene starts at the door or a few steps into the lobby (both work).",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "Look at the goal at the bottom of the X menu, to see later that the game gives the next one."
+      },
+      {
+        "id": "to_stadium",
+        "action": "explore",
+        "why": "Straight north from the city's entrance, past the Pokémon Center on the left, up the wide path and through the arch of the castle into Hammerlocke Stadium, to the fade of its door. If Chairman Rose still talks in the street, read on first.",
+        "args": {
+          "id": "hammerlocke_entrance_to_stadium",
+          "hints": [
+              {"toward": 0, "until": "wall"}
+          ],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_stadium",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the stadium's lobby; A through what is said there.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Hammerlocke Stadium, and not the Pokémon Center or a house on the way.",
+        "args": {
+          "place": "Hammerlocke Stadium"
+        }
+      },
+      {
+        "id": "to_rose",
+        "action": "walk_clearing_battles",
+        "why": "On north along the lobby's carpet to Chairman Rose and Oleana, whose scene starts by itself (or was read at the door already).",
+        "args": {
+          "legs": [[0, 5000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "power_plant",
+        "action": "mash_until_overworld",
+        "why": "A through what Chairman Rose tells about the power plant, until control returns in the lobby.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "new_goal",
+        "action": "expect_new_goal",
+        "why": "After Rose's scene the menu gives the vault as the next goal.",
+        "args": {
+          "what": "Chairman Rose in the stadium"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

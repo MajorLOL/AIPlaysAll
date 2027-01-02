@@ -1,0 +1,76 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09a",
+    "title": "Hammerlocke: the badge check at the gate, and into the city",
+    "metadata": {
+      "notes": "Starts where 07.09 saves: on the Rotom Bike, on the grass about ten metres short of the dragon stairs of Hammerlocke's gate. Off the bike, since the badge check starts only for a player who walks on foot almost straight at the League staff member on the stair platform (GamePilot's notes on the gate: a second one, on the grass in front of the arch, does nothing). Then up through the gate. Ends in control on Hammerlocke's street just inside the entrance, after the first scene there. Guessed: that the save is still on the bike, how far the staff and the arch are, and that nothing else stands in the way.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "off_the_bike",
+        "action": "toggle_bike",
+        "why": "Get off the Rotom Bike: the badge check starts only for a player on foot."
+      },
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_staff",
+        "action": "explore",
+        "why": "Straight on toward the big gate with the stone dragon, to the League staff member who stands on the platform of the stairs in front of it. Walk straight at that one: the other one, on the grass, does nothing. The text of the badge check starts by itself. Run from wild Pokémon.",
+        "args": {
+          "id": "hammerlocke_gate",
+          "hints": [
+              {"toward": 0, "until": "wall", "ms": 6000}
+          ],
+          "end": "scene",
+          "free_camera": true,
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "badge_check",
+        "action": "mash_until_overworld",
+        "why": "A through the check of the three badges and Bede's scene after it, until control returns on the stairs.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "through_the_gate",
+        "action": "walk_clearing_battles",
+        "why": "Up the rest of the stairs and through the gate into Hammerlocke, but not much further. The screen fades on the way, and in the street behind the gate Chairman Rose, Oleana and Bede stand and talk.",
+        "args": {
+          "legs": [[0, 6000]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "rose_in_the_street",
+        "action": "mash_until_overworld",
+        "why": "A through the scene with Bede, Chairman Rose and Oleana, until control returns in the street.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Hammerlocke, and not the Wild Area in front of the gate.",
+        "args": {
+          "place": "Hammerlocke"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

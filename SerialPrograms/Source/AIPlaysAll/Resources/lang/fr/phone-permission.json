@@ -2,7 +2,6 @@
  "@what": "AIPlaysAll : le message qui dit que le téléphone n'autorise pas encore cet ordinateur, dans cette langue.",
  "Look at your phone": "Regarde ton téléphone",
  "Unlock the phone and look at its screen. After a restart of this computer it can ask for your permission again: tap Allow, and tick 'Always allow from this computer' if it is there. Does it ask nothing? Unplug the phone, plug it in again, and check that USB debugging is on.": "Déverrouille le téléphone et regarde son écran. Après un redémarrage de cet ordinateur, il peut redemander ton autorisation : appuie sur Autoriser, et coche 'Toujours autoriser cet ordinateur' si c'est proposé. Il ne demande rien ? Débranche le téléphone, rebranche-le et vérifie que le débogage USB est activé.",
- "Then press Start again.": "Appuie ensuite de nouveau sur Start.",
  "Starts by itself as soon as the phone lets this computer in. Close this message to prevent it.": "Démarre tout seul dès que le téléphone autorise cet ordinateur. Ferme ce message pour l'empêcher.",
  "The phone is there. Starts by itself in %1 s. Close this message to prevent it.": "Le téléphone est là. Démarre tout seul dans %1 s. Ferme ce message pour l'empêcher."
 }

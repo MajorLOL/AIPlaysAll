@@ -188,7 +188,7 @@ Experimental (since 23 December 2026): tried with a made-up server, not with a p
 | Tag | What the channel gets |
 |---|---|
 | **Notifs** | Every message below, and the other messages of Pokémon Automation's programs (a program finished, an error). For one channel that gets everything. |
-| **Showcase** | Shinies, with a picture: from Pokémon Automation's hunts, the FRLG hunts, Auto Story and Level Trainer (its species, and whether it was caught), the Ruby, Sapphire and Emerald resets, and new shinies of Pokémon GO Auto play. |
+| **Showcase** | Shinies, with a picture: from Pokémon Automation's hunts, the FRLG hunts, Auto Story and Level Trainer (its species, and whether it was caught), the Ruby, Sapphire and Emerald resets, and new shinies and 100% Pokémon of Pokémon GO Auto play (XXL and XXS ones too, when you choose that there). |
 | **Programs** | A message when any program ends (done, stopped or an error), with how long it ran and its counters. When Auto Story stops on an error it also gives the step, the last save, the test log and what happens next. The warnings of **Stuck** come here too. |
 | **Story** | A message for each badge that Auto Story wins. |
 | **Updates** | A newer build of AIPlaysAll is out, once per build, with what is new and how to update (**Test update message** tries it). |

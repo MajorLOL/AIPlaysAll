@@ -38,7 +38,7 @@ Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fig
    - **Nothing** in view: the camera is turned to look around.
    - **Eggs**, every 30 minutes: the egg with the fewest km goes into a free incubator. An incubator that costs PokéCoins is never used. An egg that hatches on the way is tapped through.
 5. **The next app.** When the time of the run (*Stop after*) is up, a catch that is going on is finished, the game is closed, and the next app starts at step 2. After the last app the run waits for the next *Daily start*.
-   - **Shinies** (experimental): when a Discord channel has the tag *Showcase* (**Together**, the tab *News*) and the app caught something, the storage is searched for `shiny&age0` before the game closes. A shiny that was not told before goes to that channel with the picture of the search, its name and its CP.
+   - **Special Pokémon** (experimental): when a Discord channel has the tag *Showcase* (**Together**, the tab *News*) and the app caught something, the storage is searched for `shiny,4*&age0` before the game closes: the shinies and the 100% ones of the last day. One that was not told before goes to that channel with the picture of the search, its name and its CP. XXL and XXS ones can be told too (off by default), and each of the four can be switched off. Only what fits on the first screen of the search is read.
 
 Without *Every Pokémon GO app*, only the app that is open is played (step 3 and 4), for as long as the program runs, and the gifts come round once an hour.
 
@@ -73,6 +73,7 @@ The log says `revive: CP ... got a Max Revive (30 before, 29 now)`, or why not. 
 - **The battles** (*GO Battle League* to *Give up a battle that is lost*): off by default. They need *Every Pokémon GO app*, because they come at the start of a run.
 - **What to do** (*Team GO Rocket at a PokéStop*, *Spin PokéStops*, *Catch wild Pokémon*, *GO Pass*, and the gifts): at least one must be on. The other two of *Team GO Rocket* say who battles, and what happens after a lost battle.
 - **Catching** (*Throw* to *My buddy walks along*): how it throws. *My buddy walks along* keeps it from tapping your buddy again and again.
+- **On Discord** (*Tell me on Discord after catching*): which Pokémon of the last day are told: shinies, 100% ones, XXL and XXS ones. Each look at the storage takes about half a minute.
 - **The run** (*Every Pokémon GO app* to *Keep the teams up to date*): when it plays and for how long, all apps together. *Begin a run right away* starts now instead of at the daily start.
 - **The bag** (*Clean up a full bag* and *What a clean-up keeps*): how many of each item stay. 0 throws all of that item away, 9999 keeps all of it. Items that are not in the list are never thrown away.
 - **The phone** (*Pause when ... too hot*, *Look with the live video*, *Look around like a person*): leave them on.
@@ -97,6 +98,10 @@ All options, as the program shows them, with their defaults:
 | **Throw:** Where the ball is aimed. Realistic: like a person does, no matter what the ring says. The others aim for that kind of throw. | Realistic |
 | Always throw a curveball | off |
 | My buddy walks along on the map | off |
+| Tell me on Discord after catching: new shinies (needs a channel with the tag Showcase) | on |
+| Tell me on Discord after catching: new 100% Pokémon (4 stars, 15/15/15) | on |
+| Tell me on Discord after catching: new XXL Pokémon | off |
+| Tell me on Discord after catching: new XXS Pokémon | off |
 | Spin PokéStops when the Pokémon storage is full (catching pauses until there is room) | off |
 | Open gifts from friends | on |
 | Send gifts to friends | on |

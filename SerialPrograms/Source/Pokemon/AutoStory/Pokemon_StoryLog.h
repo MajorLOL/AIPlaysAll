@@ -71,6 +71,10 @@ std::string checkpoint_reset_line(
     CheckpointPrefix prefix_kind = CheckpointPrefix::ADD
 );
 
+//  AIPlaysAll: the same after a failure that learned something:
+//      [Checkpoint] 00.04: failed, but learned something: resetting, and this attempt does not count (1 of 8 at most)
+std::string checkpoint_learned_line(std::string_view checkpoint, size_t learned, size_t limit);
+
 //  The story engine's lines; `number` counts a checkpoint's steps from 1.
 //  A step starts or ends, with its status:
 //      [Event] 00.04/2 to_lab: start

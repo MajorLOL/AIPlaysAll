@@ -219,14 +219,7 @@ std::string MgbaCore::load_rom_file(const std::string& rom_path, const std::stri
     }
     m_data->loaded = true;
 
-    std::string save = save_path;
-    if (save.empty()){
-        const size_t dot = rom_path.find_last_of('.');
-        const size_t slash = rom_path.find_last_of("/\\");
-        save = (dot != std::string::npos && (slash == std::string::npos || dot > slash))
-            ? rom_path.substr(0, dot) + ".sav"
-            : rom_path + ".sav";
-    }
+    const std::string save = save_path.empty() ? default_save_path(rom_path) : save_path;
     if (!mCoreLoadSaveFile(m_data->core, save.c_str(), false)){
         m_data->close();
         return "Cannot open or make the save file " + save + ".";
