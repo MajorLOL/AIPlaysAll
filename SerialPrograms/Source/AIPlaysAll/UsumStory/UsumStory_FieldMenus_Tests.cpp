@@ -479,7 +479,7 @@ struct Player{
                 (void)menus.answer(0);
                 continue;
             }
-            press("A");
+            press("B");
         }
     }
     void press(const char* button){
@@ -550,6 +550,13 @@ public:
         ask("on the stack", [](MenuGame& game){ game.way = MenuGame::Way::STACK; }, both);
         ask("below the manager", [](MenuGame& game){ game.way = MenuGame::Way::MANAGER; }, both);
         ask("only in the heap", [](MenuGame& game){ game.way = MenuGame::Way::HEAP; }, both);
+        ask("it cannot search", [](MenuGame& game){ game.searches = false; game.way = MenuGame::Way::STACK; }, both);
+        const auto as_slow = [](MenuGame& game){
+            game.read_ms = 95;
+            game.search_mb_ms = 230;
+        };
+        ask("as slow as a real 2DS", as_slow, both);
+        ask("as slow as a real 2DS, in the heap", [&](MenuGame& game){ as_slow(game); game.way = MenuGame::Way::HEAP; }, both);
         ask("stops at the ends", [](MenuGame& game){ game.stops_at_the_ends = true; }, both);
         ask("the cursor is in another object", [](MenuGame& game){ game.cursor_elsewhere = true; }, both);
         ask("another place", [](MenuGame& game){ game.cursor_at = 0xac; }, both);
@@ -561,6 +568,12 @@ public:
         ask("every fourth press is lost", [](MenuGame& game){ game.lose_every = 4; }, {{3, 2}, {2, 1}});
         const std::string blind = ask("no cursor to see", [](MenuGame& game){ game.cursor_hidden = true; }, {{2, 1}, {3, 2}, {2, 0}});
         check(blind.find("counts from the first one to answer 2") != std::string::npos, "the log does not say that it counts:\n" + blind);
+        //  What blinks goes along with the presses by chance, if the readings come in step with it.
+        for (int c = 20; c <= 110; c += 5){
+            const std::string text = "no cursor to see, a reading takes " + std::to_string(c) + " ms";
+            const std::string log2 = ask(text, [&](MenuGame& game){ game.cursor_hidden = true; game.read_ms = c; }, {{2, 1}, {3, 2}});
+            check(log2.find("keeps the chosen answer at +204") == std::string::npos, text + ": it takes what blinks for the cursor:\n" + log2);
+        }
         return check.result();
     }
 };
@@ -655,6 +668,8 @@ public:
             choose("in the heap", [](MenuGame& game){ game.way = MenuGame::Way::HEAP; }, which);
             choose("on the stack", [](MenuGame& game){ game.way = MenuGame::Way::STACK; }, which);
             choose("slow", [](MenuGame& game){ game.reaction_ms = 600; }, which);
+            choose("as slow as a real 2DS", [](MenuGame& game){ game.read_ms = 95; game.search_mb_ms = 230; }, which);
+            choose("it cannot search", [](MenuGame& game){ game.searches = false; game.way = MenuGame::Way::STACK; }, which);
             choose("lost presses", [](MenuGame& game){ game.lose_every = 5; }, which);
             choose("the cursor in another object", [](MenuGame& game){ game.cursor_elsewhere = true; game.stops_at_the_ends = true; }, which);
             //  It sees no cursor: then only the name in the question decides.

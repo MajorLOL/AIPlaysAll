@@ -56,7 +56,6 @@ constexpr uint32_t VIEW_SHOWN = 0x6c;
 constexpr size_t VIEW_TREE = 0x34;
 constexpr size_t VIEW_TREE_END = 0x50;
 //  In parts of the game that are loaded when they are needed.
-constexpr uint32_t FIELD_WINDOWS = 0xd5fb0;
 constexpr uint32_t CONFIG_FRAME = 0x62fc;
 constexpr uint32_t REPORT = 0x180b4;
 constexpr uint32_t REPORT_OWNER = 0x1814c;
@@ -66,6 +65,8 @@ constexpr uint32_t REPORT_ANSWER = 0xe8;
 constexpr uint32_t FIRST_MODULE = 0x6df000;
 constexpr uint32_t HEAP_START = 0x30000000;
 constexpr uint32_t HEAP_END = 0x34184000;
+//  The 3DS searches in pieces, for it answers nothing else meanwhile: about a second each.
+constexpr uint32_t SEARCH_PIECE = 0x400000;
 constexpr size_t MOST_BYTES = 512;
 
 //  The entry of the X menu, and the place of the six entries of a page.
@@ -348,44 +349,14 @@ bool FieldMenus::take(uint32_t address, const char* how){
     return false;
 }
 
-std::optional<uint32_t> FieldMenus::find_below(uint32_t address, const std::vector<uint32_t>& vtables, int steps){
-    std::vector<uint32_t> now{address};
-    std::set<uint32_t> seen{address};
-    int readings = 0;
-    for (int step = 0; step <= steps; step++){
-        std::vector<uint32_t> next;
-        for (const uint32_t at : now){
-            if (readings >= 80){
-                return std::nullopt;
-            }
-            readings++;
-            const auto bytes = m_world.bytes(at, 0x80);
-            if (!bytes){
-                continue;
-            }
-            if (step > 0 && std::find(vtables.begin(), vtables.end(), u32_at(*bytes, 0)) != vtables.end() && (*bytes)[VIEW_SHOWN] != 0){
-                return at;
-            }
-            for (size_t c = 0; c + 4 <= bytes->size(); c += 4){
-                const uint32_t pointer = u32_at(*bytes, c);
-                if (in_heap(pointer) && seen.insert(pointer).second){
-                    next.emplace_back(pointer);
-                }
-            }
-        }
-        now = std::move(next);
-    }
-    return std::nullopt;
-}
-
-//  (In pieces, for the 3DS answers nothing else meanwhile.)
-std::vector<uint32_t> FieldMenus::search_all(uint32_t vtable, size_t most){
+std::vector<uint32_t> FieldMenus::search_all(uint32_t vtable, size_t most, uint32_t start, uint32_t end){
     std::vector<uint32_t> ret;
     const std::vector<uint8_t> what{(uint8_t)vtable, (uint8_t)(vtable >> 8), (uint8_t)(vtable >> 16), (uint8_t)(vtable >> 24)};
-    constexpr uint32_t PIECE = 0x400000;
-    for (uint32_t at = HEAP_START; at < HEAP_END && ret.size() < most; at += PIECE){
+    start = std::max(start, HEAP_START);
+    end = end == 0 ? HEAP_END : std::min(end, HEAP_END);
+    for (uint32_t at = start; at < end && ret.size() < most; at += SEARCH_PIECE){
         uint32_t from = at;
-        const uint32_t until = std::min(at + PIECE, HEAP_END);
+        const uint32_t until = std::min(at + SEARCH_PIECE, end);
         uint32_t found = 0;
         while (from < until && ret.size() < most && m_console.search(from, until - from, what, found) && found >= from){
             if (found % 4 == 0){
@@ -397,8 +368,45 @@ std::vector<uint32_t> FieldMenus::search_all(uint32_t vtable, size_t most){
     return ret;
 }
 
-//  "thorough": do not miss one, also when that takes seconds.
-bool FieldMenus::find_window(bool thorough){
+void FieldMenus::timed(LongWay& way, const char* what, const std::function<void()>& run){
+    const double started = m_console.real_ms();
+    run();
+    way.ms = m_console.real_ms();
+    way.took_ms = way.ms - started;
+    if (!way.said){
+        way.said = true;
+        say(std::string("To look for a question ") + what + " takes " + number(way.took_ms) + " ms.");
+    }
+}
+
+//  On a real 2DS that took 15 seconds for the whole memory. To follow the pointers took 27.
+bool FieldMenus::search_window(Effort effort){
+    bool found = false;
+    const auto search = [&](uint32_t start, uint32_t end){
+        for (const uint32_t address : search_all(CLASS_LIST, 24, start, end)){
+            if (!found && take(address, "found by a search of the memory")){
+                found = true;
+                m_near_by = address - (address - HEAP_START) % SEARCH_PIECE;
+            }
+            if (!found){
+                say_once("There is a list that is not shown: " + window_text(Window{address, CLASS_LIST, 0}) + ".");
+            }
+        }
+    };
+    //  Not all the time, for the conversation has to go on too.
+    const auto due = [&](const LongWay& way, double times){
+        return effort == Effort::ALWAYS || m_console.real_ms() - way.ms > times * way.took_ms;
+    };
+    if (m_near_by != 0 && due(m_near_way, effort == Effort::OFTEN ? 0 : 2)){
+        timed(m_near_way, "where the last one was", [&]{ search(m_near_by, m_near_by + SEARCH_PIECE); });
+    }
+    if (!found && due(m_search_way, effort == Effort::OFTEN ? 2 : 4)){
+        timed(m_search_way, "in the whole memory", [&]{ search(HEAP_START, HEAP_END); });
+    }
+    return found;
+}
+
+bool FieldMenus::find_window(Effort effort){
     if (m_window && is_up(*m_window)){
         return true;
     }
@@ -415,64 +423,27 @@ bool FieldMenus::find_window(bool thorough){
         }
     }
 
-    //  The longer ways: all of them until one works, and after that now and then.
+    if (m_world.can_search()){
+        return search_window(effort);
+    }
+
+    //  The longer way: always until something works, and after that now and then.
+    const bool thorough = effort != Effort::NOW_AND_THEN;
     m_calls++;
-    const bool none = !m_stack_works && !m_manager_works && !m_walk_works;
+    const bool none = !m_stack_works && !m_walk_works;
     const bool all = none || m_calls % (thorough ? 3 : 6) == 0;
     //  Not all the time, for the conversation has to go on too.
     const auto due = [&](const LongWay& way, bool works, double least_ms, double times){
         return (works || all) && ((thorough && (works || none)) || m_console.real_ms() - way.ms > std::max(least_ms, times * way.took_ms));
     };
-    const auto timed = [&](LongWay& way, const char* what, const std::function<void()>& run){
-        const double started = m_console.real_ms();
-        run();
-        way.ms = m_console.real_ms();
-        way.took_ms = way.ms - started;
-        if (!way.said){
-            way.said = true;
-            say(std::string("To look for a question ") + what + " takes " + number(way.took_ms) + " ms.");
-        }
-    };
 
     bool found = false;
-    if (due(m_manager_way, m_manager_works, 0, 3)){
-        if (!m_world.is_class(m_manager, "FieldRo", FIELD_WINDOWS)){
-            m_manager = 0;
-            if (m_console.real_ms() - m_manager_search.ms > std::max(20000.0, 8 * m_manager_search.took_ms)){
-                timed(m_manager_search, "first a search for the manager of the windows, which", [&]{
-                    for (const uint32_t address : search_all(FIRST_MODULE + FIELD_WINDOWS, 3)){
-                        if (m_manager == 0 && m_world.is_class(address, "FieldRo", FIELD_WINDOWS)){
-                            m_manager = address;
-                        }
-                    }
-                });
-                say_once(std::string("The manager of the windows was ") + (m_manager != 0 ? "found." : "not found."));
-            }
-        }
-        if (m_manager != 0){
-            timed(m_manager_way, "below the manager of the windows", [&]{
-                const std::optional<uint32_t> address = find_below(m_manager, {CLASS_LIST}, 3);
-                found = address && take(*address, "below the manager of the windows");
-            });
-            m_manager_works |= found;
-        }
-    }
-    if (!found && due(m_walk_way, m_walk_works, 0, 4)){
+    if (due(m_walk_way, m_walk_works, 0, 4)){
         timed(m_walk_way, "among what the scenes use", [&]{
             const std::optional<uint32_t> address = m_world.find_object("", CLASS_LIST, 2);
             found = address && take(*address, "among what the scenes use");
         });
         m_walk_works |= found;
-    }
-    if (!found && none && due(m_search_way, false, 8000, 5)){
-        timed(m_search_way, "in the whole memory", [&]{
-            for (const uint32_t address : search_all(CLASS_LIST, 8)){
-                found = found || take(address, "found by a search of the whole memory");
-                if (!found){
-                    say_once("There is a list that is not shown: " + window_text(Window{address, CLASS_LIST, 0}) + ".");
-                }
-            }
-        });
     }
     return found;
 }
@@ -661,6 +632,15 @@ bool FieldMenus::learn(Window& window, bool sideways, bool deep, double settle_m
         return false;
     }
     best = best_now();
+    //  What goes on and off by itself can go along with a few presses by chance. So: does it
+    //  stand still while nothing is pressed?
+    for (int c = 0; c < 8 && best.followed.next > 0 && best.followed.back > 0; c++){
+        m_console.wait(17 + 11 * c);
+        if (!look(Step::NOTHING)){
+            return false;
+        }
+        best = best_now();
+    }
 
     if (best.followed.next == 0 || best.followed.back == 0){
         //  (Something else changed by chance, and it did not go back all the way.)
@@ -960,12 +940,12 @@ int FieldMenus::starter_in_the_text(){
         }
     }
     if (windows.empty()){
-        if (const std::optional<uint32_t> found = m_world.find_object("", CLASS_TEXT, 2)){
+        if (const std::optional<uint32_t> found = m_world.can_search() ? std::nullopt : m_world.find_object("", CLASS_TEXT, 2)){
             windows.emplace_back(*found);
         }
     }
     if (windows.empty()){
-        windows = search_all(CLASS_TEXT, 4);
+        windows = search_all(CLASS_TEXT, 8);
     }
     std::set<int> names;
     int texts = 0;
@@ -1010,7 +990,7 @@ bool FieldMenus::starter_choice_is_up(){
         remember_usual();
     }
     //  It is on Route 1.
-    if (now.doing != Doing::EVENT || now.zone > 5 || has_a_pokemon() || (!find_window(true) && !find_unknown_window())){
+    if (now.doing != Doing::EVENT || now.zone > 5 || has_a_pokemon() || (!find_window(Effort::OFTEN) && !find_unknown_window())){
         return false;
     }
     const int answers = answers_of_choice();
@@ -1049,7 +1029,7 @@ bool FieldMenus::choose_starter(int which){
             break;
         }
         const Moment now = m_world.look();
-        if (now.doing != Doing::EVENT || (!find_window(true) && !find_unknown_window())){
+        if (now.doing != Doing::EVENT || (!find_window(Effort::ALWAYS) && !find_unknown_window())){
             const bool begun = choices + noes > 0;
             if (begun ? on >= 24 : m_console.now() - quiet > 8000){
                 say(

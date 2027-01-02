@@ -47,6 +47,12 @@ constexpr uint32_t LANGUAGE_EACH = 8;
 constexpr uint32_t LANGUAGE_CURSOR = 0x130;
 constexpr uint32_t PHOTO_UPPER = 0x43ec;
 constexpr uint32_t PHOTO_FRAME = 0x434c;
+//  Also as seen on that 2DS: the photo that the cursor is on, 0 to 7 (RIGHT is 1 more and DOWN
+//  4). While the list does not take the D-pad (a question is up, or the keyboard) it is
+//  another number: none.
+constexpr uint32_t PHOTO_CURSOR = 0xbc;
+constexpr int PHOTO_ROWS = 2;
+constexpr int PHOTO_COLUMNS = 4;
 constexpr uint32_t KEYBOARD_FRAME = 0xbfe4;
 constexpr uint32_t KEYBOARD_TEXT = 0xbfc0;
 //  The keyboard has its text here.
@@ -86,7 +92,10 @@ constexpr double SETTLE_MS = 380;
 constexpr double REACT_MS = 900;
 //  Between two A's of a question.
 constexpr double NEXT_A_MS = 1600;
-constexpr int MOST_A = 14;
+//  For the photo: every A too many is a letter in the name, and it has room for 12.
+constexpr int MOST_A_PHOTO = 8;
+//  After No to a question: the keyboard comes back after 2.1 to 2.5 seconds.
+constexpr double BACK_MS = 2800;
 //  So long a screen is tried before the player has to do it. (One more try begins before that.)
 constexpr double LONGEST_TRY_MS = 120000;
 //  One look at the memory takes at most so long: over Wi-Fi each piece takes about 0.1 second.
@@ -161,12 +170,14 @@ uint32_t address_of(const std::vector<Part>& parts, const std::string& name){
 
 //  The 3DS itself looks for an object by its class: that can take seconds. "good": of more
 //  than one (the memory of an old one can still be there) the first that is right.
-std::optional<uint32_t> search_for(UsumRng::Console& console, uint32_t vtable, const std::function<bool(uint32_t)>& good = nullptr){
+constexpr uint32_t PIECE = 0x400000;
+std::optional<uint32_t> search_for(
+    UsumRng::Console& console, uint32_t vtable, const std::function<bool(uint32_t)>& good = nullptr, uint32_t start = HEAP_START, uint32_t end = HEAP_END
+){
     const std::vector<uint8_t> what{(uint8_t)vtable, (uint8_t)(vtable >> 8), (uint8_t)(vtable >> 16), (uint8_t)(vtable >> 24)};
-    constexpr uint32_t PIECE = 0x400000;
-    for (uint32_t at = HEAP_START; at < HEAP_END; at += PIECE){
+    for (uint32_t at = start; at < end; at += PIECE){
         uint32_t from = at;
-        const uint32_t until = std::min(at + PIECE, HEAP_END);
+        const uint32_t until = std::min(at + PIECE, end);
         uint32_t found = 0;
         while (from < until && console.search(from, until - from, what, found)){
             if (found % 4 == 0 && (!good || good(found))){
@@ -207,9 +218,9 @@ public:
     bool is_fast() const{ return m_piece_ms * 200 < LONGEST_LOOK_MS; }
     //  The object of this class: where it is. 0: not found.
     uint32_t object(uint32_t of_class) const;
-    //  The cursor is known: this number in the object of that class, from 0 and downwards. True:
-    //  it was seen to go along with the D-pad.
-    bool take_known(uint32_t of_class, size_t at, int places);
+    //  The cursor is known: this number in the object of that class, from 0, to the right and
+    //  then the next row. True: it was seen to go along with the D-pad.
+    bool take_known(uint32_t of_class, size_t at, int rows, int columns);
 
     //  Presses the D-pad there and back, and looks for the number. "list": it goes down, and
     //  only when the numbers say so also to the sides. False: there is none.
@@ -283,6 +294,8 @@ private:
     //  Presses it, and waits until the number changes. std::nullopt: it cannot be read.
     std::optional<int> move(const Axis& axis, const char* button);
     bool measure(Axis& axis);
+    //  One press there and one back, to see whether the number goes along.
+    bool goes_along(const Axis& axis);
     //  It does not change by itself, also not at another moment.
     bool is_still(const Found& found);
     void press(const char* button){ m_console.press({{button}}, m_pad_ms); }
@@ -788,36 +801,38 @@ std::optional<int> Cursor::move(const Axis& axis, const char* button){
     return now;
 }
 
-bool Cursor::take_known(uint32_t of_class, size_t at, int places){
+bool Cursor::goes_along(const Axis& axis){
+    std::optional<int> last = read(axis.spot);
+    //  Away from where it is, and back.
+    bool away = last && *last / axis.step % axis.size < axis.size - 1;
+    for (int turns = 0, lost = 0; last && *last < m_rows * m_columns && lost < 4;){
+        const std::optional<int> next = move(axis, away ? axis.on : axis.back);
+        const int went = next ? (*next - *last) * (away ? 1 : -1) : -1;
+        if (went < 0 || went % axis.step != 0){
+            return false;
+        }
+        turns += went > 0;
+        away ^= went > 0;
+        lost = went > 0 ? 0 : lost + 1;
+        last = next;
+        if (turns == 2){
+            return true;
+        }
+    }
+    return false;
+}
+bool Cursor::take_known(uint32_t of_class, size_t at, int rows, int columns){
     for (size_t c = 0; c < m_pieces.size(); c++){
         if (!m_pieces[c].own || m_pieces[c].address != object(of_class)){
             continue;
         }
-        m_across = Axis();
-        m_down = Axis{{c, at, 4}, 1, 0, places, "DOWN", "UP"};
-        m_one = false;
-        m_rows = places;
-        m_columns = 1;
+        m_down = Axis{{c, at, 4}, columns, 0, rows, "DOWN", "UP"};
+        m_across = columns > 1 ? Axis{{c, at, 4}, 1, 0, columns, "RIGHT", "LEFT"} : Axis();
+        m_one = columns > 1;
+        m_rows = rows;
+        m_columns = columns;
         m_pad_ms = PAD_MS[0];
-        //  Away from where it is, and back.
-        const std::optional<int> first = read(m_down.spot);
-        bool away = first && *first < places - 1;
-        std::optional<int> last = first;
-        for (int turns = 0, lost = 0; last && *last < places && turns < 2 && lost < 4;){
-            const std::optional<int> next = move(m_down, away ? "DOWN" : "UP");
-            const int went = next ? (*next - *last) * (away ? 1 : -1) : -1;
-            if (went < 0){
-                return false;
-            }
-            turns += went > 0;
-            away ^= went > 0;
-            lost = went > 0 ? 0 : lost + 1;
-            last = next;
-            if (turns == 2){
-                return true;
-            }
-        }
-        return false;
+        return goes_along(m_down) && (columns == 1 || goes_along(m_across));
     }
     return false;
 }
@@ -1400,28 +1415,72 @@ std::optional<Language> FirstScreens::language(){
     return bytes && (*bytes)[0] < TEXT_LANGUAGES.size() ? std::optional(TEXT_LANGUAGES[(*bytes)[0]]) : std::nullopt;
 }
 
-bool FirstScreens::find_keyboard(bool thoroughly){
-    if (m_keyboard != 0 && m_world.is_class(m_keyboard, "StrInput", KEYBOARD_TEXT)){
-        return true;
-    }
+bool FirstScreens::known_keyboard_is_open(){
+    //  (The one that was open last goes first.)
+    std::vector<uint32_t> all = m_keyboards;
+    std::stable_partition(all.begin(), all.end(), [&](uint32_t address){ return address == m_keyboard; });
     m_keyboard = 0;
-    if (const auto frame = m_world.find_object("StrInput", KEYBOARD_FRAME)){
-        const uint32_t text = word(m_world, *frame + FRAME_TEXT);
-        if (m_world.is_class(text, "StrInput", KEYBOARD_TEXT)){
-            m_keyboard = text;
+    for (const uint32_t address : all){
+        const auto state = Keyboard(m_console, m_world, address).state();
+        if (state && state->open){
+            m_keyboard = address;
             return true;
         }
     }
-    if (thoroughly){
-        if (const uint32_t base = address_of(parts_of(m_world), "StrInput")){
-            m_keyboard = search_for(m_console, base + KEYBOARD_TEXT, [&](uint32_t address){
-                const auto state = Keyboard(m_console, m_world, address).state();
-                return state && state->open;
-            }).value_or(0);
+    return false;
+}
+bool FirstScreens::find_keyboard(bool thoroughly){
+    if (known_keyboard_is_open()){
+        return true;
+    }
+    const uint32_t base = address_of(parts_of(m_world), "StrInput");
+    if (base == 0){
+        return false;
+    }
+    const auto take = [&](uint32_t address){
+        const auto state = Keyboard(m_console, m_world, address).state();
+        if (!state){
+            return false;
         }
-        m_console.log(m_keyboard == 0 ? "The keyboard is not found in the memory." : "The 3DS found the keyboard itself, at " + hex(m_keyboard) + ".", Say::PLAIN);
+        if (std::find(m_keyboards.begin(), m_keyboards.end(), address) == m_keyboards.end() && m_keyboards.size() < 8){
+            m_keyboards.emplace_back(address);
+            m_keyboard_near = address - (address - HEAP_START) % PIECE;
+            //  (Without its text: numbers from 64 on are not in it.)
+            m_console.log(
+                "A keyboard is in the memory at " + hex(address) + (state->open ? ", open" : ", closed") + ", from +54: " +
+                shorter(m_world.numbers_of(address + TEXT_PAGE, 0x60)), Say::PLAIN
+            );
+        }
+        return state->open;
+    };
+    if (m_world.can_search()){
+        //  Where the last one was, and where the objects of these screens were on a real 2DS.
+        const auto look = [&](uint32_t start, uint32_t end){
+            if (m_keyboard == 0){
+                m_keyboard = search_for(m_console, base + KEYBOARD_TEXT, take, start, std::min(end, HEAP_END)).value_or(0);
+            }
+        };
+        const uint32_t near_by = m_keyboard_near;
+        if (near_by > HEAP_START){
+            look(near_by, near_by + PIECE);
+        }
+        look(HEAP_START, HEAP_START + PIECE);
+        if (thoroughly){
+            look(HEAP_START + PIECE, HEAP_END);
+        }
+    }else if (const auto frame = m_world.find_object("StrInput", KEYBOARD_FRAME)){
+        const uint32_t text = word(m_world, *frame + FRAME_TEXT);
+        m_keyboard = take(text) ? text : 0;
+    }
+    if (m_keyboard == 0 && thoroughly){
+        m_console.log(m_keyboards.empty() ? "The keyboard is not found in the memory." : "The keyboard is in the memory, but it is not open.", Say::PLAIN);
     }
     return m_keyboard != 0;
+}
+void FirstScreens::photo_is_done(){
+    m_photo_done = true;
+    m_keyboard_since = m_console.now();
+    m_keyboard_searches = 0;
 }
 
 FirstScreens::Screen FirstScreens::look(){
@@ -1434,8 +1493,11 @@ FirstScreens::Screen FirstScreens::look(){
 FirstScreens::Screen FirstScreens::which_screen(){
     const std::vector<std::string> modules = m_world.modules();
     const auto has = [&](const char* name){ return std::find(modules.begin(), modules.end(), name) != modules.end(); };
+    const bool photos = has("HeroSelect");
+    m_photo_done &= photos;
     if (!has("StrInput")){
         m_keyboard = 0;
+        m_keyboards.clear();
         m_keyboard_since = -1;
         m_keyboard_searches = 0;
         m_keyboard_done = false;
@@ -1444,38 +1506,43 @@ FirstScreens::Screen FirstScreens::which_screen(){
         return Screen::LANGUAGE;
     }
     if (has("StrInput")){
-        //  It can be loaded before the keyboard is up, and still be there after it.
+        //  It can be loaded before the keyboard is up (on a real 2DS together with the photos),
+        //  and still be there after it.
         const double now = m_console.now();
         if (m_keyboard_since < 0){
             m_keyboard_since = now;
             m_keyboard_looked = -1;
         }
-        if (m_keyboard != 0 || m_keyboard_looked < 0 || now - m_keyboard_looked > 1500){
-            //  When nothing that is on the screens points to it, the 3DS looks for it itself.
-            const bool thoroughly = now - m_keyboard_since > 2000 + 10000 * m_keyboard_searches && m_keyboard_searches < 6;
+        const double since = now - m_keyboard_since;
+        bool open = known_keyboard_is_open();
+        if (!open && (m_keyboard_looked < 0 || now - m_keyboard_looked > (m_keyboard_done ? 6000 : 1500))){
+            //  (While the photos are up that is only for when the player does them by hand.)
+            const bool thoroughly =
+                !m_keyboard_done && m_keyboard_searches < (has("FieldRo") ? 1 : 6) &&
+                (!photos || m_photo_done ? since > 2000 + 10000 * m_keyboard_searches : m_by_hand == Screen::PHOTO && since > 30000 * (m_keyboard_searches + 1));
             m_keyboard_searches += thoroughly;
-            const bool there = find_keyboard(thoroughly);
+            open = find_keyboard(thoroughly);
             m_keyboard_looked = m_console.now();
-            if (there){
-                const auto state = Keyboard(m_console, m_world, m_keyboard).state();
-                return state && state->open ? Screen::KEYBOARD : Screen::NONE;
+        }
+        if (open){
+            if (photos && !m_photo_done){
+                photo_is_done();
             }
+            return Screen::KEYBOARD;
         }
         //  It should be there, but cannot be seen: type_name() says so.
-        if (!m_keyboard_done && m_keyboard_searches >= 3){
+        if (!photos && !has("FieldRo") && !m_keyboard_done && m_keyboards.empty() && m_keyboard_searches >= 3){
             return Screen::KEYBOARD;
         }
     }
     return
-        has("HeroSelect") ? Screen::PHOTO :
+        photos && !m_photo_done ? Screen::PHOTO :
         has("TitleMenu") ? Screen::TITLE_MENU : Screen::NONE;
 }
 
 
-//  Presses A until this part of the game is gone. "wrong": looks before each A whether the
-//  game shows that something else is being chosen.
-bool FirstScreens::go_on_until_gone(const char* module, const std::function<bool()>& wrong){
-    for (int c = 0; c < MOST_A; c++){
+bool FirstScreens::go_on_until_gone(const char* module, const std::function<bool()>& wrong, const std::function<bool(int)>& past, int most){
+    for (int c = 0; c < most; c++){
         m_console.press({{"A"}}, HOLD_MS);
         const double until = m_console.now() + NEXT_A_MS;
         while (m_console.now() < until){
@@ -1485,13 +1552,16 @@ bool FirstScreens::go_on_until_gone(const char* module, const std::function<bool
                 return true;
             }
         }
+        if (past && past(c + 1)){
+            return true;
+        }
         if (wrong()){
             m_console.press({{"B"}}, HOLD_MS);
             m_console.wait(NEXT_A_MS);
             return false;
         }
     }
-    m_console.log(std::string(module) + " is still there after " + std::to_string(MOST_A) + " times A.", Say::BAD);
+    m_console.log(std::string(module) + " is still there after " + std::to_string(most) + " times A.", Say::BAD);
     return false;
 }
 
@@ -1591,7 +1661,7 @@ bool FirstScreens::choose_language(Language language){
         }
         const int place = (int)(std::find(list.begin(), list.end(), language) - list.begin());
         for (int c = 0; c < 3 && m_world.has_module(SCREEN); c++){
-            if (!cursor.take_known(LANGUAGE_UPPER, LANGUAGE_CURSOR, (int)list.size())){
+            if (!cursor.take_known(LANGUAGE_UPPER, LANGUAGE_CURSOR, (int)list.size(), 1)){
                 //  The question whether to begin with a language can be up: back to the list.
                 m_console.log("The cursor in the list of the game does not go along with the D-pad.", Say::PLAIN);
                 m_console.press({{"B"}}, HOLD_MS);
@@ -1806,17 +1876,30 @@ bool FirstScreens::choose_photo(int photo){
         m_by_hand = Screen::PHOTO;
         return false;
     };
-    Cursor cursor(m_console, m_world, SCREEN, {PHOTO_UPPER, PHOTO_FRAME});
-    bool first_a = true;
-    const auto look_on = [&]{
-        if (first_a){
-            cursor.log_numbers("after the first A");
-            first_a = false;
+    //  The next screen: this part of the game can still be loaded then.
+    const auto is_past = [&](bool thoroughly){
+        if (!find_keyboard(thoroughly)){
+            return false;
         }
-        return false;
+        m_console.log("The keyboard for the name is up: the photo was chosen.", Say::GOOD);
+        photo_is_done();
+        return true;
     };
+    Cursor cursor(m_console, m_world, SCREEN, {PHOTO_UPPER, PHOTO_FRAME});
     const auto choose = [&]{
-        if (!go_on_until_gone(SCREEN, look_on)){
+        const auto past = [&](int pressed){
+            if (pressed == 1){
+                cursor.log_numbers("after the first A");
+            }
+            return is_past(pressed == 5);
+        };
+        if (!go_on_until_gone(SCREEN, []{ return false; }, past, MOST_A_PHOTO)){
+            cursor.log_numbers("after all of that");
+            m_console.log(
+                "The game does not go on from the photos, as far as the program can see. Look at the 3DS. Is the keyboard for the name up? Then type the name yourself, and "
+                "touch the key for done.", Say::BAD
+            );
+            m_by_hand = Screen::PHOTO;
             return false;
         }
         //  What the game made of it. (It writes it in the save, perhaps only later.)
@@ -1833,6 +1916,9 @@ bool FirstScreens::choose_photo(int photo){
     };
 
     if (!cursor.wait_for_objects()){
+        if (is_past(true)){
+            return true;
+        }
         if (photo == 0){
             m_console.log("The cursor cannot be seen. It should be at the first photo.", Say::PLAIN);
             return choose();
@@ -1840,9 +1926,53 @@ bool FirstScreens::choose_photo(int photo){
         return by_hand("The cursor of the photos cannot be seen in the memory.");
     }
     cursor.log_numbers("at the start");
+
+    //  Where the cursor was on a real 2DS. -1: that object is not there. 0 to 7: a photo.
+    //  None: the list is there, but it does not take the D-pad now.
+    constexpr int NONE = 1000;
+    const auto known_place = [&]{
+        const uint32_t object = cursor.object(PHOTO_UPPER);
+        const auto bytes = object == 0 ? std::nullopt : m_world.bytes(object + PHOTO_CURSOR, 4);
+        const uint32_t place = bytes ? u32_at(*bytes, 0) : 0;
+        return !bytes ? -1 : place < (uint32_t)(PHOTO_ROWS * PHOTO_COLUMNS) ? (int)place : place == 0xffffffff ? NONE : -1;
+    };
+    //  The screen can still be coming, or another one is up: the keyboard, or a question. B goes
+    //  back from a question: to the photos, or to the keyboard.
+    for (int c = 0; c < 3 && known_place() == NONE; c++){
+        const double until = m_console.now() + (c == 0 ? 8000 : 1000);
+        while (known_place() == NONE && m_console.now() < until){
+            m_console.wait(400);
+        }
+        if (known_place() != NONE){
+            break;
+        }
+        if (is_past(c == 0)){
+            return true;
+        }
+        m_console.log("The photos do not take the D-pad: a question can be up. Back with B.", Say::PLAIN);
+        m_console.press({{"B"}}, HOLD_MS);
+        m_console.wait(BACK_MS);
+    }
+    if (is_past(false)){
+        return true;
+    }
+    for (int c = 0; c < 2 && known_place() >= 0 && known_place() != NONE; c++){
+        if (!cursor.take_known(PHOTO_UPPER, PHOTO_CURSOR, PHOTO_ROWS, PHOTO_COLUMNS)){
+            m_console.log("The cursor is not where it was on a real 2DS, or the photos do not take the D-pad yet.", Say::PLAIN);
+            m_console.wait(1500);
+            continue;
+        }
+        if (!cursor.go_to(photo)){
+            continue;
+        }
+        m_console.log("The cursor is at photo " + std::to_string(photo + 1) + " of 8, where it was on a real 2DS.", Say::PLAIN);
+        return choose();
+    }
+
     bool moved = false;
     //  (Of two numbers one can be somewhere else.)
     int own_tries = 2;
+    bool looked = false;
     const double since = m_console.now();
     for (int tries = 0; tries < 5 && m_console.now() - since < LONGEST_TRY_MS; tries++){
         if (tries == 4 && cursor.is_fast()){
@@ -1851,6 +1981,10 @@ bool FirstScreens::choose_photo(int photo){
         cursor.look_at_own(tries < own_tries);
         if (!cursor.learn(false)){
             own_tries = cursor.saw_nothing() ? 1 : own_tries;
+            if (is_past(!looked)){
+                return true;
+            }
+            looked = true;
             m_console.wait(1000);
             continue;
         }
@@ -1863,7 +1997,11 @@ bool FirstScreens::choose_photo(int photo){
         if (places == 2){
             m_console.log("A question with two answers can be up: back to the photos.", Say::PLAIN);
             m_console.press({{"B"}}, HOLD_MS);
-            m_console.wait(1500);
+            m_console.wait(BACK_MS);
+            //  (The question whether the name is right goes back to the keyboard.)
+            if (is_past(false)){
+                return true;
+            }
             (void)cursor.find_objects(false, true);
             own_tries--;
             continue;
@@ -1878,13 +2016,7 @@ bool FirstScreens::choose_photo(int photo){
             continue;
         }
         m_console.log("The cursor is at photo " + std::to_string(photo + 1) + " of 8.", Say::PLAIN);
-        if (choose()){
-            return true;
-        }
-        cursor.log_numbers("after all of that");
-        if (!m_world.has_module(SCREEN)){
-            return false;
-        }
+        return choose();
     }
 
     cursor.log_numbers("after the D-pad");
@@ -1946,13 +2078,12 @@ bool FirstScreens::type_name(const std::string& name){
     }
     if (!state || !state->open){
         m_console.log(
-            std::string(m_keyboard == 0 ? "The keyboard cannot be found in the memory." : "The keyboard is there, but it is not open, or not as expected.") +
+            std::string(m_keyboards.empty() ? "The keyboard cannot be found in the memory." : "The keyboard is there, but it is not open, or not as expected.") +
             " Type the name yourself.", Say::BAD
         );
         m_by_hand = Screen::KEYBOARD;
-        if (m_keyboard != 0){
-            //  (Without its text: numbers from 64 on are not in it.)
-            m_console.log("Its numbers: " + shorter(m_world.numbers_of(m_keyboard + TEXT_PAGE, 0x60)), Say::PLAIN);
+        for (const uint32_t address : m_keyboards){
+            m_console.log("The numbers of the one at " + hex(address) + ": " + shorter(m_world.numbers_of(address + TEXT_PAGE, 0x60)), Say::PLAIN);
         }
         return false;
     }

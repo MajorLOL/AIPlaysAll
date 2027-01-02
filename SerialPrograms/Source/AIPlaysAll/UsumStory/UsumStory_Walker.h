@@ -70,8 +70,6 @@ public:
 
 private:
     struct Map;
-    UsumRng::Console& m_console;
-    World& m_world;
     std::unique_ptr<Map> m_map;
 };
 
