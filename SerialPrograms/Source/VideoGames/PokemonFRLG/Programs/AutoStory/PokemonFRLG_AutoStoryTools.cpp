@@ -1053,8 +1053,10 @@ void back_at_the_nurse(StoryRuntime& rt){
 //  Center. Each one only costs what the trainers ahead need. (Mt. Moon,
 //  5 December 2026: the party fainted to a wild PARAS after a long walk
 //  of wild fights without PP for VINE WHIP.)
+//  (From the POKeDEX chapters on it runs anyway: it is still noted then, as no
+//  save is made on the way with a team that is worn out.)
 void spare_until_heal(StoryRuntime& rt){
-    if ((rt.battle.wild_run && !rt.sparing_hp) ||
+    if (rt.flee_until_heal || (rt.battle.wild_run && !rt.sparing_hp && !rt.always_wild_run) ||
         !(rt.lead_fainted || (rt.memory.player_hp >= 0 && rt.memory.player_hp < 0.35) || low_on_damage_pp(rt.memory))
     ){
         return;
@@ -4719,6 +4721,8 @@ void story_saved(StoryRuntime& rt, size_t resume_at){
     rt.party_extras_at_save = rt.party_extras;
     rt.party_order_final_at_save = rt.party_order_final;
     rt.party_looks_left_at_save = rt.party_looks_left;
+    rt.helper_last_at_save = rt.helper_last;
+    rt.helper_known_at_save = rt.helper_known;
     rt.bag_revives_at_save = rt.bag_revives;
     rt.bag_restores_at_save = rt.bag_restores;
     rt.rods_in_bag_at_save = rt.rods_in_bag;

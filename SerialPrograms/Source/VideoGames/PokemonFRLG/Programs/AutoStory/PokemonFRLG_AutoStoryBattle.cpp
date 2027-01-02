@@ -3090,6 +3090,12 @@ StoryBattleResult run_story_battle(
                 memory.team_no_moves.insert(order[0]);
             }
         }
+        //  "Got away safely!": a wild battle is over, as after the EXP below.
+        //  (Some 1,500 of them in a run through the POKeDEX collection, each
+        //  with 6 seconds of waiting for nothing at its end.)
+        if (wild && battle_confirmed && result == StoryBattleResult::RAN && story_says(text, "away safely")){
+            exp_read = true;
+        }
         if (story_says(text, "grew to")){
             memory.level_up_seen = true;
             memory.level_ups++;

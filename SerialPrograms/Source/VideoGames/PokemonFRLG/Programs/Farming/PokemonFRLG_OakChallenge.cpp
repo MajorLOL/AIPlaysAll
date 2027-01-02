@@ -550,7 +550,7 @@ public:
     virtual void take_out(const OakStage& stage, const std::string& slug) override{
         go(stage.pc_segment, [&](const StoryStep&){
             bool out = false;
-            in_the_boxes([&]{ out = story_box_out(m_rt, "PC", slug, ""); });
+            in_the_boxes([&]{ out = story_box_out(m_rt, "PC", slug, "", false); });
             //  (The AutoStory brings such a one back later. This one stays.)
             m_rt.out_box = -1;
             m_rt.out_cell = -1;

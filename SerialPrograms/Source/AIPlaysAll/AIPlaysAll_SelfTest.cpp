@@ -108,6 +108,7 @@
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBirds.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCutHelper.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBoxes.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBump.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCoins.h"
@@ -8342,6 +8343,17 @@ int check_early_birds(Logger& logger){
             riding.back().fights == (starter != "SQUIRTLE"),
             say("in a round for experience the sixth place is not a bird's")
         );
+        if (starter == "SQUIRTLE"){
+            //  In the collection the Cut helper is behind the team, and ZAPDOS fifth.
+            team[1].line = {"oddish"};
+            const std::vector<StoryTeamMember> moved =
+                story_birds_team(story_team_without_helper(team), starter, true, true);
+            check(
+                story_bird_places(starter, true).zapdos == 5 && moved.size() == 5 && moved.back().fights &&
+                moved.back().line.count("zapdos") == 1,
+                say("with the Cut helper behind the team ZAPDOS fights in a round for experience, too")
+            );
+        }
     }
     check(story_birds_team({}, "CHARMANDER").empty(), "no team, no birds");
     check(
@@ -9748,8 +9760,76 @@ int check_vitamins_and_coins(Logger& logger){
                 charmander.fits && charmander.waits == 0 && bulbasaur.fits && bulbasaur.waits == 5 &&
                 !squirtle.fits && squirtle.stays == 5 && !sixth.fits && sixth.stays == 6 && !two.fits,
                 "room for the Day Care's parents: CHARMANDER's team has it, BULBASAUR's when the one that is only "
-                "carried along waits in the PC, SQUIRTLE's not"
+                "carried along waits in the PC, SQUIRTLE's not as the story caught it"
             );
+            //  (2 January 2027) SQUIRTLE's Cut helper goes behind the team in the collection:
+            //  five in the places of BULBASAUR's team, and the boxes have room.
+            {
+                std::vector<StoryTeamMember> team(6);
+                const char* const lines[6] = {"squirtle", "oddish", "voltorb", "eevee", "lapras", "zapdos"};
+                for (size_t k = 0; k < 6; k++){
+                    team[k].line = {lines[k]};
+                    team[k].fights = k != 1 && k != 5;
+                }
+                const std::vector<StoryTeamMember> five = story_team_without_helper(team);
+                bool places = story_has_cut_helper(team) && !story_has_cut_helper(five) && five.size() == 5 &&
+                    story_team_without_helper(five).size() == 5 && story_slot_helper_last(2) == 6;
+                std::vector<bool> fights;
+                for (size_t k = 0; k < five.size(); k++){
+                    fights.push_back(five[k].fights);
+                }
+                for (int slot = 1; places && slot <= 6; slot++){
+                    places &= slot == 2 || five[(size_t)story_slot_helper_last(slot) - 1].line == team[(size_t)slot - 1].line;
+                }
+                const Boxes::DaycareRoom room = Boxes::daycare_room(fights);
+                check(
+                    places && five[(size_t)STORY_HELPER_STANDS_IN - 1].line.count("eevee") == 1 &&
+                    room.fits && room.waits == 5,
+                    "SQUIRTLE's Cut helper behind the team: each of the five is found, and the parents have room"
+                );
+                //  The steps name the places as they were: FLY from the one that is BULBASAUR's
+                //  then, and the small trees are not in the way of what is out of a box.
+                const StoryScript& squirtles = AutoStoryData::story_SQUIRTLE();
+                const StoryScript& bulbasaurs = AutoStoryData::story_BULBASAUR();
+                bool flies = squirtles.segment_count == bulbasaurs.segment_count;
+                size_t flights = 0;
+                std::string with_trees;
+                std::string in_the_way;
+                for (size_t s = 0; flies && s < squirtles.segment_count; s++){
+                    const StorySegment& segment = squirtles.segments[s];
+                    const StorySegment& other = bulbasaurs.segments[s];
+                    if (segment.chapter < STORY_HELPER_LAST_FROM){
+                        continue;
+                    }
+                    flies &= segment.step_count == other.step_count;
+                    bool out = false;
+                    for (size_t k = 0; flies && k < segment.step_count; k++){
+                        const StoryStep& step = squirtles.step(segment, k);
+                        const StoryStep& his = bulbasaurs.step(other, k);
+                        if (step.type == StepType::FLY){
+                            flights++;
+                            flies &= his.type == StepType::FLY && story_slot_helper_last(step.p1) == his.p1;
+                        }
+                        flies &= step.type != StepType::TEACH_HM && step.type != StepType::FIELD_MOVE;
+                        if (step.type == StepType::BOX_OUT && story_cuts_with_box_out(squirtles, segment, k)){
+                            with_trees += (with_trees.empty() ? "" : ", ") + std::string(segment.id);
+                        }
+                        out |= step.type == StepType::LEVEL_OUT || step.type == StepType::EGG_ROOM ||
+                            step.type == StepType::DAYCARE_OUT;
+                        out &= step.type != StepType::LEVEL_IN && step.type != StepType::EGG_BACK &&
+                            step.type != StepType::DAYCARE_END;
+                        if (out && step.type == StepType::TALK_YES && std::string(step.label) == "Cut tree"){
+                            in_the_way += (in_the_way.empty() ? "" : ", ") + std::string(segment.id);
+                        }
+                    }
+                }
+                check(
+                    flies && flights > 100 && with_trees == "C20_28_TRADE_MR_MIME" && in_the_way.empty(),
+                    "SQUIRTLE's collection flies with BULBASAUR's party place (" + std::to_string(flights) +
+                    " flights), and only MR. MIME's trade has a small tree on the way (" + with_trees +
+                    (in_the_way.empty() ? "" : "; in the way: " + in_the_way) + ")"
+                );
+            }
             //  The trip never flies, saves or heals with the member away, and it ends at the PC.
             size_t trips = 0;
             bool trips_fine = true;
