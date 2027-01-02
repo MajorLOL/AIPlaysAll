@@ -43,7 +43,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <map>
 #include <optional>
 #include <random>
@@ -75,6 +74,7 @@
 #include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoThrowPlay.h"
 #include "AIPlaysAll_PokemonGoVivillon.h"
+#include "AIPlaysAll_PoolThread.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -492,7 +492,7 @@ private:
     //  A command of the throw for the phone, sent to the agent: what the phone wrote (throws std::runtime_error when the agent says no).
     QString send(const QStringList& args);
     struct Running{
-        std::thread thread;
+        PoolThread thread;
         QString out;
         QString error;
     };

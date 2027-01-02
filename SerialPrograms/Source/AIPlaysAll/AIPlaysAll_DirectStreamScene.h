@@ -38,13 +38,13 @@
 #include <functional>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 #include <QColor>
 #include <QImage>
 #include <QPoint>
 #include <QRect>
 #include <QString>
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_StoryProgress.h"
 
@@ -233,7 +233,7 @@ private:
     std::atomic<uint64_t> m_serial{0};
     std::atomic<bool> m_connected{false};
     std::atomic<bool> m_stop{false};
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 

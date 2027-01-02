@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <exception>
 #include <stdexcept>
+#include <thread>
 #include <tuple>
 #include <opencv2/imgproc.hpp>
 #include <QRegularExpression>
@@ -228,7 +229,7 @@ ThreadedTapper::ThreadedTapper(Fingers& fingers, Point xy, int ms)
     , m_xy(xy)
     , m_ms(ms)
 {
-    m_thread = std::thread([this]{ run(); });
+    m_thread = PoolThread([this]{ run(); });
 }
 ThreadedTapper::~ThreadedTapper(){
     close();
@@ -594,7 +595,7 @@ Looker::~Looker(){
 }
 void Looker::start(){
     if (m_host.threads()){
-        m_thread = std::thread([this]{ run(); });
+        m_thread = PoolThread([this]{ run(); });
     }
 }
 void Looker::close(){

@@ -418,6 +418,21 @@ void add_places(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
         };
     });
     actions["watch_credits"] = plain(hooks, watch_story_credits);
+    actions["max_lair_catch"] = with_args(hooks, [&hooks](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"want", "max_adventures", "before"});
+        StoryLairCatch lair;
+        lair.want = read_size(args, "want", 1, 4);
+        lair.max_adventures = read_size(args, "max_adventures", 1, 100);
+        lair.before = has(args, "before") ? read_size(args, "before", 0, 5) : 0;
+        return [&hooks, lair](SwShStoryBackend& backend) -> StoryResult{
+            if (!hooks.max_lair){
+                throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "No way to play Dynamax Adventures.");
+            }
+            return hooks.max_lair(backend, lair);
+        };
+    });
+    actions["order_party"] = plain(hooks, order_story_lair_party);
+    actions["leave_max_lair"] = plain(hooks, leave_max_lair);
 }
 
 //  Ways with scenes that nobody counted.
@@ -677,8 +692,28 @@ std::vector<Pokemon::StoryCheckpoint> load_swsh_story(const SwShStoryHooks& hook
     return ret;
 }
 
-std::string own_part_after(const std::string& checkpoint_id){
-    if (checkpoint_id == "01.25"){
+const char* const LAST_BEFORE_MAX_LAIR = "01.25";
+const char* const FIRST_AFTER_MAX_LAIR = "02.01";
+
+bool played_by_story(const std::string& checkpoint_id, StoryStrongThree three){
+    return three == StoryStrongThree::PROGRAM ||
+        checkpoint_id <= LAST_BEFORE_MAX_LAIR || checkpoint_id >= FIRST_AFTER_MAX_LAIR;
+}
+std::vector<size_t> keep_story_played(std::vector<Pokemon::StoryCheckpoint>& checkpoints, StoryStrongThree three){
+    std::vector<size_t> ret;
+    for (size_t c = 0; c < checkpoints.size(); c++){
+        if (played_by_story(checkpoints[c].id, three)){
+            ret.emplace_back(c);
+        }
+    }
+    std::erase_if(checkpoints, [=](const Pokemon::StoryCheckpoint& checkpoint){
+        return !played_by_story(checkpoint.id, three);
+    });
+    return ret;
+}
+
+std::string own_part_after(const std::string& checkpoint_id, StoryStrongThree three){
+    if (checkpoint_id == LAST_BEFORE_MAX_LAIR && three == StoryStrongThree::PLAYER){
         return
             "Now play Dynamax Adventures in the Max Lair until you have three strong Pokemon (level 65) of your own. "
             "They have to be the first, third and fifth of the party, with Slowpoke second and Sobble fourth: when they "
@@ -711,6 +746,9 @@ std::string badge_of(const std::string& checkpoint_id){
 }
 
 std::string story_start_by_place(const std::string& checkpoint_id, const std::function<std::string()>& place){
+    if (checkpoint_id == FIRST_AFTER_MAX_LAIR){
+        return match_story_place(place(), "Max Lair") == StoryPlaceMatch::SAME ? "01.26" : checkpoint_id;
+    }
     if (checkpoint_id == "07.10"){
         const std::string read = place();
         if (match_story_place(read, "Wild Area") == StoryPlaceMatch::SAME){

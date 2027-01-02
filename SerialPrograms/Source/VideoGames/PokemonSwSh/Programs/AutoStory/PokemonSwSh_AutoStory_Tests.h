@@ -31,6 +31,7 @@ void add_tests_AutoStoryWoolooBoard(UnitTestDatabase& database);
 void add_tests_AutoStoryWooloo(UnitTestDatabase& database);
 void add_tests_AutoStoryTerrain(UnitTestDatabase& database);
 void add_tests_AutoStoryExplore(UnitTestDatabase& database);
+void add_tests_AutoStoryLair(UnitTestDatabase& database);
 void add_tests_AutoStoryPlanFiles(UnitTestDatabase& database);
 
 

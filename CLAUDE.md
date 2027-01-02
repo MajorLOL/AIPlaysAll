@@ -87,6 +87,12 @@ There is no Windows machine or Qt 6.12 here. The real build and the tests run in
   (`* -text`, no normalization). Keep each file's own line endings; never convert a
   whole file. Python's text mode turns CRLF into LF: read and write with `newline=''`.
 - **No tabs** in source files (the "Check for Tabs" job).
+- **Threads:** a `std::thread` that ends can hang the program at Stop on Windows (a fault of Qt,
+  QTBUG-131892). Start background work on a pool of `GlobalThreadPools.h`, or, where a thread of
+  its own is needed (a socket, the stream), as a `PoolThread` (`AIPlaysAll_PoolThread.h`: used as
+  `std::thread`, never ends). `.github/scripts/check_threads.py`, in the same job, keeps
+  `std::thread` and `std::async` out of the code of the phone and the stream; the rest of
+  AIPlaysAll's own code still has some.
 - **Translations:** user-facing text stays English in the source (`tr_ui("...")`, or the
   filter on labels/buttons). New or changed text in the interface goes in a small file
   of its own per change, with the same name in each language:

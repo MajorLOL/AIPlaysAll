@@ -45,6 +45,7 @@
 #include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_StreamFrames.h"
@@ -1288,7 +1289,7 @@ private:
     bool m_need_key = true;
     bool m_left_out = false;
     bool m_ended = false;
-    std::thread m_thread;       //  the last member: it uses the others
+    PoolThread m_thread;       //  the last member: it uses the others
 };
 
 
@@ -2004,7 +2005,7 @@ public:
             std::to_string(plan.spec.width) + "x" + std::to_string(plan.spec.height) + " " +
             std::to_string(plan.spec.fps) + " fps, " + std::to_string(plan.spec.video_kbps) + " kbps (" +
             ff.version.toStdString() + ").");
-        m_thread = std::thread([this, plan]{
+        m_thread = PoolThread([this, plan]{
             usage_name_thread(STREAM_THREAD_NAME);
 #ifdef _WIN32
             //  As the threads that press the buttons: on a computer that is
@@ -2958,7 +2959,7 @@ private:
     std::atomic<bool> m_running{false};
     std::mutex m_wait_lock;
     std::condition_variable m_wake;
-    std::thread m_thread;
+    PoolThread m_thread;
 
     //  The sound: made and stopped in the window's thread.
     SoundBuffer m_sound;
@@ -3012,7 +3013,7 @@ void test_server(const QString& server, const QString& key, const std::string& n
     const QString url = ingest_url(server, key);
     const QString shown = shown_url(server);
     const bool no_server = server.trimmed().isEmpty();
-    std::thread([url, shown, no_server, name, done]{
+    PoolThread([url, shown, no_server, name, done]{
         bool ok = false;
         const FFmpeg& ff = ffmpeg();
         log_line("Test: start (" + shown.toStdString() + ").");
@@ -3295,7 +3296,7 @@ int run_direct_stream_self_check(QString& log){
     QString second_error;
     QString encoder;
     bool skipped = false;
-    std::thread worker([&]{
+    PoolThread worker([&]{
         error = Streamer::run_test(file, skipped, encoder, second_file, &second_error);
     });
     worker.join();
@@ -3347,7 +3348,7 @@ int run_direct_stream_self_check(QString& log){
     //  the first gets its stream all the same.
     {
         const QString nowhere = QDir::temp().filePath(QString("AIPlaysAll-no-such-folder-%1/second.flv").arg(QCoreApplication::applicationPid()));
-        std::thread again([&]{
+        PoolThread again([&]{
             error = Streamer::run_test(file, skipped, encoder, nowhere, &second_error);
         });
         again.join();
@@ -3381,7 +3382,7 @@ int run_direct_stream_self_check(QString& log){
         QString one_encoder;
         bool one_skipped = false;
         only_encoder.store(one.name);
-        std::thread one_worker([&]{
+        PoolThread one_worker([&]{
             one_error = Streamer::run_test(one_file, one_skipped, one_encoder);
         });
         one_worker.join();

@@ -16,6 +16,7 @@
 #include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_RunStats.h"
+#include "AIPlaysAll_TimeLeft.h"
 #include "AIPlaysAll_HuntPace.h"
 
 namespace PokemonAutomation{
@@ -215,6 +216,10 @@ void HuntPace::show(){
     m_option.SO_FAR.set(hunt_sentences(m_numbers, true));
     if (m_env.current_stats() != nullptr){
         m_env.current_stats<StatsTracker>().set_note(hunt_note(m_numbers));
+    }
+    const double pace = looked_per_hour(m_numbers.run_looked, m_numbers.run_ms);
+    if (pace > 0){
+        TimeLeft::tell_average((int64_t)std::llround(m_numbers.odds * 3600000.0 / pace));
     }
 }
 

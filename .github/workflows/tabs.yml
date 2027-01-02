@@ -73,3 +73,8 @@ jobs:
           else
             echo "✓ No tabs found in any Git-tracked source files"
           fi
+
+      - name: Fail if the phone or the stream starts a thread of its own
+        # Such a thread can hang the program at Stop on Windows: AIPlaysAll_PoolThread.h.
+        if: always()
+        run: python3 .github/scripts/check_threads.py

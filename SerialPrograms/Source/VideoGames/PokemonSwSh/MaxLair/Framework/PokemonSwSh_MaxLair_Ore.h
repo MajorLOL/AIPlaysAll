@@ -34,6 +34,10 @@ struct OreLimits{
     //  Reset again from here on.
     uint16_t earn_until = 100;
 
+    //  Pay whatever the game asks, also when it cannot be read how much there is:
+    //  the game itself lets nobody in for too little. "keep" does not count then.
+    bool pay_always = false;
+
     //  The least ore that it takes to pay the next fee.
     uint16_t stop_below() const{ return (uint16_t)(keep + MAX_ORE_FEE); }
 
