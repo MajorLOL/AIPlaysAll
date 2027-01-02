@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <functional>
 #include <map>
+#include <numeric>
 #include <set>
 #include <utility>
 #include "UsumStory_FirstScreens.h"
@@ -39,6 +40,11 @@ constexpr uint32_t TRAINER_LOOKS = 0x54;
 //  Classes: what is drawn on the upper screen, and what runs the screen.
 constexpr uint32_t LANGUAGE_UPPER = 0x6700;
 constexpr uint32_t LANGUAGE_FRAME = 0x6624;
+//  In the object of the upper screen, as seen on a real 2DS (Ultra Sun 1.2): the list from the
+//  top, 8 bytes each with the number of "Language" in front, and the place of the cursor in it.
+constexpr uint32_t LANGUAGE_LIST = 0xb8;
+constexpr uint32_t LANGUAGE_EACH = 8;
+constexpr uint32_t LANGUAGE_CURSOR = 0x130;
 constexpr uint32_t PHOTO_UPPER = 0x43ec;
 constexpr uint32_t PHOTO_FRAME = 0x434c;
 constexpr uint32_t KEYBOARD_FRAME = 0xbfe4;
@@ -69,13 +75,22 @@ constexpr std::array<Language, 10> TEXT_LANGUAGES = {
     Language::KOREAN, Language::CHINESE_SIMPLIFIED, Language::CHINESE_TRADITIONAL,
 };
 
-//  The D-pad: so long it is held, and so long the screen has to react.
+//  A button: so long it is held, and so long the screen has to react.
 constexpr int HOLD_MS = 100;
+//  The D-pad is held shorter. On a real 2DS the list of languages goes on for as long as it is
+//  held: 100 ms were 2 places there, and 140 ms were 3. What does not work is tried otherwise.
+constexpr std::array<int, 4> PAD_MS = {50, 100, 35, 70};
+constexpr int SHORTEST_PAD_MS = 20;
+constexpr int LONGEST_PAD_MS = 140;
 constexpr double SETTLE_MS = 380;
 constexpr double REACT_MS = 900;
 //  Between two A's of a question.
 constexpr double NEXT_A_MS = 1600;
 constexpr int MOST_A = 14;
+//  So long a screen is tried before the player has to do it. (One more try begins before that.)
+constexpr double LONGEST_TRY_MS = 120000;
+//  One look at the memory takes at most so long: over Wi-Fi each piece takes about 0.1 second.
+constexpr double LONGEST_LOOK_MS = 3000;
 
 
 uint32_t u32_at(const std::vector<uint8_t>& bytes, size_t at){
@@ -183,11 +198,29 @@ public:
     bool find_objects(bool wide, bool search);
     //  Waits for them, for when the screen is still coming.
     bool wait_for_objects();
+    //  At how much of it learn() and press_and_see() look: only the objects of this screen
+    //  (fast), or also what is around them.
+    void look_at_own(bool own);
+    //  At all of it, and what changes by itself there.
+    void look_around(){ look_at_own(false); idle(); }
+    //  A wide look does not take too long here.
+    bool is_fast() const{ return m_piece_ms * 200 < LONGEST_LOOK_MS; }
+    //  The object of this class: where it is. 0: not found.
+    uint32_t object(uint32_t of_class) const;
+    //  The cursor is known: this number in the object of that class, from 0 and downwards. True:
+    //  it was seen to go along with the D-pad.
+    bool take_known(uint32_t of_class, size_t at, int places);
+
     //  Presses the D-pad there and back, and looks for the number. "list": it goes down, and
     //  only when the numbers say so also to the sides. False: there is none.
     bool learn(bool list);
+    //  Nothing at all changed in the last learn().
+    bool saw_nothing() const{ return m_saw_nothing; }
     //  How many places there are, and the cursor ends up at the first.
     bool measure();
+    //  There should be so many: is that so when the presses were worth more than one place?
+    //  (Right, and then at once at the end of the row: that looks like two places.)
+    bool could_be(int places);
 
     int rows() const{ return m_rows; }
     int columns() const{ return m_columns; }
@@ -201,10 +234,6 @@ public:
     //  Presses it until nothing changes any more: how often something did. -1: it does not
     //  end.
     int press_to_the_end(const char* button);
-    //  After every learn() the cursor was back where it was before: as far as can be told
-    //  from which of its presses did something.
-    bool is_back() const{ return m_back; }
-
     //  All numbers, for an eye on what else follows the cursor.
     using Picture = std::vector<std::vector<uint8_t>>;
     Picture take();
@@ -221,6 +250,7 @@ private:
         size_t size = 0;
         std::string name;
         bool own = false;       //  Its class is of this screen.
+        bool close_by = false;      //  One of the classes that were asked for points to it.
     };
     struct Spot{
         size_t piece = 0;
@@ -248,12 +278,14 @@ private:
     std::vector<Found> probe(const char* on, const char* back);
     //  The numbers that go one of these ways in the pictures.
     std::vector<Found> follow(const std::vector<Picture>& pictures, const std::vector<std::vector<int>>& ways) const;
-    //  What the last probe() says: each press did something, or none, or some.
-    enum class Seen{ NOTHING, BACK, NOT_SURE };
+    //  Those of this screen that go the right way, now by one place and then by more.
+    std::vector<Found> follow_loosely(const std::vector<Picture>& pictures, const std::vector<int>& moves) const;
     //  Presses it, and waits until the number changes. std::nullopt: it cannot be read.
     std::optional<int> move(const Axis& axis, const char* button);
     bool measure(Axis& axis);
-    void press(const char* button){ m_console.press({{button}}, m_slow ? HOLD_MS + 40 : HOLD_MS); }
+    //  It does not change by itself, also not at another moment.
+    bool is_still(const Found& found);
+    void press(const char* button){ m_console.press({{button}}, m_pad_ms); }
 
 private:
     UsumRng::Console& m_console;
@@ -261,11 +293,16 @@ private:
     const std::string m_screen;
     const std::vector<uint32_t> m_classes;
     std::vector<Piece> m_pieces;
+    //  So many of them are looked at, and so long one takes.
+    size_t m_looked_at = 0;
+    double m_piece_ms = 0;
     //  What changes by itself.
     Picture m_restless;
-    Seen m_seen = Seen::NOTHING;
-    bool m_back = true;
+    //  How often learn() was tried, and how long the D-pad is held now.
+    size_t m_learned = 0;
+    int m_pad_ms = PAD_MS[0];
     bool m_slow = false;
+    bool m_saw_nothing = false;
     Axis m_down;
     Axis m_across;
     //  One number for both directions.
@@ -316,22 +353,6 @@ int step_of(const std::vector<int>& values, const std::vector<std::vector<int>>&
     }
     return 0;
 }
-//  Is the cursor back where it was, when only these presses did something?
-bool back_again(const std::vector<bool>& did, const std::vector<std::vector<int>>& ways){
-    bool any = false;
-    for (const std::vector<int>& places : ways){
-        bool fits = true;
-        for (size_t c = 0; c < did.size(); c++){
-            fits &= did[c] == (places[c] != places[c + 1]);
-        }
-        if (fits && places.front() != places.back()){
-            return false;
-        }
-        any |= fits;
-    }
-    return any;
-}
-
 //  "0 0 0 0 0 p" as "0*5 p".
 std::string shorter(const std::string& numbers){
     std::string ret;
@@ -359,6 +380,7 @@ std::string shorter(const std::string& numbers){
 
 
 bool Cursor::find_objects(bool wide, bool search){
+    const double began = m_console.now();
     m_pieces.clear();
     m_restless.clear();
     const std::vector<Part> parts = parts_of(m_world);
@@ -382,6 +404,7 @@ bool Cursor::find_objects(bool wide, bool search){
         now.emplace_back(u32_at(*list, 4 * c));
     }
     bool found = false;
+    std::set<uint32_t> close_by;
     const auto look_through = [&](size_t most){
         std::set<uint32_t> seen;
         for (const Piece& piece : m_pieces){
@@ -401,12 +424,16 @@ bool Cursor::find_objects(bool wide, bool search){
                 }
                 const std::string name = name_of_class(u32_at(*bytes, 0));
                 const bool is_own = name.compare(0, own.size(), own) == 0;
+                const bool is_asked = is_own && std::any_of(m_classes.begin(), m_classes.end(), [&](uint32_t one){ return name == own + hex(one); });
                 found |= is_own;
                 m_pieces.push_back({address, size, name.empty() ? "step " + std::to_string(step) + " of the views" : name, is_own});
                 //  (Of the others not everything that they point to: that would be half of the game.)
                 if (is_own || step == 0 || wide){
                     for (size_t c = 4; c + 4 <= size; c += 4){
                         (is_own ? next : later).emplace_back(u32_at(*bytes, c));
+                        if (is_asked){
+                            close_by.insert(u32_at(*bytes, c));
+                        }
                     }
                 }
             }
@@ -427,8 +454,14 @@ bool Cursor::find_objects(bool wide, bool search){
             look_through(most + 30);
         }
     }
-    //  Its own objects are believed first.
+    //  Its own objects are believed first, and then what they point to.
+    for (Piece& piece : m_pieces){
+        piece.close_by = close_by.contains(piece.address);
+    }
+    std::stable_partition(m_pieces.begin(), m_pieces.end(), [](const Piece& piece){ return piece.own || piece.close_by; });
     std::stable_partition(m_pieces.begin(), m_pieces.end(), [](const Piece& piece){ return piece.own; });
+    m_piece_ms = m_pieces.empty() ? 0 : (m_console.now() - began) / (double)m_pieces.size();
+    look_at_own(false);
     std::vector<std::string> names;
     for (const Piece& piece : m_pieces){
         if (piece.own){
@@ -443,6 +476,21 @@ bool Cursor::find_objects(bool wide, bool search){
         " pieces of memory.", Say::PLAIN
     );
     return found;
+}
+
+void Cursor::look_at_own(bool own){
+    const size_t owns = (size_t)std::count_if(m_pieces.begin(), m_pieces.end(), [](const Piece& piece){ return piece.own; });
+    const size_t most = m_piece_ms <= 0 ? m_pieces.size() : (size_t)(LONGEST_LOOK_MS / m_piece_ms);
+    m_looked_at = own && owns != 0 ? owns : std::min(std::max(most, owns + 10), m_pieces.size());
+}
+uint32_t Cursor::object(uint32_t of_class) const{
+    const std::string name = m_screen + ":" + hex(of_class);
+    for (const Piece& piece : m_pieces){
+        if (piece.own && piece.name == name){
+            return piece.address;
+        }
+    }
+    return 0;
 }
 
 bool Cursor::wait_for_objects(){
@@ -461,10 +509,11 @@ bool Cursor::wait_for_objects(){
 }
 
 Cursor::Picture Cursor::take(){
-    Picture ret;
-    for (const Piece& piece : m_pieces){
-        auto bytes = m_world.bytes(piece.address, piece.size);
-        ret.emplace_back(bytes ? std::move(*bytes) : std::vector<uint8_t>());
+    Picture ret(m_pieces.size());
+    for (size_t c = 0; c < m_looked_at; c++){
+        if (auto bytes = m_world.bytes(m_pieces[c].address, m_pieces[c].size)){
+            ret[c] = std::move(*bytes);
+        }
     }
     return ret;
 }
@@ -480,7 +529,7 @@ void Cursor::idle(){
         m_console.wait(ms);
         Picture now = take();
         for (size_t piece = 0; piece < now.size(); piece++){
-            for (size_t c = 0; c < m_restless[piece].size(); c++){
+            for (size_t c = 0; piece < m_looked_at && c < m_restless[piece].size(); c++){
                 if (now[piece].size() != before[piece].size() || (c < now[piece].size() && now[piece][c] != before[piece][c])){
                     m_restless[piece][c] = 1;
                 }
@@ -564,6 +613,36 @@ std::vector<Cursor::Found> Cursor::follow(const std::vector<Picture>& pictures, 
     return ret;
 }
 
+std::vector<Cursor::Found> Cursor::follow_loosely(const std::vector<Picture>& pictures, const std::vector<int>& moves) const{
+    std::vector<Found> ret;
+    for (const size_t width : {(size_t)4, (size_t)1}){
+        for (size_t piece = 0; piece < m_looked_at; piece++){
+            const bool near_it = m_pieces[piece].own || m_pieces[piece].close_by;
+            for (size_t at = 0; near_it && at + width <= m_pieces[piece].size; at += width){
+                const auto restless = m_restless[piece].begin() + (ptrdiff_t)at;
+                if (std::any_of(restless, restless + (ptrdiff_t)width, [](uint8_t one){ return one != 0; })){
+                    continue;
+                }
+                std::optional<int> last = number(pictures[0][piece], at, width);
+                int step = 0;
+                int there = 0;
+                int back = 0;
+                for (size_t c = 0; c < moves.size() && last; c++){
+                    const std::optional<int> now = number(pictures[c + 1][piece], at, width);
+                    const int went = now ? (*now - *last) * moves[c] : -1;
+                    last = went < 0 || went > 9 ? std::nullopt : now;
+                    step = std::gcd(step, went);
+                    (moves[c] > 0 ? there : back) += went > 0;
+                }
+                if (last && there != 0 && back != 0 && there + back >= 3){
+                    ret.push_back({{piece, at, width}, step});
+                }
+            }
+        }
+    }
+    return ret;
+}
+
 std::vector<Cursor::Found> Cursor::probe(const char* on, const char* back){
     const std::vector<int> moves{1, 1, -1, -1, 1, -1};
     const std::vector<std::vector<int>> ways = ways_through(moves);
@@ -587,8 +666,7 @@ std::vector<Cursor::Found> Cursor::probe(const char* on, const char* back){
         did.emplace_back(changed);
     }
     const ptrdiff_t nothing = std::count(did.begin(), did.end(), false);
-    m_seen = nothing == (ptrdiff_t)did.size() ? Seen::NOTHING : back_again(did, ways) ? Seen::BACK : Seen::NOT_SURE;
-
+    m_saw_nothing &= nothing == (ptrdiff_t)did.size();
     std::vector<Found> ret = follow(pictures, ways);
     if (ret.empty() && nothing != (ptrdiff_t)did.size()){
         //  Did one of the presses get lost?
@@ -601,37 +679,57 @@ std::vector<Cursor::Found> Cursor::probe(const char* on, const char* back){
         }
         ret = follow(pictures, more);
     }
+    if (ret.empty() && nothing != (ptrdiff_t)did.size()){
+        ret = follow_loosely(pictures, moves);
+    }
     std::vector<std::string> names;
     for (size_t c = 0; c < std::min<size_t>(ret.size(), 8); c++){
         names.emplace_back(name_of(ret[c].spot.piece, ret[c].spot.at) + (ret[c].spot.width == 1 ? " (a byte)" : "") + " by " + std::to_string(ret[c].step));
     }
     m_console.log(
         std::string(on) + " and " + back + ": " + std::to_string(ret.size()) + " numbers go along" + (names.empty() ? "" : ": " + with(names)) +
-        (ret.size() > names.size() ? ", ..." : "") + "." + (nothing == 0 ? "" : " After " + std::to_string(nothing) + " of 6 presses nothing changed."),
+        (ret.size() > names.size() ? ", ..." : "") + "." + (nothing == 0 ? "" : " After " + std::to_string(nothing) + " of 6 presses nothing changed.") +
+        " (Held for " + std::to_string(m_pad_ms) + " ms.)",
         Say::PLAIN
     );
     return ret;
+}
+
+bool Cursor::is_still(const Found& found){
+    const std::optional<int> first = read(found.spot);
+    for (const double ms : {20.0, 45.0, 75.0, 110.0, 160.0, 15.0}){
+        m_console.wait(ms);
+        if (!first || read(found.spot) != first){
+            return false;
+        }
+    }
+    return true;
 }
 
 bool Cursor::learn(bool list){
     m_down = Axis();
     m_across = Axis();
     m_one = false;
+    m_pad_ms = PAD_MS[m_learned++ % PAD_MS.size()];
+    m_slow = m_learned > 1;
+    m_saw_nothing = true;
     idle();
-    const std::vector<Found> down = probe("DOWN", "UP");
-    Seen seen = m_seen;
+    //  (Of many numbers only the first ones are looked at: its own.)
+    const auto still = [&](std::vector<Found> all){
+        std::vector<Found> ret;
+        for (size_t c = 0; c < all.size() && c < 30 && ret.size() < 6; c++){
+            if (is_still(all[c])){
+                ret.emplace_back(all[c]);
+            }
+        }
+        return ret;
+    };
+    const std::vector<Found> down = still(probe("DOWN", "UP"));
     //  (Where a press down is worth more than one place there are columns.)
     std::vector<Found> sides;
     if (!list || down.empty() || std::any_of(down.begin(), down.end(), [](const Found& one){ return one.step > 1; })){
-        sides = probe("RIGHT", "LEFT");
-        //  (One of the two directions may well do nothing.)
-        seen =
-            seen == Seen::NOTHING ? m_seen :
-            m_seen == Seen::NOTHING ? seen :
-            seen == Seen::BACK && m_seen == Seen::BACK ? Seen::BACK : Seen::NOT_SURE;
+        sides = still(probe("RIGHT", "LEFT"));
     }
-    m_back &= seen == Seen::BACK;
-    m_slow = true;
     const auto take_one = [](Axis& axis, const Found& found, const char* on, const char* back){
         axis.spot = found.spot;
         axis.step = found.step;
@@ -679,7 +777,49 @@ std::optional<int> Cursor::move(const Axis& axis, const char* button){
     }
     //  (The next press has to be a new one.)
     m_console.wait(180);
-    return read(axis.spot);
+    now = read(axis.spot);
+    //  Too far: shorter. Nothing at all: it may not have arrived.
+    const int went = now ? std::abs(*now - *before) : 0;
+    if (went > axis.step){
+        m_pad_ms = std::max(m_pad_ms * 2 / 3, SHORTEST_PAD_MS);
+    }else if (went == 0){
+        m_pad_ms = std::min(m_pad_ms + 10, LONGEST_PAD_MS);
+    }
+    return now;
+}
+
+bool Cursor::take_known(uint32_t of_class, size_t at, int places){
+    for (size_t c = 0; c < m_pieces.size(); c++){
+        if (!m_pieces[c].own || m_pieces[c].address != object(of_class)){
+            continue;
+        }
+        m_across = Axis();
+        m_down = Axis{{c, at, 4}, 1, 0, places, "DOWN", "UP"};
+        m_one = false;
+        m_rows = places;
+        m_columns = 1;
+        m_pad_ms = PAD_MS[0];
+        //  Away from where it is, and back.
+        const std::optional<int> first = read(m_down.spot);
+        bool away = first && *first < places - 1;
+        std::optional<int> last = first;
+        for (int turns = 0, lost = 0; last && *last < places && turns < 2 && lost < 4;){
+            const std::optional<int> next = move(m_down, away ? "DOWN" : "UP");
+            const int went = next ? (*next - *last) * (away ? 1 : -1) : -1;
+            if (went < 0){
+                return false;
+            }
+            turns += went > 0;
+            away ^= went > 0;
+            lost = went > 0 ? 0 : lost + 1;
+            last = next;
+            if (turns == 2){
+                return true;
+            }
+        }
+        return false;
+    }
+    return false;
 }
 
 bool Cursor::measure(Axis& axis){
@@ -698,13 +838,29 @@ bool Cursor::measure(Axis& axis){
                 first = now;
             }
         }else if (*next > *now){
-            //  Around to the other end.
-            first = now;
-            last = next;
-            (void)move(axis, axis.on);
-        }else if (*now - *next != axis.step){
-            return false;
+            //  Around to the other end. Which place is the first one is only sure when every
+            //  place was seen: a press can be worth more than one.
+            std::set<int> all{*now, *next};
+            for (int i = 0; i < 16; i++){
+                const std::optional<int> other = move(axis, axis.back);
+                if (!other){
+                    return false;
+                }
+                all.insert(*other);
+            }
+            first = *all.begin();
+            last = *all.rbegin();
+            int step = 0;
+            for (const int one : all){
+                step = std::gcd(step, one - *first);
+            }
+            if (step == 0 || (size_t)((*last - *first) / step + 1) != all.size()){
+                return false;
+            }
+            axis.step = step;
         }else{
+            //  (One press can be worth more than one place.)
+            axis.step = std::gcd(axis.step, *now - *next);
             stays = 0;
         }
         now = next;
@@ -724,10 +880,9 @@ bool Cursor::measure(Axis& axis){
                 last = now;
             }
         }else if (*next < *now){
-            last = now;
-        }else if (*next - *now != axis.step){
             return false;
         }else{
+            axis.step = std::gcd(axis.step, *next - *now);
             stays = 0;
         }
         now = next;
@@ -769,6 +924,37 @@ bool Cursor::measure(){
         "The cursor: " + where() + ". " + std::to_string(m_rows) + (m_rows == 1 ? " row" : " rows") + " with " + std::to_string(m_columns) +
         (m_columns == 1 ? " place" : " places") + ".", Say::PLAIN
     );
+    return true;
+}
+bool Cursor::could_be(int places){
+    if (m_rows * m_columns == places){
+        return true;
+    }
+    const auto with_ones = [](const Axis& axis){ return axis.there() ? (axis.size - 1) * axis.step + 1 : 1; };
+    const int rows = with_ones(m_down);
+    const int columns = with_ones(m_across);
+    const bool same =
+        m_down.there() && m_across.there() && m_down.spot.piece == m_across.spot.piece && m_down.spot.at == m_across.spot.at && m_down.spot.width == m_across.spot.width;
+    if (same){
+        //  One number that goes on in the next row.
+        if (m_down.step != columns || m_down.size * columns != places){
+            return false;
+        }
+        m_one = true;
+        m_rows = m_down.size;
+        m_down.first = m_across.first = std::min(m_down.first, m_across.first);
+    }else{
+        if (rows * columns != places){
+            return false;
+        }
+        m_down.step = m_down.there() ? 1 : 0;
+        m_down.size = rows;
+        m_rows = rows;
+    }
+    m_across.step = m_across.there() ? 1 : 0;
+    m_across.size = columns;
+    m_columns = columns;
+    m_console.log("With one place for each: " + std::to_string(m_rows) + " and " + std::to_string(m_columns) + ".", Say::PLAIN);
     return true;
 }
 std::string Cursor::where() const{
@@ -1385,12 +1571,62 @@ bool FirstScreens::choose_language(Language language){
     }
     cursor.log_numbers("at the start");
 
+    //  The list as the game has it, and the cursor in it. Empty: it is not there as expected.
+    const auto list_of_game = [&]{
+        std::vector<Language> ret;
+        const uint32_t object = cursor.object(LANGUAGE_UPPER);
+        const auto bytes = object == 0 ? std::nullopt : m_world.bytes(object + LANGUAGE_LIST, LANGUAGE_EACH * LIST.size());
+        for (size_t c = 0; bytes && c < LIST.size(); c++){
+            const Language one = (Language)u32_at(*bytes, LANGUAGE_EACH * c);
+            if (place_in_list(one) < (int)LIST.size() && std::find(ret.begin(), ret.end(), one) == ret.end()){
+                ret.emplace_back(one);
+            }
+        }
+        return ret.size() == LIST.size() ? ret : std::vector<Language>();
+    };
+    const auto choose_in_list = [&]{
+        const std::vector<Language> list = list_of_game();
+        if (list.empty()){
+            return false;
+        }
+        const int place = (int)(std::find(list.begin(), list.end(), language) - list.begin());
+        for (int c = 0; c < 3 && m_world.has_module(SCREEN); c++){
+            if (!cursor.take_known(LANGUAGE_UPPER, LANGUAGE_CURSOR, (int)list.size())){
+                //  The question whether to begin with a language can be up: back to the list.
+                m_console.log("The cursor in the list of the game does not go along with the D-pad.", Say::PLAIN);
+                m_console.press({{"B"}}, HOLD_MS);
+                m_console.wait(1500);
+                continue;
+            }
+            if (!cursor.go_to(place)){
+                continue;
+            }
+            m_console.log(
+                "The cursor is at place " + std::to_string(place + 1) + " of " + std::to_string(list.size()) + " in the list of the game, " + name + ".", Say::PLAIN
+            );
+            if (choose()){
+                return true;
+            }
+        }
+        return false;
+    };
+    if (choose_in_list()){
+        return true;
+    }
+    if (!m_world.has_module(SCREEN)){
+        return false;
+    }
+
     bool moved = false;
-    for (int tries = 0; tries < 4; tries++){
-        if (tries == 2){
+    int own_tries = 2;
+    const double since = m_console.now();
+    for (int tries = 0; tries < 5 && m_console.now() - since < LONGEST_TRY_MS; tries++){
+        if (tries == 4 && cursor.is_fast()){
             (void)cursor.find_objects(true, true);
         }
+        cursor.look_at_own(tries < own_tries);
         if (!cursor.learn(true)){
+            own_tries = cursor.saw_nothing() ? 1 : own_tries;
             //  (The screen can still be coming.)
             m_console.wait(1000);
             continue;
@@ -1400,14 +1636,12 @@ bool FirstScreens::choose_language(Language language){
             m_console.log("The number that went along with the D-pad is not the cursor after all.", Say::PLAIN);
             continue;
         }
-        int places = cursor.rows() * cursor.columns();
+        int places = cursor.could_be((int)LIST.size()) ? (int)LIST.size() : cursor.rows() * cursor.columns();
         if (places == 2){
-            //  The question whether to begin with this language. The second answer goes back.
-            m_console.log("A question with two answers is up: back to the list of languages.", Say::PLAIN);
-            if (cursor.go_to(1)){
-                m_console.press({{"A"}}, HOLD_MS);
-                m_console.wait(1500);
-            }
+            //  The question whether to begin with this language. B goes back.
+            m_console.log("A question with two answers can be up: back to the list of languages.", Say::PLAIN);
+            m_console.press({{"B"}}, HOLD_MS);
+            m_console.wait(1500);
             (void)cursor.find_objects(false, true);
             continue;
         }
@@ -1415,6 +1649,7 @@ bool FirstScreens::choose_language(Language language){
         if (places < (int)LIST.size() && cursor.columns() == 1){
             //  Is it the place on the screen of a list that moves along? Then the D-pad still
             //  does something after the last one.
+            cursor.look_around();
             const int after = cursor.press_to_the_end("UP") >= 0 && cursor.go_to(places - 1) ? cursor.press_to_the_end("DOWN") : 0;
             const int wanted = place_in_list(language);
             if (places + after == (int)LIST.size() && cursor.press_to_the_end("UP") >= 0 && cursor.go_to(std::min(wanted, places - 1))){
@@ -1524,26 +1759,18 @@ bool FirstScreens::choose_language(Language language){
     }
 
     //  No number goes along with the cursor. Then the presses are counted, from the top of the
-    //  list. Or from the language that the game begins with, when the list has no end.
+    //  list.
     cursor.log_numbers("after the D-pad");
+    cursor.look_around();
     if (moved){
         return by_hand("The program cannot see where the cursor of the language screen is.");
     }
-    const int before_up = place_in_list(before.value_or(Language::ENGLISH));
-    const bool sure = cursor.is_back() && before;
-    int place = 0;
-    if (cursor.press_to_the_end("UP") >= 0){
-        m_console.log("The cursor cannot be read. The program counts the presses, from the top of the list.", Say::PLAIN);
-    }else if (sure){
-        m_console.log(
-            std::string("The cursor cannot be read, and the list has no end. The program counts the presses, from ") + language_name(LIST[(size_t)before_up]) +
-            ": that the cursor stood there is only an assumption.", Say::BAD
-        );
-        //  (13 presses up.)
-        place = (before_up + 2 * 9 - 13) % 9;
-    }else{
+    //  (Only when one press is one place: nine places from the top to the end.)
+    if (cursor.press_to_the_end("UP") < 0 || cursor.press_to_the_end("DOWN") != (int)LIST.size() - 1 || cursor.press_to_the_end("UP") < 0){
         return by_hand("The program cannot see where the cursor of the language screen is.");
     }
+    m_console.log("The cursor cannot be read. The program counts the presses, from the top of the list.", Say::PLAIN);
+    int place = 0;
     const int wanted = place_in_list(language);
     int lost = 0;
     //  (Once down and up again: does the game take the D-pad at all?)
@@ -1614,11 +1841,16 @@ bool FirstScreens::choose_photo(int photo){
     }
     cursor.log_numbers("at the start");
     bool moved = false;
-    for (int tries = 0; tries < 4; tries++){
-        if (tries == 2){
+    //  (Of two numbers one can be somewhere else.)
+    int own_tries = 2;
+    const double since = m_console.now();
+    for (int tries = 0; tries < 5 && m_console.now() - since < LONGEST_TRY_MS; tries++){
+        if (tries == 4 && cursor.is_fast()){
             (void)cursor.find_objects(true, true);
         }
+        cursor.look_at_own(tries < own_tries);
         if (!cursor.learn(false)){
+            own_tries = cursor.saw_nothing() ? 1 : own_tries;
             m_console.wait(1000);
             continue;
         }
@@ -1627,18 +1859,18 @@ bool FirstScreens::choose_photo(int photo){
             m_console.log("The number that went along with the D-pad is not the cursor after all.", Say::PLAIN);
             continue;
         }
-        const int places = cursor.rows() * cursor.columns();
+        const int places = cursor.could_be(8) ? 8 : cursor.rows() * cursor.columns();
         if (places == 2){
-            m_console.log("A question with two answers is up: back to the photos.", Say::PLAIN);
-            if (cursor.go_to(1)){
-                m_console.press({{"A"}}, HOLD_MS);
-                m_console.wait(1500);
-            }
+            m_console.log("A question with two answers can be up: back to the photos.", Say::PLAIN);
+            m_console.press({{"B"}}, HOLD_MS);
+            m_console.wait(1500);
             (void)cursor.find_objects(false, true);
+            own_tries--;
             continue;
         }
         if (places != 8){
             m_console.log("There are " + std::to_string(places) + " places, and 8 are expected.", Say::BAD);
+            own_tries--;
             continue;
         }
         if (!cursor.go_to(photo)){
@@ -1656,6 +1888,7 @@ bool FirstScreens::choose_photo(int photo){
     }
 
     cursor.log_numbers("after the D-pad");
+    cursor.look_around();
     //  Then the presses are counted, from the corner. (Only when the rows have an end.)
     const auto count = [&](const char* there, const char* back){
         return cursor.press_to_the_end(back) < 0 ? -1 : cursor.press_to_the_end(there);

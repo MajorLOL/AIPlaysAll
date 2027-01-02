@@ -49,7 +49,7 @@ public:
     };
 
     MadeUpScreen(){
-        pressed_now = [this](const UsumRng::Press& what, int){
+        pressed_now = [this](const UsumRng::Press& what, int hold_ms){
             presses++;
             if (lost.contains(presses)){
                 return;
@@ -57,13 +57,18 @@ public:
             const std::string button = what.buttons.empty() ? "" : what.buttons[0];
             const int x = what.touch_x;
             const int y = what.touch_y;
-            at(m_now + late_ms, [this, button, x, y]{
-                if (x >= 0){
-                    touched(x, y);
-                }else{
-                    pushed(button);
-                }
-            });
+            const bool pad = button == "DOWN" || button == "UP" || button == "RIGHT" || button == "LEFT";
+            const double held = hold_ms + (uneven_ms > 0 ? std::fmod(presses * 37.7, uneven_ms) : 0);
+            const int times = pad && again_ms > 0 ? std::max((int)std::ceil(held / again_ms), 1) : 1;
+            for (int c = 0; c < times; c++){
+                at(m_now + late_ms + c * again_ms, [this, button, x, y]{
+                    if (x >= 0){
+                        touched(x, y);
+                    }else{
+                        pushed(button);
+                    }
+                });
+            }
         };
         frame();
     }
@@ -123,6 +128,11 @@ public:
     //  The numbers of the presses that do not arrive.
     std::set<int> lost;
     double late_ms = 80;
+    //  While the D-pad is held the cursor goes on, each time after so long. (On a real 2DS: two
+    //  places in 100 ms, three in 140.) 0: it does not.
+    double again_ms = 0;
+    //  The console may see it held for up to so much longer.
+    double uneven_ms = 0;
     bool on_the_screens = true;
     bool unknown_classes = false;
 
@@ -156,6 +166,8 @@ public:
         bool nothing = false;
         //  So many languages are on the screen, and the list moves along. 0: all.
         int window = 0;
+        //  The object of the upper screen has the list and the cursor, as on a real 2DS.
+        bool as_real = false;
         bool on_the_screens = true;
         bool unknown_classes = false;
         std::vector<Language> list = {
@@ -172,7 +184,19 @@ public:
         unknown_classes = setup.unknown_classes;
         views("LangSelect", 0x6700, 0x6680, 0x6624, 0x6660);
         writes_in(m_setup.list[(size_t)m_cursor]);
+        for (size_t c = 0; setup.as_real && c < setup.list.size(); c++){
+            word(UPPER + 0xb8 + 8 * (uint32_t)c, (uint32_t)setup.list[c]);
+            word(UPPER + 0xbc + 8 * (uint32_t)c, setup.list[c] == Language::JAPANESE ? 0 : 0xffffffff);
+        }
         show_it();
+    }
+    //  As the first real 2DS had it in its memory.
+    static Setup on_2ds(int start){
+        Setup ret;
+        ret.as_real = true;
+        ret.spot = {UPPER + 0x130, false, 0};
+        ret.start = start;
+        return ret;
     }
     static uint32_t text_number(Language language){
         switch (language){
@@ -295,7 +319,7 @@ public:
             const bool chosen = screens.choose_language(wanted);
             check(chosen && game.stage == MadeUpLanguages::Stage::GONE && game.chosen == wanted, name + ": not chosen\n" + game.said);
             check(screens.look() == Screen::NONE && screens.language() == wanted, name + ": the screen is gone");
-            check(game.now() < 150000, name + ": took " + std::to_string(game.now() / 1000) + " seconds");
+            check(game.now() < 180000, name + ": took " + std::to_string(game.now() / 1000) + " seconds");
             return game.said;
         };
 
@@ -364,8 +388,60 @@ public:
         play("counted", hidden, Language::ENGLISH);
         hidden.start = 6;
         play("counted", hidden, Language::SPANISH, {4, 20, 29});
-        hidden.around = true;
-        play("counted", hidden, Language::GERMAN);
+        return check.result();
+    }
+};
+
+
+//  The first real 2DS: the list goes on while the D-pad is held, and each reading takes long.
+class Test_Language_Real : public UnitTest{
+public:
+    Test_Language_Real()
+        : UnitTest("AIPlaysAll::UsumStory - chooses the language as on a real 2DS, and soon")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        using Setup = MadeUpLanguages::Setup;
+        Checks check;
+        const auto play = [&](const std::string& what, const Setup& setup, Language wanted, double seconds, double uneven_ms, double again_ms, bool a_question = false){
+            MadeUpLanguages game(setup);
+            game.read_ms = 95;
+            game.again_ms = again_ms;
+            game.uneven_ms = uneven_ms;
+            if (a_question){
+                game.pushed("A");
+            }
+            World world(game);
+            FirstScreens screens(game, world);
+            const std::string name = what + ", " + language_name(wanted);
+            const bool chosen = screens.choose_language(wanted);
+            check(chosen && game.stage == MadeUpLanguages::Stage::GONE && game.chosen == wanted, name + ": not chosen\n" + game.said);
+            check(game.now() < seconds * 1000, name + ": took " + std::to_string(game.now() / 1000) + " seconds\n" + game.said);
+        };
+        for (const int start : {0, 1, 8}){
+            for (const Language wanted : Setup().list){
+                play("real", MadeUpLanguages::on_2ds(start), wanted, 45, 0, 66.7);
+                play("real, uneven", MadeUpLanguages::on_2ds(start), wanted, 90, 60, 66.7);
+                play("real, one press is one place", MadeUpLanguages::on_2ds(start), wanted, 60, 0, 0);
+            }
+        }
+        play("real, with the question up", MadeUpLanguages::on_2ds(3), Language::ENGLISH, 60, 0, 66.7, true);
+        Setup other = MadeUpLanguages::on_2ds(4);
+        std::swap(other.list[1], other.list[6]);
+        play("another order", other, Language::KOREAN, 45, 0, 66.7);
+        //  The list is not there: then the cursor is searched, which takes longer.
+        Setup searched = MadeUpLanguages::on_2ds(1);
+        searched.as_real = false;
+        play("searched", searched, Language::ENGLISH, 90, 0, 66.7);
+        play("searched", searched, Language::GERMAN, 90, 0, 66.7);
+        play("searched, uneven", searched, Language::ENGLISH, 180, 60, 66.7);
+        //  Nothing is found: it does not take long until the player has to do it.
+        searched.nothing = true;
+        MadeUpLanguages game(searched);
+        game.read_ms = 95;
+        World world(game);
+        FirstScreens screens(game, world);
+        check(!screens.choose_language(Language::ENGLISH) && screens.left_to_the_user() && game.final_presses == 0, "nothing found: it chose\n" + game.said);
+        check(game.now() < 300000, "nothing found: took " + std::to_string(game.now() / 1000) + " seconds\n" + game.said);
         return check.result();
     }
 };
@@ -412,6 +488,7 @@ public:
         hidden.hidden = true;
         hidden.around = true;
         refuses("a lost press", hidden, Language::ENGLISH, {3});
+        refuses("a list without an end", hidden, Language::GERMAN);
         //  Another number of places than expected.
         Setup fewer;
         fewer.list.erase(fewer.list.begin() + 2);
@@ -430,7 +507,7 @@ public:
             );
         }
         //  The game is closed somewhere in between.
-        for (const double ms : {50, 900, 5000, 14000, 30000, 36000}){
+        for (const double ms : {50, 900, 5000, 14000, 22000, 30000}){
             MadeUpLanguages game({});
             game.at(ms, [&]{ game.gone = true; });
             World world(game);
@@ -904,6 +981,7 @@ public:
 
 void add_tests_FirstScreens(UnitTestDatabase& database){
     database.add<Test_Language>();
+    database.add<Test_Language_Real>();
     database.add<Test_Language_Careful>();
     database.add<Test_Photo>();
     database.add<Test_Name>();

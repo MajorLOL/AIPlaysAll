@@ -121,7 +121,7 @@ private:
 
     void say(const std::string& text, UsumRng::Console::Say how = UsumRng::Console::Say::PLAIN);
     void say_once(const std::string& text);
-    void press(const char* button, double wait_ms);
+    void press(const char* button, double wait_ms, int hold_ms = 0);
     void touch(int x, int y, double wait_ms);
     bool wait_until(double ms, const std::function<bool()>& done, double pause_ms = 60);
 
@@ -173,7 +173,7 @@ private:
     bool open_menu();
     bool open_entry(int entry, const char* scene);
     std::optional<uint32_t> options_word();
-    void change_options(uint32_t now, uint32_t wanted);
+    void change_options(uint32_t now, uint32_t wanted, int pad_ms);
     bool find_report();
     std::optional<Report> report();
 
