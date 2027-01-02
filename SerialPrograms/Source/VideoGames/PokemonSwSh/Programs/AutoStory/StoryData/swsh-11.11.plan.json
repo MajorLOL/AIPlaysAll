@@ -1,0 +1,55 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "11.11",
+    "title": "Spikemuth's gym mission: the building and the double battle",
+    "metadata": {
+      "notes": "Starts in Spikemuth's street after the fourth Grunt. Rubble closes the street further east; the way goes through the building on the north side, where two trainers start a double battle with Liepard and Drapion. Needs two Pokémon that can fight. Ends in or behind the building. Not known: whether the building has a door with a black screen.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "A double battle: the program presses A for the first move of both Pokémon, turn after turn.",
+        "args": {
+          "style": "press"
+        }
+      },
+      {
+        "id": "spikemuth_building",
+        "action": "explore",
+        "why": "East along the street until rubble closes it, then up (north) into the building beside it, and right (east) through the building. Halfway two of Team Yell block the way: win the double battle. Do not walk far back to the west: the Team Yell member there asks whether to retire from the gym mission, and the answer is no (B).",
+        "args": {
+          "id": "spikemuth_building",
+          "hints": [
+            {"toward": 90, "until": "wall"},
+            {"toward": 0, "until": "wall"},
+            {"toward": 90, "until": "wall"}
+          ],
+          "end": "battle",
+          "no_going_back": true
+        }
+      },
+      {
+        "id": "after_double_battle",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk after the battle.",
+        "args": {
+          "b_after_a": true,
+          "timeout_ms": 180000
+        }
+      },
+      {
+        "id": "still_in_spikemuth",
+        "action": "expect_place",
+        "why": "The game says that this is still Spikemuth.",
+        "args": {
+          "place": "Spikemuth"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

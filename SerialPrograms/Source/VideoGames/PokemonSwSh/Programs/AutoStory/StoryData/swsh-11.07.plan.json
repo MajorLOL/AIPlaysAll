@@ -1,0 +1,75 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "11.07",
+    "title": "Spikemuth's gym mission: the first Grunt",
+    "metadata": {
+      "notes": "Starts at the counter of Spikemuth's Pokémon Center, healed. Out and east: on the way Marnie or Team Yell talk to the player, who gets the gym uniform by themselves. Ends in the street after the first of four single battles (the guides differ in whether Linoone or Thievul comes first). The next three checkpoints look the same, because the program only knows where a Grunt was once the battle starts.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "out_of_center",
+        "action": "walk",
+        "why": "South along the carpet of the Pokémon Center and out of its door.",
+        "args": {
+          "legs": [[180, 5000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "outside",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk on Spikemuth's street.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "spikemuth_grunt_1",
+        "action": "explore",
+        "why": "Spikemuth is one street from the left (west) to the right (east), and the whole street is the gym mission. Go east along it. A Mr. Mime makes a wall that cannot be seen: when the way is blocked by nothing or a text says so, turn round and walk back to the west a little, and the Grunts come out; then go on east. Win the first battle against a Team Yell Grunt. Do not walk far back to the west: the Team Yell member there asks whether to retire from the gym mission, and the answer is no (B).",
+        "args": {
+          "id": "spikemuth_grunt_1",
+          "hints": [
+            {"toward": 90, "until": "wall"},
+            {"toward": 270, "ms": 1500},
+            {"toward": 90, "until": "wall"},
+            {"toward": 270, "ms": 2500},
+            {"toward": 90, "until": "wall"}
+          ],
+          "end": "battle",
+          "no_going_back": true
+        }
+      },
+      {
+        "id": "after_grunt",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk after the battle.",
+        "args": {
+          "b_after_a": true,
+          "timeout_ms": 180000
+        }
+      },
+      {
+        "id": "still_in_spikemuth",
+        "action": "expect_place",
+        "why": "The game says that this is still Spikemuth.",
+        "args": {
+          "place": "Spikemuth"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

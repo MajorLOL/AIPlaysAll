@@ -1,0 +1,56 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "10.03",
+    "title": "Circhester Gym mission: into the second field to its first trainer",
+    "metadata": {
+      "notes": "Starts on the platform of the first field, beside its trainer, where 10.02 saves. The floor has holes that nobody can see; they never move. Whoever falls comes back at the last solid platform. Left off the platform to the wall, 3 up along it, then right to the rock (not into the upper left corner) and out of the field at the top. The second field: 5 up, past two pairs of rocks but not the third, left to the rock at the wall, 2 up, 1 left, up to the next rock, 1 right and up onto the platform, where the second trainer stands (in Sword Kiera with Crustle 38, in Shield Liana with Cloyster 38). Ends there, after the battle. Guessed: the size of a tile, and the way between the two fields. The first hint is hardly a step: it only tells the search which way the whole walk goes.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_second_trainer",
+        "action": "explore",
+        "why": "Left off the platform until the wall, up along the wall for 3 tiles, then right to the rock and up out of the first field onto solid ground. In the second field: 5 tiles up, left to the rock at the wall, 2 up, 1 left, up along the wall to the next rock, 1 right, and up onto the platform. The trainer there battles. After a fall start again from the last platform.",
+        "args": {
+          "id": "circhester_gym_2",
+          "hints": [
+              {"toward": 0, "ms": 100},
+              {"toward": 270, "until": "wall"},
+              {"toward": 0, "ms": 1050},
+              {"toward": 90, "until": "wall", "ms": 700},
+              {"toward": 0, "ms": 1400, "platform": true},
+              {"toward": 0, "ms": 1750},
+              {"toward": 270, "until": "wall", "ms": 1050},
+              {"toward": 0, "ms": 700},
+              {"toward": 270, "ms": 350},
+              {"toward": 0, "until": "wall", "ms": 1050},
+              {"toward": 90, "ms": 350},
+              {"toward": 0, "ms": 700, "platform": true}
+          ],
+          "end": "battle",
+          "holes": true,
+          "limit_s": 1800
+        }
+      },
+      {
+        "id": "after_battle",
+        "action": "mash_until_overworld",
+        "why": "A through what is left of the words after the battle, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

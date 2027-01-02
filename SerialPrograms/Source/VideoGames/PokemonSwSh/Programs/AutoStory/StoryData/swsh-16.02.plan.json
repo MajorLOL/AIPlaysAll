@@ -1,0 +1,109 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "16.02",
+    "title": "Chairman Rose and Eternatus",
+    "metadata": {
+      "notes": "Starts at the lift in the Energy Plant, where 16.01 saves. Chairman Rose (Escavalier 55, Ferrothorn 55, Perrserker 55, Klinklang 56, Copperajah 57, which Gigantamaxes), then back to Hop and up with the lift to the Tower Summit: Eternatus 60 (one against one; it cannot be caught), and right after it Eternatus once more, as a raid with Hop. No move works in the first three turns there; then the two legendary Pokemon come by themselves and win. The catch after it cannot fail: Catch and the first ball. With a full party it goes to the boxes. Three days later the player is in the hotel in Wyndon; ends in control there. All of it is one checkpoint on purpose: no guide names a heal between Rose and Eternatus, so a save between them could be one that nobody wins from. One guide says that a scene heals the party between the two battles with Eternatus. Guessed: the ways in the plant, that Hop asks at the lift, and that at least one ball is in the bag. A lost battle does not stop the step with Eternatus, because in a raid a Pokemon that faints comes back; the goal in the menu and the place tell whether it was won.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battle against Chairman Rose is read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "beat_rose",
+        "action": "explore",
+        "why": "Left (west) along the corridor, down the slope, over the round platform and the bridge straight ahead, past Hop, to Chairman Rose at the end. Either answer to him goes on. Win his battle and press A until you can walk again.",
+        "args": {
+          "id": "energy_plant_rose",
+          "hints": [
+            {"toward": 270, "until": "wall"},
+            {"toward": 180, "ms": 1500},
+            {"toward": 270, "until": "wall"},
+            {"toward": 0, "until": "wall"}
+          ],
+          "end": "battle",
+          "limit_s": 2700
+        }
+      },
+      {
+        "id": "up_the_lift",
+        "action": "explore_to_place",
+        "why": "Back the way you came (south, then toward the corridor) to Hop, who waits at the lift on the left. Heal your party from the bag before you talk to him if somebody is hurt. A in front of him, and the first answer: the lift goes up to the Tower Summit. Done when you can walk again there. Do not go up the stairs yet.",
+        "args": {
+          "explore": {
+            "id": "energy_plant_lift",
+            "hints": [
+              {"toward": 180, "until": "wall"},
+              {"toward": 270, "ms": 2000},
+              {"toward": 0, "until": "wall"},
+              {"toward": 90, "until": "wall"}
+            ],
+            "end": "scene",
+            "talk": true,
+            "limit_s": 900
+          },
+          "places": ["Tower Summit"],
+          "or_skip_to": "battle_style"
+        }
+      },
+      {
+        "id": "press_style",
+        "action": "battle_style",
+        "why": "The battles against Eternatus: A on Fight and on a move, whatever happens. The raid is won by itself.",
+        "args": {
+          "style": "press"
+        }
+      },
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "Look at the goal at the bottom of the X menu, to see later that the game gives the next one."
+      },
+      {
+        "id": "to_eternatus",
+        "action": "go_on",
+        "why": "Up (north) the stairs to Leon. A through his scene until the battle against Eternatus starts.",
+        "args": {
+          "toward": 0,
+          "until": "battle",
+          "limit_s": 420
+        }
+      },
+      {
+        "id": "eternatus_and_raid",
+        "action": "mash_until_overworld",
+        "why": "Beat Eternatus. In the raid after it keep choosing a move, also when it says that nothing works, until the two legendary Pokemon come and it is won. Then choose Catch and the first ball: it cannot fail. A through the scenes until you can walk again in the hotel, three days later.",
+        "args": {
+          "b_after_a": false,
+          "may_lose": true,
+          "timeout_ms": 3600000
+        }
+      },
+      {
+        "id": "new_goal",
+        "action": "expect_new_goal",
+        "why": "After Eternatus the menu gives the match against Leon as the next goal. The same goal means that the battle was lost.",
+        "args": {
+          "what": "Eternatus"
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon, where the hotel is: whoever loses is brought somewhere else.",
+        "args": {
+          "place": "Wyndon"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

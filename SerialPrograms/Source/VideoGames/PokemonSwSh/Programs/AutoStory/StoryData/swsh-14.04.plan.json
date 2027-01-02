@@ -1,0 +1,85 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "14.04",
+    "title": "Piers, Oleana and the first League staff member",
+    "metadata": {
+      "notes": "Starts in the hotel The Rose of the Rondelands after the reporter, where 14.03 saves. Out to the south: Piers stands just below the door and has to be talked to, then Oleana comes. His last question is whether to go to the square together: yes (the first answer) puts the player there. On the square three members of the League staff in sunglasses hide the key of the monorail, one after the other; coming near is not enough, each has to be talked to. The first (Meowth of Galar 47, Durant 47) stands in the top right corner of the square, to the right of the station's entrance, with the face to the wall and somebody of Team Yell beside him. Ends in control in that corner after the battle. Guessed: where on the square Piers puts the player, and the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "leave_hotel",
+        "action": "explore",
+        "why": "Down (south) through the hotel's lobby and out of its door, to the fade. If someone talks on the way, read on.",
+        "args": {
+          "id": "wyndon_hotel_evening",
+          "hints": [
+            {"toward": 180, "until": "wall"},
+            {"toward": 270, "ms": 1500},
+            {"toward": 180, "until": "wall"}
+          ],
+          "end": "fade_black",
+          "limit_s": 420
+        }
+      },
+      {
+        "id": "settle_street",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade to the street in front of the hotel. A through the scene with Piers and Oleana if it starts by itself; every first answer is right.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "talk_to_piers",
+        "action": "explore_to_place",
+        "why": "Piers stands just below (south of) the hotel's door: press A in front of him, read on through Oleana's scene, and say yes (the first answer) to going to the square together. Nothing to do if that scene is over already and you are on the square.",
+        "args": {
+          "explore": {
+            "id": "wyndon_piers",
+            "hints": [
+              {"toward": 180, "ms": 1500}
+            ],
+            "end": "scene",
+            "talk": true,
+            "limit_s": 120
+          },
+          "or_skip_to": "explore"
+        }
+      },
+      {
+        "id": "first_staff_member",
+        "action": "explore",
+        "why": "On the square in front of Wyndon Station go right (east) to its edge and then up (north) into the top right corner, to the right of the station's entrance: the man in sunglasses there, with his face to the wall, has to be talked to with A. Win his battle.",
+        "args": {
+          "id": "wyndon_chase_1",
+          "hints": [
+            {"toward": 90, "until": "wall"},
+            {"toward": 0, "until": "wall"}
+          ],
+          "end": "battle",
+          "limit_s": 1500
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon: a search that goes too far south comes to the trainers of Route 10.",
+        "args": {
+          "place": "Wyndon"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

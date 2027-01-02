@@ -1,0 +1,89 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "11.06",
+    "title": "Spikemuth: in by the side entrance and a heal",
+    "metadata": {
+      "notes": "Starts at the side entrance, where Marnie was beaten. North into Spikemuth and into its Pokémon Center straight ahead. Ends healed at its counter, before the gym mission starts further east. The gym mission needs two Pokémon that can fight, so this heal is not left out. Guessed: that the player walks in by themselves and is not taken in by the scene.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "spikemuth_side_entrance",
+        "action": "explore",
+        "why": "Marnie stepped aside: go north past her through the side entrance, until the name Spikemuth shows.",
+        "args": {
+          "id": "spikemuth_side_entrance",
+          "hints": [
+            {"toward": 0, "until": "wall"},
+            {"toward": 90, "ms": 1500},
+            {"toward": 0, "until": "wall"}
+          ],
+          "end": "area",
+          "area": "Spikemuth",
+          "limit_s": 300
+        }
+      },
+      {
+        "id": "in_spikemuth",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk in Spikemuth.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "at_spikemuth",
+        "action": "expect_place",
+        "why": "The game says that this is Spikemuth.",
+        "args": {
+          "place": "Spikemuth"
+        }
+      },
+      {
+        "id": "spikemuth_center",
+        "action": "explore",
+        "why": "The Pokémon Center is straight ahead (north) of the side entrance, across the dark street: in through its door. Do not go right (east) yet, the gym mission starts there.",
+        "args": {
+          "id": "spikemuth_center",
+          "hints": [
+            {"toward": 0, "ms": 4000}
+          ],
+          "end": "fade_black",
+          "limit_s": 180
+        }
+      },
+      {
+        "id": "in_center",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk just inside the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter, where the nurse heals the party, until the player can walk again."
+      },
+      {
+        "id": "healed_in_town",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is still Spikemuth, and not the way back out.",
+        "args": {
+          "place": "Spikemuth"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

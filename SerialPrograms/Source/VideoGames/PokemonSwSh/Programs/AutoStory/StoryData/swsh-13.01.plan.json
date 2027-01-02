@@ -1,0 +1,132 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "13.01",
+    "title": "Hammerlocke Station: the train to White Hill Station",
+    "metadata": {
+      "notes": "Starts at the counter of Hammerlocke's Pokémon Center beside the stadium, healed. East along the street to the station, where Hop and Raihan talk to the player, who then boards by themselves. Ends in White Hill Station. One search for the walk and the scene, because the scene can start right at the door. If it finds no scene, the Flying Taxi goes to the taxi place in the east of the city, and a second search starts there. Guessed: how far the station is, and that the scene starts without a talk.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "The goal in the menu before it, to see afterwards that the story went on."
+      },
+      {
+        "id": "out_of_center",
+        "action": "walk",
+        "why": "South along the carpet of the Pokémon Center and out of its door.",
+        "args": {
+          "legs": [[180, 5000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "outside",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk on Hammerlocke's street.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "hammerlocke_station",
+        "action": "explore_to_place",
+        "why": "Right (east) along Hammerlocke's street, past the stadium's gate and a row of houses and up the steps. Hammerlocke Station is the big building in the north-east of the city: go in through its door, and in it right (east) to the gates of the trains. Hop comes in and calls, and Raihan is there too: the scene starts by itself, at the door or at the gates. The Pokémon Center in the east and the way out to Route 7 come only after the station: whoever gets there turns back.",
+        "args": {
+          "explore": {
+            "id": "hammerlocke_station",
+            "hints": [
+              {"toward": 135, "ms": 800},
+              {"toward": 90, "ms": 8000},
+              {"toward": 0, "until": "wall"},
+              {"toward": 90, "ms": 2500},
+              {"toward": 0, "until": "wall"},
+              {"toward": 90, "ms": 2500},
+              {"toward": 0, "until": "wall"},
+              {"toward": 90, "until": "wall"}
+            ],
+            "end": "scene",
+            "limit_s": 900
+          },
+          "or_skip_to": "fly_to"
+        }
+      },
+      {
+        "id": "train_ride",
+        "action": "mash_until_overworld",
+        "why": "Through the scene with Hop and Raihan and the ride with the train, until the player can walk in White Hill Station.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 420000
+        }
+      },
+      {
+        "id": "went_by_train",
+        "action": "skip_unless_in",
+        "why": "With the train ride done, this part is over. The next steps are only for when the player is still in the street of Hammerlocke.",
+        "args": {
+          "place": "Hammerlocke",
+          "to": "expect_new_goal"
+        }
+      },
+      {
+        "id": "taxi_to_station",
+        "action": "fly_to",
+        "why": "Only when the station was not found on foot. Flying Taxi to Hammerlocke's taxi place in the east, from the Town Map: to the right of the point in the middle of the city. It lands near the station. None comes inside a house: then the search goes on from there.",
+        "args": {
+          "place": "Hammerlocke",
+          "stop": 3,
+          "or_skip_to": "explore"
+        }
+      },
+      {
+        "id": "station_beside_taxi",
+        "action": "explore",
+        "why": "Only when the station was not found on foot. The door right behind you is the eastern Pokémon Center: not that one. Hammerlocke Station is the big building to the left (west) of it: go in through its door, and in it right (east) to the gates of the trains, until Hop calls.",
+        "args": {
+          "id": "hammerlocke_station_by_taxi",
+          "hints": [
+            {"toward": 225, "ms": 800},
+            {"toward": 270, "ms": 2500},
+            {"toward": 0, "until": "wall"},
+            {"toward": 270, "ms": 2500},
+            {"toward": 0, "until": "wall"},
+            {"toward": 90, "until": "wall"}
+          ],
+          "end": "scene",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "train_ride_after_taxi",
+        "action": "mash_until_overworld",
+        "why": "Only when the station was not found on foot: through the scene with Hop and Raihan and the ride with the train.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 420000
+        }
+      },
+      {
+        "id": "next_goal",
+        "action": "expect_new_goal",
+        "why": "The train ride is over: the menu gives the next goal, Wyndon.",
+        "args": {
+          "what": "The train to Wyndon"
+        }
+      },
+      {
+        "id": "at_white_hill",
+        "action": "expect_place",
+        "why": "The game says that this is White Hill Station.",
+        "args": {
+          "place": "White Hill Station"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

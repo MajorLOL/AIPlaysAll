@@ -3,8 +3,9 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Plays the story of Sword and Shield from a new game through the fifth badge.
- *  Most checkpoints and how they are played come from GamePilot
+ *  Plays the story of Sword and Shield from a new game to the Champion and the
+ *  credits. The checkpoints through the fifth badge and how they are played come
+ *  from GamePilot
  *  (https://github.com/dayfine/GamePilot, MIT, Copyright (c) 2026 dayfine).
  *
  */

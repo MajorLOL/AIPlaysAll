@@ -1,0 +1,70 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "15.06",
+    "title": "Through the Slumbering Weald to Hop",
+    "metadata": {
+      "notes": "Starts at the entrance of the Slumbering Weald, where 15.05 saves. Hop can still start to talk there, so the way west is a search of its own, which reads that and goes on. The first part is the way of the first day of the story (01.07): west along the grass, then north. After the place where the player fell asleep there: left at the first fork, right at the second, then left and on until Hop stands before a bridge. No trainers; the wild Pokemon (up to level 47 or so) are run from. Ends in control at the bridge, after the scene there. Guessed: every distance after the first part, and the angles of the paths. The branches that end nowhere: over a fallen tree on the right side, and the right arm of the last fork.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "forest_path",
+        "action": "explore",
+        "why": "Left (west) along the forest path to the dead end. If Hop talks near the entrance, read on. Run from wild Pokemon.",
+        "args": {
+          "id": "weald_forest_path",
+          "hints": [
+            {"toward": 270, "until": "wall", "ms": 14000}
+          ],
+          "end": "hints",
+          "limit_s": 600
+        }
+      },
+      {
+        "id": "to_hop",
+        "action": "explore",
+        "why": "From the dead end up (north) into the fog and on north, past the place where you met the strange Pokemon on the first day. At the first fork after it take the left path, at the second fork the right one, then the left one, and on up until Hop at a bridge starts to talk. Run from wild Pokemon.",
+        "args": {
+          "id": "weald_to_bridge",
+          "hints": [
+            {"toward": 340, "ms": 8000},
+            {"toward": 350, "ms": 25000},
+            {"toward": 315, "ms": 5000},
+            {"toward": 45, "ms": 5000},
+            {"toward": 315, "ms": 5000},
+            {"toward": 0, "until": "wall"}
+          ],
+          "end": "scene",
+          "limit_s": 2700
+        }
+      },
+      {
+        "id": "bridge_scene",
+        "action": "mash_until_overworld",
+        "why": "A through the scene at the bridge, until you can walk again.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is the Slumbering Weald.",
+        "args": {
+          "place": "Slumbering Weald"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

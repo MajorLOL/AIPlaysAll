@@ -1,0 +1,57 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "12.03",
+    "title": "Flying Taxi to Hammerlocke and a heal",
+    "metadata": {
+      "notes": "Starts beside Hop on the east half of Route 7. The Flying Taxi lands in Hammerlocke in front of the Pokémon Center beside the stadium's gate, which saves the walk past Route 7's trainer. Ends healed at the counter. Raihan's gym needs two Pokémon that can fight, so this heal is not left out.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "taxi",
+        "action": "fly_to",
+        "why": "Flying Taxi to Hammerlocke, from the Town Map: its point in the middle of the town, not the ones at the west and the east end.",
+        "args": {
+          "place": "Hammerlocke"
+        }
+      },
+      {
+        "id": "hammerlocke_center_before_raihan",
+        "action": "explore",
+        "why": "The taxi lands in front of the Pokémon Center with the red roof: north through its door. It is just left of the big gate of the stadium.",
+        "args": {
+          "id": "hammerlocke_center_before_raihan",
+          "hints": [
+            {"toward": 0, "ms": 2500}
+          ],
+          "end": "fade_black",
+          "limit_s": 240
+        }
+      },
+      {
+        "id": "inside",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk just inside the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter, where the nurse heals the party, until the player can walk again."
+      },
+      {
+        "id": "in_hammerlocke",
+        "action": "expect_place",
+        "why": "The game says that this is Hammerlocke.",
+        "args": {
+          "place": "Hammerlocke"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

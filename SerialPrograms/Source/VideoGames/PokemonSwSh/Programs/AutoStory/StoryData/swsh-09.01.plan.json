@@ -1,0 +1,70 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "09.01",
+    "title": "Ballonlea: with Opal to Hammerlocke",
+    "metadata": {
+      "notes": "Starts in the lobby of Ballonlea Stadium after Opal's badge, where 08.04 saves. South out of the stadium, where Opal speaks, at once or after a few steps, and offers to take the player to Hammerlocke: the first answer is yes. There she meets Bede; both answers to him go on. No battle. Ends in control in Hammerlocke, near the entrance of the city. Guessed: that Bede's scene follows without a walk; if not, it starts on the way east in 09.03.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "leave_stadium",
+        "action": "walk",
+        "why": "South along the lobby's carpet and out of the stadium's doors, to the black fade.",
+        "args": {
+          "legs": [[180, 9000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "opal_and_bede",
+        "action": "mash_until_overworld",
+        "why": "A past the Town Map if it shows the next goal, then through Opal's offer (the first answer: go along), the way to Hammerlocke and her scene with Bede there, until control returns.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 600000
+        }
+      },
+      {
+        "id": "came_along",
+        "action": "skip_if_in",
+        "why": "Opal waits right outside or a few steps further on. Only a player who is surely in Hammerlocke does not have to go to her.",
+        "args": {
+          "place": "Hammerlocke",
+          "to": "expect_place"
+        }
+      },
+      {
+        "id": "to_opal",
+        "action": "walk_clearing_battles",
+        "why": "A few steps south from the stadium's doors to Opal. Her scene starts by itself.",
+        "args": {
+          "legs": [[180, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "opal_and_bede_after_steps",
+        "action": "mash_until_overworld",
+        "why": "A through Opal's offer, the way to Hammerlocke and her scene with Bede there, until control returns.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 600000
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Hammerlocke, so Opal took the player along.",
+        "args": {
+          "place": "Hammerlocke"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

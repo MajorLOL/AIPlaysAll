@@ -38,7 +38,18 @@ struct StoryGrass{
     //  Balls first, and only then fight.
     bool catch_them = false;
 };
-StoryResult battle_in_grass(SwShStoryBackend& backend, const StoryGrass& grass);
+//  Where the player is from the place that "enter" leads to, in milliseconds of
+//  walking.
+struct StoryGrassPlace{
+    double east = 0;
+    double north = 0;
+    //  "enter" is done.
+    bool entered = false;
+};
+//  With "place" each leg is the one that leads nearest to that place, so that the
+//  player stays in the grass over many battles, also from call to call. Without it
+//  each battle starts with the first direction of the sweep.
+StoryResult battle_in_grass(SwShStoryBackend& backend, const StoryGrass& grass, StoryGrassPlace* place = nullptr);
 
 
 //  Where the Onix of the Wild Area is, as part of the width of the frame to the

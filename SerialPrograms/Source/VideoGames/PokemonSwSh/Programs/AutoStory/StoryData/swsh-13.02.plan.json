@@ -1,0 +1,55 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "13.02",
+    "title": "White Hill Station: out to Hop on Route 10",
+    "metadata": {
+      "notes": "Starts in White Hill Station. Out onto Route 10, where Hop may talk to the player. No battle. Ends in the snow in front of the station. Guessed: that Hop is there; it works without him too, and if he talks a few steps later, the search of 13.03 reads that.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "white_hill_exit",
+        "action": "explore",
+        "why": "Out of White Hill Station: right (east) past the shop's counter, then down (south) through the door, until the game says Route 10. If Hop talks there, read on.",
+        "args": {
+          "id": "white_hill_exit",
+          "hints": [
+            {"toward": 90, "ms": 3000},
+            {"toward": 180, "until": "wall"}
+          ],
+          "end": "area",
+          "area": "Route 10",
+          "limit_s": 420
+        }
+      },
+      {
+        "id": "hop_scene",
+        "action": "mash_until_overworld",
+        "why": "Through what Hop says about Route 10, if he does, until the player can walk.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 180000
+        }
+      },
+      {
+        "id": "on_route_10",
+        "action": "expect_place",
+        "why": "The game says that this is Route 10.",
+        "args": {
+          "place": "Route 10"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

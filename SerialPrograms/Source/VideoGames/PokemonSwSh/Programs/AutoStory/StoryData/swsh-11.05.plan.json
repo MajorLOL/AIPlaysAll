@@ -1,0 +1,84 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "11.05",
+    "title": "Outer Spikemuth: the closed gate and Marnie's battle",
+    "metadata": {
+      "notes": "Starts on the shore of Outer Spikemuth. Up to the closed gate of Spikemuth, where a scene starts, then down the narrow path beside it to Marnie, who fights with Liepard, Toxicroak, Scrafty and Morpeko, one against one and without Dynamax. Ends beside Marnie at the side entrance. Both scenes are in one checkpoint, so that the goal in the menu surely changes. Guessed: that Marnie starts to talk by herself when the player comes near.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "The goal in the menu before it, to see afterwards that the story went on."
+      },
+      {
+        "id": "spikemuth_closed_gate",
+        "action": "explore",
+        "why": "South from the shore through the tall grass, then right (east) and up the slope to the big closed gate of Spikemuth, where a scene starts. The Musician and the Dancer in the grass can be passed.",
+        "args": {
+          "id": "spikemuth_closed_gate",
+          "hints": [
+            {"toward": 180, "ms": 4000},
+            {"toward": 90, "ms": 5000},
+            {"toward": 45, "until": "wall"},
+            {"toward": 90, "until": "wall"}
+          ],
+          "end": "scene"
+        }
+      },
+      {
+        "id": "gate_scene",
+        "action": "mash_until_overworld",
+        "why": "Through the scene at the closed gate, until the player can walk.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 180000
+        }
+      },
+      {
+        "id": "marnie_at_side_entrance",
+        "action": "explore",
+        "why": "Marnie waved and went ahead: follow her south down the narrow path below the closed gate and round the corner. She asks for a battle, and yes is the first answer. If she only stands there, talk to her with A. Win the battle against her.",
+        "args": {
+          "id": "marnie_at_side_entrance",
+          "hints": [
+            {"toward": 180, "until": "wall"},
+            {"toward": 90, "until": "wall"},
+            {"toward": 180, "until": "wall"}
+          ],
+          "end": "battle",
+          "talk": true
+        }
+      },
+      {
+        "id": "after_marnie",
+        "action": "mash_until_overworld",
+        "why": "Through what Marnie says after the battle, until the player can walk.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 300000
+        }
+      },
+      {
+        "id": "next_goal",
+        "action": "expect_new_goal",
+        "why": "Marnie shows the way in: the menu gives another goal than on the shore.",
+        "args": {
+          "what": "Marnie"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

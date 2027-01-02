@@ -1,6 +1,6 @@
 # Sword and Shield Auto Story
 
-*Experimental.* Plays the story of Pokémon Sword or Shield, from a new game through the fifth badge, in the game's own tile under **Story**. After the first trip to the Wild Area it needs the expansion The Crown Tundra, because there it catches [the three strong Pokémon](#the-three-strong-pokémon) that win the story. The checkpoints and the way they are played come from [GamePilot](https://github.com/dayfine/GamePilot) by [dayfine](https://github.com/dayfine) (MIT), who played them on a Switch with an English Shield, at 1080p. Nobody has played `01.26` to `01.29` and `07.09a` to `07.09m` with a program yet: the first ones are Dynamax Adventures, and in the others the program [looks for the way itself](#the-parts-without-a-route). All of it is written anew in C++. A tester played this version on a Switch on 31 December 2026, up to Hop's house in `01.03`; what comes after that has not run on a console yet: [items 2.24 and 2.24a of the test list](HARDWARE-TESTS.md) say what to try.
+*Experimental.* Plays the story of Pokémon Sword or Shield, from a new game to the Champion and the credits, in the game's own tile under **Story**. After the first trip to the Wild Area it needs the expansion The Crown Tundra, because there it catches [the three strong Pokémon](#the-three-strong-pokémon) that win the story. The checkpoints and the way they are played come from [GamePilot](https://github.com/dayfine/GamePilot) by [dayfine](https://github.com/dayfine) (MIT), who played them on a Switch with an English Shield, at 1080p. GamePilot goes to the fifth badge. Nobody has played `01.26` to `01.29`, `07.09a` to `07.09m` and everything from `09.01` on with a program yet: the first ones are Dynamax Adventures, and in the others the program [looks for the way itself](#the-parts-without-a-route). All of it is written anew in C++. A tester played this version on a Switch on 31 December 2026, up to Hop's house in `01.03`; what comes after that has not run on a console yet: [items 2.24 and 2.24a of the test list](HARDWARE-TESTS.md) say what to try.
 
 - [Before you start](#before-you-start)
 - [The three strong Pokémon](#the-three-strong-pokémon)
@@ -15,7 +15,7 @@
 1. A new game needs a user of the console **without a save of this game**. The program never deletes a save: a second user on the Switch is the safe way to try it.
 2. Put the game on the **first tile** of the HOME screen and stay on HOME. A game that is running gets closed without saving. The program takes the user that the console offers first, which is the one who played last: start the game once with the empty user and close it again before the first run.
 3. Set *Game Language* (English, Spanish, French, German, Italian, Japanese with or without kanji, or Simplified or Traditional Chinese), *Player Look* and *Player Name*. A name has at most 12 characters, and at most 6 in Japanese and Chinese; it is typed in plain letters. English is the only language it was played in. Also for a game that you started yourself, *Game Language* has to be the language of that game: the names of the areas in the Wild Area are only read when it says English.
-4. *Checkpoints* is the part of the story to play. Start with `00.00` for a new game. The starter is always Sobble.
+4. *Checkpoints* is the part of the story to play. Start with `00.00` for a new game; the last one is `16.05`. A program that you used before keeps its old end, `08.04`: choose a later one. If it had played `08.04` already, also set the start to `09.01`: its start stays at `08.04`. The starter is always Sobble.
 
 The program saves after every checkpoint and sets the start checkpoint to the next one. To go on after a stop, press Start again.
 
@@ -30,7 +30,7 @@ The option *The three strong Pokémon* says who catches them:
 - **The program catches them** (experimental: tried in a made-up game, never on a console). From `01.26` to `01.28` it plays **Dynamax Adventures** in the Max Lair with the part of the program that also plays *Auto Max Lair*: alone, with three Trainers of the game and without the internet. It fights as well as it can but keeps only a Pokémon that is good for the rest of the story, one in each checkpoint, and never takes the legendary one at the end, so that one is still there for you. An adventure takes about half an hour (a guess), and a checkpoint plays at most eight, so this can take some hours. It throws Poké Balls only: have at least 20, because Kabu's Gym mission (`06.11`) needs about 12 of them later. In `01.29` it puts the party in order and walks out. The party must be Sobble, Slowpoke and nothing else before it starts.
 - **I catch them myself**. The program stops after `01.25`, says what to do, and has set the start checkpoint to `02.01`. Play Dynamax Adventures until you have three. They have to be the first, third and fifth of the party, with Slowpoke second and Sobble fourth: when they came in behind Sobble and Slowpoke, swap the first and the fourth. Take no sixth one along: these five have to be the whole party, because the next checkpoints put all but Slowpoke in Box 1. Keep Box 1 empty. The first of the party fights all battles, so make that one with four strong attacks. Then walk out of the Max Lair and save right there, with the cave behind you, and press Start again.
 
-In **Sword** some people are others: Klara instead of Avery, and Bea instead of Allister in Stow-on-Side. Their scenes were not played by anyone with this route. The names of the areas in the Wild Area are only read in English; in another language any new name counts.
+In **Sword** some people are others: Klara instead of Avery, Bea instead of Allister in Stow-on-Side, and Gordie instead of Melony in Circhester. Their scenes were not played by anyone with this route. The names of the areas in the Wild Area are only read in English; in another language any new name counts.
 
 ## When something goes wrong
 
@@ -208,7 +208,119 @@ It plays with what is set in the *AI Assistant*, *Settings*, *AI services*:
 | `08.03` | Opal's auditions |
 | `08.04` | Opal's gym battle |
 
-Each one starts from the save at the end of the one before it. After `08.04` there is nothing more to play yet: pressing Start again would play `08.04` from the wrong place. The program cannot see from a save which checkpoint it is: when you choose the start yourself, choose the one where your save really is.
+### Circhester, the sixth badge (Ice in Shield, Rock in Sword)
+
+| Checkpoint | What it does |
+|---|---|
+| `09.01` | Ballonlea: with Opal to Hammerlocke |
+| `09.02` | Hammerlocke: heal in the Pokémon Center by the entrance |
+| `09.03` | Hammerlocke: Sonia and the quake, and out of the east gate to Route 7 |
+| `09.04` | Route 7: Hop at the end of the bridge |
+| `09.05` | Route 7: north to the tunnel of Route 8 |
+| `09.06` | Route 8: down into the ruins to Doctor Joanna |
+| `09.11` | Route 8: over the ruins and Steamdrift Way to Circhester |
+| `09.12` | Circhester: heal in the Pokémon Center |
+| `10.01` | Circhester: to the stadium |
+| `10.02` | Circhester Gym mission: registered, and the first field to its trainer |
+| `10.03` | Circhester Gym mission: into the second field to its first trainer |
+| `10.04` | Circhester Gym mission: the second field's other trainer |
+| `10.05` | Circhester Gym mission: into the third field to its platform |
+| `10.06` | Beat Gym Leader Gordie or Melony for the sixth badge |
+| `10.07` | Circhester: Sonia in front of the stadium |
+| `10.08` | Circhester: the restaurant, and Hop at the Hero's Bath |
+| `10.09` | Circhester: heal in the Pokémon Center after the Hero's Bath |
+
+### Spikemuth, the seventh badge (Dark)
+
+| Checkpoint | What it does |
+|---|---|
+| `11.01` | Circhester: out of the town to Route 9 |
+| `11.02` | Route 9: over the bridge to Circhester Bay |
+| `11.04` | Circhester Bay: Team Yell, and by bicycle over the water to Outer Spikemuth |
+| `11.05` | Outer Spikemuth: the closed gate and Marnie's battle |
+| `11.06` | Spikemuth: in by the side entrance and a heal |
+| `11.07` | Spikemuth's gym mission: the first Grunt |
+| `11.08` | Spikemuth's gym mission: the second Grunt |
+| `11.09` | Spikemuth's gym mission: the third Grunt |
+| `11.10` | Spikemuth's gym mission: the fourth Grunt |
+| `11.11` | Spikemuth's gym mission: the building and the double battle |
+| `11.12` | Beat Gym Leader Piers for the Dark Badge |
+
+### Hammerlocke, the eighth badge (Dragon)
+
+| Checkpoint | What it does |
+|---|---|
+| `12.01` | Route 9: into the tunnel to Hammerlocke |
+| `12.02` | Route 9 Tunnel: through it to Hop on Route 7 |
+| `12.03` | Flying Taxi to Hammerlocke and a heal |
+| `12.04` | Hammerlocke: Leon and Professor Magnolia, and into the gym |
+| `12.05` | Raihan's gym mission: Sebastian's double battle |
+| `12.06` | Raihan's gym mission: Camilla's double battle |
+| `12.07` | Raihan's gym mission: Aria's double battle |
+| `12.08` | Beat Gym Leader Raihan for the Dragon Badge |
+| `12.09` | Hammerlocke: Sonia in front of the stadium |
+| `12.10` | Hammerlocke: a heal before Route 10 |
+
+### Route 10 and Wyndon
+
+| Checkpoint | What it does |
+|---|---|
+| `13.01` | Hammerlocke Station: the train to White Hill Station |
+| `13.02` | White Hill Station: out to Hop on Route 10 |
+| `13.03` | Route 10: Doctor Graham |
+| `13.04` | Route 10: up the long slope and west to the camp |
+| `13.05` | Route 10: the first trainer of the upper slope |
+| `13.06` | Route 10: the second trainer of the upper slope |
+| `13.07` | Route 10: over the top into Wyndon |
+| `13.08` | Wyndon: a heal at its Pokémon Center |
+| `13.50` | Training on Route 10: round 1 of 10, to level 70 |
+| `13.51` | Training on Route 10: round 2 of 10, to level 71 |
+| `13.52` | Training on Route 10: round 3 of 10, to level 72 |
+| `13.53` | Training on Route 10: round 4 of 10, to level 73 |
+| `13.54` | Training on Route 10: round 5 of 10, to level 74 |
+| `13.55` | Training on Route 10: round 6 of 10, to level 75 |
+| `13.56` | Training on Route 10: round 7 of 10, to level 76 |
+| `13.57` | Training on Route 10: round 8 of 10, to level 77 |
+| `13.58` | Training on Route 10: round 9 of 10, to level 78 |
+| `13.59` | Training on Route 10: round 10 of 10, to level 78 |
+
+### The Champion Cup and Rose Tower
+
+| Checkpoint | What it does |
+|---|---|
+| `14.01` | Wyndon: by taxi to the stadium |
+| `14.02` | Semifinal against Marnie |
+| `14.03` | Semifinal against Hop |
+| `14.04` | Piers, Oleana and the first League staff member |
+| `14.05` | The second League staff member |
+| `14.06` | The third League staff member |
+| `14.07` | Wyndon Station, Rose Tower and Elijah |
+| `14.08` | Up Rose Tower's lift with Hop |
+| `14.09` | Oleana on top of Rose Tower |
+
+### The finals and the Slumbering Weald
+
+| Checkpoint | What it does |
+|---|---|
+| `15.01` | Finals: Bede |
+| `15.02` | Finals: Nessa |
+| `15.03` | Finals: Bea or Allister |
+| `15.04` | Finals: Raihan |
+| `15.05` | The match that does not start |
+| `15.06` | Through the Slumbering Weald to Hop |
+| `15.07` | The altar, and by taxi to Hammerlocke |
+
+### Eternatus and the Champion
+
+| Checkpoint | What it does |
+|---|---|
+| `16.01` | Hammerlocke Stadium: down to the Energy Plant |
+| `16.02` | Chairman Rose and Eternatus |
+| `16.03` | Three days later: heal at the stadium |
+| `16.04` | Back into Wyndon Stadium |
+| `16.05` | Champion Leon and the credits |
+
+Each one starts from the save at the end of the one before it. After `16.05` the story is over: the player is the Champion and stands at home in Postwick. The program cannot see from a save which checkpoint it is: when you choose the start yourself, choose the one where your save really is.
 
 ## How it plays
 
@@ -228,6 +340,7 @@ Each one starts from the save at the end of the one before it. After `08.04` the
 - **It learns.** The map and the way that worked are kept in `PokemonSwSh-AutoStory-Ways.json` in the settings folder. The next time it walks that way at once. An attempt that found out something new does not count as one of the *Attempts per Checkpoint*, at most eight times. To make it start over, close the program and delete that file.
 - **It takes time.** The first run through such a part can take many minutes and several attempts, and it will get stuck in places. When a search works, the detail log has the way as a line "Search ...: the way that worked": send that line, and everybody gets the way as a fixed route.
 - **Where it is.** The program reads the place on the save screen (without saving) and the names of the areas that slide in. It only knows these names in English; in another language it can see that a name is new, not which one it is.
+- **The levels.** The last battles need more than level 65. The program has played the story's 53 battles from Route 6 on many times on the computer, with [Pokémon Showdown](https://github.com/smogon/pokemon-showdown)'s rules: with a good first Pokémon, level 78 before the semifinals is mostly enough. So `13.50` to `13.59` train the first of the party in the tall grass of Route 10, ten rounds with a heal and a save after each (about three hours in all, a guess). A round whose level is there already is skipped. Between Chairman Rose and Eternatus nobody heals the party, so that is the battle that is most likely to be lost. `16.01` goes to the Pokémon Center first when the first of the party is hurt. If it still loses: train on, save in the same place and press Start again.
 - **The Flying Taxi, the nurse and the Rotom Bike** have steps of their own. Which stop of the taxi is which is learned too (`PokemonSwSh-AutoStory-Learned.json`).
 
 The checkpoints are JSON files in [StoryData](../SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/AutoStory/StoryData), built into the program.

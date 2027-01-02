@@ -1,0 +1,57 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "12.10",
+    "title": "Hammerlocke: a heal before Route 10",
+    "metadata": {
+      "notes": "Starts in front of Hammerlocke Stadium. The Flying Taxi puts the player exactly at the door of the Pokémon Center beside it, which is surer than to walk to the right door. Ends healed at the counter; the next Pokémon Center is in Wyndon, after all of Route 10.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "taxi",
+        "action": "fly_to",
+        "why": "Flying Taxi to Hammerlocke, from the Town Map: its point in the middle of the town. The Pokémon Center is just left of the stadium's gate, so it can be walked to as well.",
+        "args": {
+          "place": "Hammerlocke"
+        }
+      },
+      {
+        "id": "hammerlocke_center_after_raihan",
+        "action": "explore",
+        "why": "The taxi lands in front of the Pokémon Center with the red roof: north through its door. It is just left of the big gate of the stadium.",
+        "args": {
+          "id": "hammerlocke_center_after_raihan",
+          "hints": [
+            {"toward": 0, "ms": 2500}
+          ],
+          "end": "fade_black",
+          "limit_s": 240
+        }
+      },
+      {
+        "id": "inside",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk just inside the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter, where the nurse heals the party, until the player can walk again."
+      },
+      {
+        "id": "in_hammerlocke",
+        "action": "expect_place",
+        "why": "The game says that this is Hammerlocke.",
+        "args": {
+          "place": "Hammerlocke"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

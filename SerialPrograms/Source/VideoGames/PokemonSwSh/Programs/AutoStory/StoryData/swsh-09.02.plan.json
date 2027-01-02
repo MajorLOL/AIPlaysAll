@@ -1,0 +1,46 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "09.02",
+    "title": "Hammerlocke: heal in the Pokémon Center by the entrance",
+    "metadata": {
+      "notes": "Starts in Hammerlocke near the entrance of the city, where 09.01 saves. The Flying Taxi to the first taxi place of Hammerlocke, the Pokémon Center by the entrance, which is close but whose door nobody described from here. Ends at its counter, healed. Another Pokémon Center of the city would do too. Guessed: that the first taxi place is this one.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "taxi",
+        "action": "fly_to",
+        "why": "The Flying Taxi from the Town Map to Hammerlocke itself. It lands in front of the door of the Pokémon Center by the city's entrance. On foot: the Pokémon Center with the red roof just left of the entrance.",
+        "args": {
+          "place": "Hammerlocke",
+          "stop": 1
+        }
+      },
+      {
+        "id": "enter_center",
+        "action": "walk",
+        "why": "North from the taxi through the Pokémon Center's door, to its black fade.",
+        "args": {
+          "legs": [[0, 2500]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_center",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the Pokémon Center.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter and the nurse in the middle of it: A, yes, until the party is healed and the player can walk again."
+      }
+    ]
+  },
+  "execution": {}
+}
