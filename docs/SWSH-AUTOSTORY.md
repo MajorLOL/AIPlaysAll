@@ -1,9 +1,9 @@
 # Sword and Shield Auto Story
 
-*Experimental.* Plays the story of Pokémon Sword or Shield, from a new game through the fifth badge, in the game's own tile under **Story**. Once it stops for [a part that you play yourself](#what-you-play-yourself), and after the first trip to the Wild Area it needs the expansion The Crown Tundra. The checkpoints and the way they are played come from [GamePilot](https://github.com/dayfine/GamePilot) by [dayfine](https://github.com/dayfine) (MIT), who played them on a Switch with an English Shield, at 1080p. Nobody has played `07.09a` to `07.09m` with a program yet: there the program [looks for the way itself](#the-parts-without-a-route). All of it is written anew in C++. A tester played this version on a Switch on 31 December 2026, up to Hop's house in `01.03`; what comes after that has not run on a console yet: [items 2.24 and 2.24a of the test list](HARDWARE-TESTS.md) say what to try.
+*Experimental.* Plays the story of Pokémon Sword or Shield, from a new game through the fifth badge, in the game's own tile under **Story**. After the first trip to the Wild Area it needs the expansion The Crown Tundra, because there it catches [the three strong Pokémon](#the-three-strong-pokémon) that win the story. The checkpoints and the way they are played come from [GamePilot](https://github.com/dayfine/GamePilot) by [dayfine](https://github.com/dayfine) (MIT), who played them on a Switch with an English Shield, at 1080p. Nobody has played `01.26` to `01.29` and `07.09a` to `07.09m` with a program yet: the first ones are Dynamax Adventures, and in the others the program [looks for the way itself](#the-parts-without-a-route). All of it is written anew in C++. A tester played this version on a Switch on 31 December 2026, up to Hop's house in `01.03`; what comes after that has not run on a console yet: [items 2.24 and 2.24a of the test list](HARDWARE-TESTS.md) say what to try.
 
 - [Before you start](#before-you-start)
-- [What you play yourself](#what-you-play-yourself)
+- [The three strong Pokémon](#the-three-strong-pokémon)
 - [When something goes wrong](#when-something-goes-wrong)
 - [The AI rescues when stuck](#the-ai-rescues-when-stuck)
 - [The checkpoints](#the-checkpoints)
@@ -21,14 +21,14 @@ The program saves after every checkpoint and sets the start checkpoint to the ne
 
 `01.01` changes the options of the game: fast text, no battle effects, battle style set, automatic boxes, no nicknames, movies skipped, and **autosave off**. It does that in whichever save it is in, so start at a checkpoint after `00.00` only with the save of this story. The save that the program goes back to is then always its own.
 
-## What you play yourself
+## The three strong Pokémon
 
-The story is won with three Pokémon of level 65 that are caught in the Crown Tundra, right after the first trip to the Wild Area. That is why:
+The story is won with three Pokémon of level 65 that are caught in the Crown Tundra, right after the first trip to the Wild Area. So **from `01.20` on** the game needs the expansion **The Crown Tundra**. Without it the story ends at `01.19`.
 
-- **From `01.20` on** the game needs the expansion **The Crown Tundra**. Without it the story ends at `01.19`.
-- **After `01.25`** you play **Dynamax Adventures** in the Max Lair until you have caught **three strong Pokémon** (they are level 65). Nobody has a route for that yet. They have to be the first, third and fifth of the party, with Slowpoke second and Sobble fourth: when they came in behind Sobble and Slowpoke, swap the first and the fourth. Take no sixth one along: these five have to be the whole party, because the next checkpoints put all but Slowpoke in Box 1. Keep Box 1 empty. The first of the party fights all battles, so make that one with four strong attacks. Then walk out of the Max Lair and save right there, with the cave behind you.
+The option *The three strong Pokémon* says who catches them:
 
-The program stops there, says this in the log and in its message, and has set the start checkpoint to the next one. When your part is done, press Start again: it loads your save and goes on.
+- **The program catches them** (experimental: tried in a made-up game, never on a console). From `01.26` to `01.28` it plays **Dynamax Adventures** in the Max Lair with the part of the program that also plays *Auto Max Lair*: alone, with three Trainers of the game and without the internet. It fights as well as it can but keeps only a Pokémon that is good for the rest of the story, one in each checkpoint, and never takes the legendary one at the end, so that one is still there for you. An adventure takes about half an hour (a guess), and a checkpoint plays at most eight, so this can take some hours. It throws Poké Balls only: have at least 20, because Kabu's Gym mission (`06.11`) needs about 12 of them later. In `01.29` it puts the party in order and walks out. The party must be Sobble, Slowpoke and nothing else before it starts.
+- **I catch them myself**. The program stops after `01.25`, says what to do, and has set the start checkpoint to `02.01`. Play Dynamax Adventures until you have three. They have to be the first, third and fifth of the party, with Slowpoke second and Sobble fourth: when they came in behind Sobble and Slowpoke, swap the first and the fourth. Take no sixth one along: these five have to be the whole party, because the next checkpoints put all but Slowpoke in Box 1. Keep Box 1 empty. The first of the party fights all battles, so make that one with four strong attacks. Then walk out of the Max Lair and save right there, with the cave behind you, and press Start again.
 
 In **Sword** some people are others: Klara instead of Avery, and Bea instead of Allister in Stow-on-Side. Their scenes were not played by anyone with this route. The names of the areas in the Wild Area are only read in English; in another language any new name counts.
 
@@ -80,7 +80,10 @@ It plays with what is set in the *AI Assistant*, *Settings*, *AI services*:
 | `01.23` | Walk down Slippery Slope to the Max Lair entrance |
 | `01.24` | Enter the Max Lair and clear the Dynamax Adventure intro |
 | `01.25` | Hear the Dynamax Adventure explanation and let Peony leave |
-| | **You play:** Dynamax Adventures, see [What you play yourself](#what-you-play-yourself) |
+| `01.26` | Catch the first strong Pokemon in a Dynamax Adventure |
+| `01.27` | Catch the second strong Pokemon in a Dynamax Adventure |
+| `01.28` | Catch the third strong Pokemon in a Dynamax Adventure |
+| `01.29` | Order the party and leave the Max Lair |
 
 ### Back from the Crown Tundra
 
