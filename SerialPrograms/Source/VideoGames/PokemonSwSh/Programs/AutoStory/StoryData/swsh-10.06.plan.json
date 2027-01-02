@@ -1,0 +1,61 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "10.06",
+    "title": "Beat Gym Leader Gordie or Melony for the sixth badge",
+    "metadata": {
+      "notes": "Starts on the platform of the third field, where 10.05 saves. The floor has holes that nobody can see; they never move. Whoever falls comes back at the last solid platform. From the left side of the platform up to the last trainer at the far end (in Sword Wendy with Sudowoodo 39, in Shield Micah with Avalugg 39), then 1 right, 2 up, 2 right, 2 up onto the last platform, round it to the top and up the stairs, where the mission ends. The staff member asks whether to go straight on to the leader: the first answer is yes, and there is still control before the battle, in the tunnel before the pitch. Then the leader: in Sword Gordie (Barbaracle 40, Shuckle 40, Stonjourner 41, and Coalossal 42, which Gigantamaxes), in Shield Melony (Frosmoth 40, Darmanitan 40, Eiscue 41, and Lapras 42, which Gigantamaxes). After it the Rock Badge or the Ice Badge, a TM and a uniform. Ends in control in the stadium's lobby. One checkpoint, because the text after a fall can look like the end of the mission, and only the leader shows for sure that it was the end. Guessed: the size of a tile, that the scene ends in the tunnel as in the other stadiums, and which of two guides is right about the way after the platform (the other one: off it on the left, round the rocks, and out). The first hint is hardly a step: it only tells the search which way the whole walk goes.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_goal",
+        "action": "explore",
+        "why": "To the left side of the platform and up from there, to the trainer at the far end of the field, who battles. Then 1 tile right, 2 up, 2 right, 2 up onto the last platform, round to its top and up the stairs, until the text that the Gym mission is cleared. After a fall start again from the last platform. Never go back to the staff member at the start of the mission: there A asks to stop the mission.",
+        "args": {
+          "id": "circhester_gym_5",
+          "hints": [
+              {"toward": 0, "ms": 100},
+              {"toward": 270, "ms": 700},
+              {"toward": 0, "until": "wall"},
+              {"toward": 90, "ms": 350},
+              {"toward": 0, "ms": 700},
+              {"toward": 90, "ms": 700},
+              {"toward": 0, "ms": 700, "platform": true},
+              {"toward": 0, "until": "wall"}
+          ],
+          "end": "scene",
+          "holes": true,
+          "limit_s": 2400
+        }
+      },
+      {
+        "id": "mission_cleared",
+        "action": "mash_until_overworld",
+        "why": "A through the end of the mission (the first answer goes on to the leader), until control returns in the tunnel before the pitch.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 300000
+        }
+      },
+      {
+        "id": "beat_leader",
+        "action": "gym_leader_battle",
+        "why": "North along the tunnel onto the pitch, which starts the leader's scene, then through the battle, the badge, yes to going back to the reception area, and the gifts in the lobby, until control returns there.",
+        "args": {
+          "timeout_ms": 1200000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

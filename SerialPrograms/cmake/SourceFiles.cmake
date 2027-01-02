@@ -5442,6 +5442,9 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLairConsole.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLearnedWays.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLearnedWays.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLevels.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLevels.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLevels_Tests.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMenus.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMenus.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMotion.cpp
@@ -5462,9 +5465,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlanFiles_Tests.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryScreens.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryScreens.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryToSpikemuth_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryToWyndon_Tests.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTerrain.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTerrain.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTerrain_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTrainers.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTrainers.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTraining.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTraining.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTraining_Tests.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTravel.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTravel.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryTravel_Tests.cpp

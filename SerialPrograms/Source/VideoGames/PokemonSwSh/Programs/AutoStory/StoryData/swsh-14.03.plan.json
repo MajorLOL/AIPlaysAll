@@ -1,0 +1,108 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "14.03",
+    "title": "Semifinal against Hop",
+    "metadata": {
+      "notes": "Starts in the locker room of Wyndon Stadium after the match against Marnie, where 14.02 saves; the party is healed. Through the north door again, and the match against Hop (Dubwool 48, Corviknight 48, Pincurchin 47, Snorlax 47, Cinderace 49, which Dynamaxes; with another first Pokemon of the player his last one differs). After it come scenes in the lobby and at the hotel, where a reporter asks three questions: every answer goes on. Ends in control, most likely in the hotel. Guessed: where the scenes end. If the player can walk in the stadium already, the steps after the match lead out of it. Where the save screen cannot be read they are left out, because they would also lead out of the hotel, where 14.04 starts.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "Look at the goal at the bottom of the X menu, to see later that the game gives the next one."
+      },
+      {
+        "id": "to_hop",
+        "action": "go_on",
+        "why": "From the locker room straight up (north) through the door at the far end and the tunnel onto the pitch. The first answer to every question is right.",
+        "args": {
+          "toward": 0,
+          "until": "battle",
+          "limit_s": 600
+        }
+      },
+      {
+        "id": "beat_hop",
+        "action": "mash_until_overworld",
+        "why": "Win the match against Hop, then press A through the scenes with Leon and Hop, the way to the hotel and the reporter's three questions, until you can walk again.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 2400000
+        }
+      },
+      {
+        "id": "in_league_hq",
+        "action": "skip_if_in",
+        "why": "If you can walk in the stadium already: on to the way out of it.",
+        "args": {
+          "place": "Pokemon League HQ",
+          "to": "explore_to_place"
+        }
+      },
+      {
+        "id": "in_locker_room",
+        "action": "skip_if_in",
+        "why": "The same in the locker room.",
+        "args": {
+          "place": "Locker Room",
+          "to": "explore_to_place"
+        }
+      },
+      {
+        "id": "out_already",
+        "action": "skip_unless_in",
+        "why": "In the hotel the way is done. The next step is only for when you can walk in the stadium already.",
+        "args": {
+          "place": "Wyndon Stadium",
+          "to": "expect_new_goal"
+        }
+      },
+      {
+        "id": "out_of_stadium",
+        "action": "explore_to_place",
+        "why": "Only when you can walk in the stadium already: down (south) through the lobby and out of the stadium's door, and A through the scenes on the way to the hotel.",
+        "args": {
+          "explore": {
+            "id": "wyndon_stadium_out",
+            "hints": [
+              {"toward": 180, "until": "wall"},
+              {"toward": 270, "ms": 1500},
+              {"toward": 180, "until": "wall"}
+            ],
+            "end": "fade_black",
+            "limit_s": 420
+          },
+          "places": ["Wyndon"]
+        }
+      },
+      {
+        "id": "new_goal",
+        "action": "expect_new_goal",
+        "why": "After the semifinals the menu gives another goal than the match. The same goal means that the match was lost.",
+        "args": {
+          "what": "The semifinal against Hop"
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon, outside the stadium.",
+        "args": {
+          "place": "Wyndon"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

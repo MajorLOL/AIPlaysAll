@@ -703,6 +703,43 @@ UnitTestResult check_taxi_stops(CancellableScope& scope){
         two.later(pause);
     }
 
+    //  But not in the next checkpoint: the one before it passed. Unless that place was
+    //  not good.
+    struct Flight{
+        const char* checkpoint;
+        size_t stop;
+        bool bad = false;
+    };
+    for (const std::vector<Flight>& flights : std::vector<std::vector<Flight>>{
+        {{"13.50", 0}, {"13.51", 0}, {"13.51", 1}, {"13.52", 1}},
+        {{"13.50", 0, true}, {"13.51", 1}, {"13.52", 1}},
+    }){
+        TaxiGame camp(scope);
+        const size_t first_spot = camp.points.size();
+        for (const double down : {100.0, 280.0}){
+            camp.add_stop("Wyndon", 0, down);
+            camp.points.back().place = "Route 10";
+        }
+        const SwShStoryHooks hooks{.backend = &camp};
+        std::vector<Pokemon::StoryCheckpoint> checkpoints = load_swsh_story(hooks);
+        for (const Flight& flight : flights){
+            std::vector<Pokemon::StoryStep>& steps = std::find_if(
+                checkpoints.begin(), checkpoints.end(),
+                [&](const Pokemon::StoryCheckpoint& checkpoint){ return checkpoint.id == flight.checkpoint; }
+            )->steps;
+            Pokemon::RunState state;
+            steps.front().run(camp, state);
+            const StoryResult result = std::find_if(
+                steps.begin(), steps.end(), [](const Pokemon::StoryStep& step){ return step.action == "fly_to"; }
+            )->run(camp, state);
+            if (result || camp.landed != first_spot + flight.stop){
+                return std::format("the camp in {}: {}, at point {}", flight.checkpoint, text_of(result), camp.landed);
+            }
+            camp.last_taxi_bad = flight.bad;
+            camp.later(20min);
+        }
+    }
+
     TaxiGame none(scope);
     if (const StoryResult result = fly_story_taxi_to(none, "Motostoke", 2); code_of(result) != "no_taxi" || none.showing != Showing::WORLD){
         return std::format("a stop that is not there: {}, screen {}", text_of(result), (int)none.showing);

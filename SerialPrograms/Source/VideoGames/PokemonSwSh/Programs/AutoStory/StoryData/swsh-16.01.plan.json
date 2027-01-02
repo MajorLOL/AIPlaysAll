@@ -1,0 +1,124 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "16.01",
+    "title": "Hammerlocke Stadium: down to the Energy Plant",
+    "metadata": {
+      "notes": "Starts in Hammerlocke, where the taxi of 15.07 lands. North to the stadium: Raihan stands in front of it (either answer goes on), and Oleana talks in the lobby or before it. The lift behind the right-hand door goes down to the Energy Plant. No battle. Ends in control in the Energy Plant. No guide says whether the locker room heals after the last matches. So when the first Pokemon is hurt, the way goes past a Pokemon Center first: one guide says to heal in the city before the stadium. Whether it is open, and whether a taxi comes, is a guess, so each step of that can be left out. Guessed: the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "nobody_hurt",
+        "action": "skip_if_hp_full",
+        "why": "Look at the HP of the first Pokemon. All of it: the locker room healed after the last match, and there is nothing to do here.",
+        "args": {"to": "battle_style"}
+      },
+      {
+        "id": "taxi_to_center",
+        "action": "fly_to",
+        "why": "Flying Taxi to Hammerlocke, from the Town Map: it lands in front of a Pokemon Center. No taxi flies now: go on without a heal.",
+        "args": {"place": "Hammerlocke", "or_skip_to": "battle_style"}
+      },
+      {
+        "id": "into_center",
+        "action": "explore_to_place",
+        "why": "North through the door of the Pokemon Center with the red roof, to the fade. It is shut: go on without a heal.",
+        "args": {
+          "explore": {"id": "hammerlocke_center_crisis", "hints": [{"toward": 0, "ms": 2500}], "end": "fade_black", "limit_s": 240},
+          "or_skip_to": "battle_style"
+        }
+      },
+      {
+        "id": "in_stadium_already",
+        "action": "skip_if_in",
+        "why": "The door can have been the one of the stadium. Then there is no counter here.",
+        "args": {"place": "Hammerlocke Stadium", "to": "battle_style"}
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter, where the nurse heals the party, until the player can walk again.",
+        "args": {"or_skip_to": "walk"}
+      },
+      {
+        "id": "leave_center",
+        "action": "walk",
+        "why": "South from the counter and out of the door, to its black fade.",
+        "args": {"legs": [[180, 5000]], "end": "fade_black", "stall_check": false}
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade back to the street.",
+        "args": {"b_after_a": false}
+      },
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "From here on to the stadium, healed or not. Battles are read, and each move is chosen.",
+        "args": {"style": "choose"}
+      },
+      {
+        "id": "into_stadium",
+        "action": "explore_to_place",
+        "why": "Up (north) along the wide path and through the arch of the castle into Hammerlocke Stadium. Raihan talks in front of it: either answer goes on. The Pokemon Center to the left of the path is not it. Done in the lobby of the stadium.",
+        "args": {
+          "explore": {
+            "id": "hammerlocke_crisis",
+            "hints": [
+              {"toward": 0, "until": "wall"},
+              {"toward": 0, "until": "wall"}
+            ],
+            "end": "fade_black",
+            "limit_s": 600
+          },
+          "places": ["Hammerlocke Stadium"],
+          "from_wrong_door": [
+            {
+              "toward": 180,
+              "ms": 1000
+            },
+            {
+              "toward": 90,
+              "ms": 3000
+            },
+            {
+              "toward": 0,
+              "until": "wall"
+            }
+          ]
+        }
+      },
+      {
+        "id": "down_the_lift",
+        "action": "explore_to_place",
+        "why": "A through Oleana's scene. The way down is on the right-hand side: right (east) through the hall to the door or the lift there, not through the middle to the pitch. Done when you can walk again in the Energy Plant below the stadium.",
+        "args": {
+          "explore": {
+            "id": "hammerlocke_plant_lift",
+            "hints": [
+              {"toward": 0, "ms": 1500},
+              {"toward": 90, "until": "wall"},
+              {"toward": 0, "until": "wall"}
+            ],
+            "end": "fade_black",
+            "talk": true,
+            "limit_s": 900
+          },
+          "places": ["Energy Plant"]
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is the Energy Plant.",
+        "args": {
+          "place": "Energy Plant"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1,0 +1,92 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "14.07",
+    "title": "Wyndon Station, Rose Tower and Elijah",
+    "metadata": {
+      "notes": "Starts near the red phone box on Wyndon's square or in front of Rose Tower, where 14.06 saves. From the square back to the right side of the square and into Wyndon Station, where the scene with the key starts by itself; the monorail brings the player to Rose Tower. Hop waits in front of the door (either answer goes on). Straight north into the tower, where Elijah (Durant 48) stops the player before the lift. Ends in control in the tower's hall after that battle. No Pokemon Center comes before Oleana, but Hop heals the party after each battle in the lift. Guessed: the distances, and that the way from the station to Elijah needs no other direction than north.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "into_station",
+        "action": "explore_to_place",
+        "why": "To the right (east) side of the square, then up (north) to its back. The entrance of Wyndon Station is in the back wall, to the right of the Pokemon Center: a little to the left of the top right corner. Go in, not into the Pokemon Center. A through the scene with the key and the ride on the monorail.",
+        "args": {
+          "explore": {
+            "id": "wyndon_station",
+            "hints": [
+              {"toward": 180, "ms": 2000},
+              {"toward": 90, "until": "wall"},
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "ms": 1500},
+              {"toward": 0, "until": "wall"}
+            ],
+            "end": "fade_black",
+            "limit_s": 600
+          },
+          "places": ["Wyndon Station", "Rose Tower"],
+          "from_wrong_door": [
+            {
+              "toward": 180,
+              "ms": 1000
+            },
+            {
+              "toward": 90,
+              "ms": 5000
+            },
+            {
+              "toward": 0,
+              "until": "wall"
+            },
+            {
+              "toward": 270,
+              "ms": 1500
+            },
+            {
+              "toward": 0,
+              "until": "wall"
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_elijah",
+        "action": "go_on",
+        "why": "In front of Rose Tower go up (north) to its door, where Hop talks (either answer goes on), and in. Elijah stops you in the hall before the lift.",
+        "args": {
+          "toward": 0,
+          "until": "battle",
+          "limit_s": 600
+        }
+      },
+      {
+        "id": "beat_elijah",
+        "action": "mash_until_overworld",
+        "why": "Win the battle against Elijah, and press A until you can walk again in the hall of Rose Tower.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 2400000
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Rose Tower: whoever loses is brought to a Pokemon Center.",
+        "args": {
+          "place": "Rose Tower"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

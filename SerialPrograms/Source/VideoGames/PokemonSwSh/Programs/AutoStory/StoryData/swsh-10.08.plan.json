@@ -1,0 +1,103 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "10.08",
+    "title": "Circhester: the restaurant, and Hop at the Hero's Bath",
+    "metadata": {
+      "notes": "Starts in front of Circhester Stadium, where 10.07 saves. South-west through the town to the steak restaurant Bob's Your Uncle, where Sonia, Hop and a tapestry wait (three questions, all of which go on). Then the Hero's Bath: one guide says that the player is taken there, another that it is a walk to the east. Both are planned: a battle in the scene after the restaurant means that the player was taken there. At the bath Sonia heals the party, and Hop battles (Dubwool 40, Corviknight 40, Pincurchin 39, Snorlax 39, Cinderace 41). Ends in control at the Hero's Bath after that battle. Guessed: the distances to the restaurant and to the bath, and that the building with the pillars north of the fountain is the bath.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "Look at the goal at the bottom of the X menu, to see later that the game gives the next one."
+      },
+      {
+        "id": "to_restaurant",
+        "action": "explore",
+        "why": "From the stadium left and down: take the left-hand path south through the town, to the steak restaurant Bob's Your Uncle on the left, on the street to the right of the Pokémon Center, and through its door, to the fade.",
+        "args": {
+          "id": "circhester_restaurant",
+          "hints": [
+              {"toward": 270, "ms": 2500},
+              {"toward": 180, "ms": 5000},
+              {"toward": 270, "until": "wall"}
+          ],
+          "end": "fade_black",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "restaurant",
+        "action": "mash_until_overworld",
+        "why": "A through the scene in the restaurant, which starts by itself (each first answer is right), until control returns. If the game takes the player to the Hero's Bath by itself, this goes on through Sonia's heal and Hop's battle.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 1500000
+        }
+      },
+      {
+        "id": "restaurant_done",
+        "action": "expect_new_goal",
+        "why": "After the restaurant the menu gives another goal than the restaurant. The same one means that this was another house.",
+        "args": {
+          "what": "The scene in the restaurant"
+        }
+      },
+      {
+        "id": "taken_to_the_bath",
+        "action": "skip_if_battled",
+        "why": "If Hop's battle at the bath is over already, there is no walk to it.",
+        "args": {
+          "to": "expect_new_goal"
+        }
+      },
+      {
+        "id": "note_bath_goal",
+        "action": "note_goal",
+        "why": "Look at the goal again: it is the bath now, and Hop's battle there has to change it once more."
+      },
+      {
+        "id": "to_bath",
+        "action": "explore",
+        "why": "East through the town to the Hero's Bath, where Sonia and Hop wait. It is the building with the pillars and the steam behind it, at the top of the wide stairs that go up north from the square with the round fountain. Their scene starts by itself; the first answer to Hop starts his battle, and Sonia heals the party before it.",
+        "args": {
+          "id": "circhester_heros_bath",
+          "hints": [
+              {"toward": 90, "until": "wall", "ms": 6000},
+              {"toward": 0, "until": "wall", "ms": 3000}
+          ],
+          "end": "battle",
+          "limit_s": 1500
+        }
+      },
+      {
+        "id": "after_hop",
+        "action": "mash_until_overworld",
+        "why": "A through what Hop and Sonia say after the battle, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "new_goal",
+        "action": "expect_new_goal",
+        "why": "After Hop's battle the menu gives Route 9 and Spikemuth as the next goal.",
+        "args": {
+          "what": "Hop's battle at the Hero's Bath"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

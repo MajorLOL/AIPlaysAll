@@ -1,0 +1,84 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "16.03",
+    "title": "Three days later: heal at the stadium",
+    "metadata": {
+      "notes": "Starts in the hotel The Rose of the Rondelands in Wyndon three days after Eternatus, where 16.02 saves. Out to the south, by Flying Taxi to Wyndon Stadium, and into the Pokemon Center to the left of its stairs, where the nurse heals the party. No battle. Ends healed at the counter. Guessed: that the taxi lands in front of the door of that Pokemon Center.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "leave_hotel",
+        "action": "explore",
+        "why": "Down (south) through the hotel's lobby and out of its door, to the fade. If Hop talks, read on.",
+        "args": {
+          "id": "wyndon_hotel_champion",
+          "hints": [
+            {"toward": 180, "until": "wall"},
+            {"toward": 270, "ms": 1500},
+            {"toward": 180, "until": "wall"}
+          ],
+          "end": "fade_black",
+          "limit_s": 420
+        }
+      },
+      {
+        "id": "settle_street",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade to the street in front of the hotel; A through what is said there.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "taxi_to_stadium",
+        "action": "fly_to",
+        "why": "Open the Town Map from the X menu, put the cursor on the taxi place at Wyndon Stadium (to the upper right of the point that is Wyndon itself) and press A twice. The taxi lands in front of the Pokemon Center beside the stadium's stairs.",
+        "args": {
+          "place": "Wyndon",
+          "stop": 2
+        }
+      },
+      {
+        "id": "into_center",
+        "action": "explore",
+        "why": "Up (north) through the door of the Pokemon Center, right behind the place where the taxi landed, to the fade. Not into the stadium, the big building to the right of it.",
+        "args": {
+          "id": "wyndon_center_at_stadium",
+          "hints": [
+            {"toward": 0, "until": "wall", "ms": 2500},
+            {"toward": 270, "ms": 1000},
+            {"toward": 0, "until": "wall"}
+          ],
+          "end": "fade_black",
+          "limit_s": 300
+        }
+      },
+      {
+        "id": "settle_center",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the Pokemon Center.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "Straight up (north) to the counter, A in front of the nurse, and yes to a rest for the party, until you can walk again.",
+        "args": {}
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon. In Wyndon Stadium somebody talks at a counter too, and that is not the nurse.",
+        "args": {
+          "place": "Wyndon"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

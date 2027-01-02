@@ -1,0 +1,98 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "11.04",
+    "title": "Circhester Bay: Team Yell, and by bicycle over the water to Outer Spikemuth",
+    "metadata": {
+      "notes": "Starts at the north end of Circhester Bay, still on land. A little further south-east two Team Yell Grunts bother the man with the bicycles; one battle against Linoone and Pangoro. Afterwards the Rotom Bike can ride on water. One checkpoint with the crossing, because only the water shows that they were beaten: 11.02 can end behind them, or before them. Not known: whether the player stands beside the bicycle or sits on it after their scene. South over the whole bay to the shore in the south. Ends on land in Outer Spikemuth, most likely on the bicycle. Nothing can be healed on the way; the swimmers and the big Grapploct are gone round or fled from. Guessed: all distances and the exact way through the ice; the guides agree on: south, on the east side of the big island, on to the south end, then a little west.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "circhester_bay_team_yell",
+        "action": "explore_to_place",
+        "why": "On along the coast to the south-east, until two Team Yell Grunts and the man of the bicycle shop start to talk, and through the battle against the Grunts (Linoone and Pangoro). There is no way around them. If they were beaten already on the way to the bay, there is no battle here any more, and the way goes on without it.",
+        "args": {
+          "explore": {
+            "id": "circhester_bay_team_yell",
+            "hints": [
+              {"toward": 180, "ms": 3000},
+              {"toward": 135, "ms": 3000},
+              {"toward": 180, "until": "wall"}
+            ],
+            "end": "battle",
+            "limit_s": 300
+          },
+          "searches": 1,
+          "or_skip_to": "get_on_bike"
+        }
+      },
+      {
+        "id": "bike_upgrade",
+        "action": "mash_until_overworld",
+        "why": "Through the scene after the battle, in which the bicycle becomes one that rides on water, until the player can walk.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 300000
+        }
+      },
+      {
+        "id": "on_bike",
+        "action": "get_on_bike",
+        "why": "Onto the bicycle with +. When the player sits on it already, + would get them off, so the program looks at how fast the ground goes before and after it. On the water the bicycle floats by itself.",
+        "args": {
+          "toward": 0
+        }
+      },
+      {
+        "id": "circhester_bay_crossing",
+        "action": "explore",
+        "why": "Ride south off the coast onto the water. Take the narrow way along the east side (right) between the rocks, past the wild Grapploct. Where it gets wide, go on south: the big island with the camp stays on the left hand of the screen or in the middle and is passed on either side. On south past the small sandy island to the rocks at the south end of the bay, then along them to the west (left) until a flat shore opens on the south side. Go on land there and south, until the name Outer Spikemuth shows.",
+        "args": {
+          "id": "circhester_bay_crossing",
+          "hints": [
+            {"toward": 180, "ms": 3000},
+            {"toward": 90, "until": "wall", "ms": 2500},
+            {"toward": 180, "ms": 14000},
+            {"toward": 180, "until": "wall"},
+            {"toward": 270, "ms": 3000},
+            {"toward": 180, "until": "wall", "ms": 2000},
+            {"toward": 270, "ms": 3000},
+            {"toward": 180, "until": "wall", "ms": 2000},
+            {"toward": 270, "ms": 3000},
+            {"toward": 180, "until": "wall", "ms": 2000}
+          ],
+          "end": "area",
+          "area": "Outer Spikemuth",
+          "limit_s": 1800
+        }
+      },
+      {
+        "id": "on_shore",
+        "action": "mash_until_overworld",
+        "why": "Until the player can move on the shore.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "in_outer_spikemuth",
+        "action": "expect_place",
+        "why": "The game says that this is Outer Spikemuth.",
+        "args": {
+          "place": "Outer Spikemuth"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

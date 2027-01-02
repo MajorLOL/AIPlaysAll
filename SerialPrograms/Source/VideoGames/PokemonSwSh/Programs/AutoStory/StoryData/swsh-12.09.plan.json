@@ -1,0 +1,66 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "12.09",
+    "title": "Hammerlocke: Sonia in front of the stadium",
+    "metadata": {
+      "notes": "Starts in the lobby of Hammerlocke Stadium with all eight badges. Out of the door to the scene with Professor Magnolia and Sonia, who send the player to the train. Ends in front of the stadium. The Town Map with the next goal can show by itself on the way.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "The goal in the menu before it, to see afterwards that the story went on."
+      },
+      {
+        "id": "out_of_stadium",
+        "action": "walk_clearing_battles",
+        "why": "South through the lobby and out of the stadium's door. When Raihan or the staff say something on the way, A through it and on.",
+        "args": {
+          "legs": [[180, 9000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "magnolia_scene",
+        "action": "mash_until_overworld",
+        "why": "Through the scene with Professor Magnolia and Sonia in front of the stadium, until the player can walk.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 300000
+        }
+      },
+      {
+        "id": "a_step_south",
+        "action": "walk_clearing_battles",
+        "why": "A few steps south, in case the scene has not started yet.",
+        "args": {
+          "legs": [[180, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "scene_over",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk after the scene.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 300000
+        }
+      },
+      {
+        "id": "next_goal",
+        "action": "expect_new_goal",
+        "why": "Sonia and the Professor sent the player to the station: the menu gives the next goal, the train.",
+        "args": {
+          "what": "Sonia"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

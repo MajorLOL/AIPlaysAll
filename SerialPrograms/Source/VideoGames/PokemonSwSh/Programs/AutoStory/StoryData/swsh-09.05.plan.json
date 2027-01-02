@@ -1,0 +1,46 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "09.05",
+    "title": "Route 7: north to the tunnel of Route 8",
+    "metadata": {
+      "notes": "Starts at the east end of Route 7's bridge after Hop's battle, where 09.04 saves. A little east, then north between two patches of tall grass to the arch in the big stone wall, which is the way to Route 8. The way further east is closed by two Team Yell Grunts. On the way a model (Ribombee 35, Vespiquen 36) and a cabbie (Corvisquire 35, Rufflet 36) can see the player. Ends just inside Route 8. Guessed: how far east the arch is; a picture of the route shows it north, a little to the right.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_route_8",
+        "action": "explore",
+        "why": "A little further east along the path, then north between the two patches of tall grass to the dark arch in the high stone wall, and through it, until the name of Route 8 shows. Not on to the east: Team Yell blocks that way. Beat the trainers who see the player.",
+        "args": {
+          "id": "route_7_to_route_8",
+          "hints": [
+              {"toward": 90, "ms": 4000},
+              {"toward": 15, "until": "wall", "ms": 7000}
+          ],
+          "end": "area",
+          "area": "Route 8",
+          "limit_s": 1200
+        }
+      },
+      {
+        "id": "settle_route_8",
+        "action": "mash_until_overworld",
+        "why": "Until control returns on Route 8.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

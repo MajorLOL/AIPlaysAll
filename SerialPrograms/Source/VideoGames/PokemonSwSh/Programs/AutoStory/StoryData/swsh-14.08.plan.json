@@ -1,0 +1,50 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "14.08",
+    "title": "Up Rose Tower's lift with Hop",
+    "metadata": {
+      "notes": "Starts in the hall of Rose Tower after Elijah, where 14.07 saves. Into the lift with Hop: three battles two against two, in which Hop fights along and the player has one Pokemon out (Cufant 48 and Bronzong 48; Klang 48 and Mawile 48; Steelix 49 and Stunfisk of Galar 49). Hop heals the party after each. Ends in control at the top, before Oleana. Guessed: that the three battles follow each other without a walk. If they do not, 14.09 goes on with the rest of them.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "Battles two against two: A on Fight, on a move and on the first target.",
+        "args": {
+          "style": "press"
+        }
+      },
+      {
+        "id": "into_lift",
+        "action": "go_on",
+        "why": "Straight up (north) from the hall into the lift, together with Hop, until the first battle starts.",
+        "args": {
+          "toward": 0,
+          "until": "battle",
+          "limit_s": 420
+        }
+      },
+      {
+        "id": "lift_battles",
+        "action": "mash_until_overworld",
+        "why": "The lift stops three times, and each time two of the staff battle against you and Hop. Win all three, pressing A through what is said between them, until you can walk again at the top.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 3600000
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Rose Tower: whoever loses is brought to a Pokemon Center.",
+        "args": {
+          "place": "Rose Tower"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

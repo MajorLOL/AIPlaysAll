@@ -1,0 +1,67 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "15.07",
+    "title": "The altar, and by taxi to Hammerlocke",
+    "metadata": {
+      "notes": "Starts at the bridge in the Slumbering Weald, where 15.06 saves. Over the bridge and north to the end, where a stone arch stands at a small lake: the rusted sword (Sword) or the rusted shield (Shield) lies there. Then Hop asks whether to go: yes, the first answer, brings both by taxi to Hammerlocke. The player cannot call the taxi in the forest. No battle. Ends in control in Hammerlocke. Guessed: how many scenes there are on the way, so the step goes on until the game says Hammerlocke.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "altar_and_taxi",
+        "action": "go_on",
+        "why": "Over the bridge and straight up (north) to the stone arch at the small lake, the altar: walk up to it and press A. A through the scenes; the first answer to Hop is to go at once, and the taxi brings you to Hammerlocke. Done when you can walk again in Hammerlocke.",
+        "args": {
+          "toward": 0,
+          "until": "place",
+          "places": ["Hammerlocke", "Hammerlocke Stadium"],
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "in_hammerlocke",
+        "action": "mash_until_overworld",
+        "why": "Until you can walk, also when one more scene starts.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "at_the_stadium",
+        "action": "skip_if_in",
+        "why": "At the stadium already: that is right too.",
+        "args": {
+          "place": "Hammerlocke Stadium",
+          "to": "mash_until_overworld"
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Hammerlocke.",
+        "args": {
+          "place": "Hammerlocke"
+        }
+      },
+      {
+        "id": "walk_on",
+        "action": "mash_until_overworld",
+        "why": "Until you can walk.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

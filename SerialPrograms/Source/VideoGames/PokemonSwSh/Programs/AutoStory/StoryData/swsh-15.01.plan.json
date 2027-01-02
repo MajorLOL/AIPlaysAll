@@ -1,0 +1,148 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "15.01",
+    "title": "Finals: Bede",
+    "metadata": {
+      "notes": "Starts in front of Wyndon Stadium on the evening of the finals, where 14.09 saves. Hop waits at the foot of the stairs. Up and in, to the desk (the first answer: at once) and into the locker room; through its north door (the first answer: ready) to the opening ceremony, into which Bede breaks: a battle without a choice (Mawile 51, Gardevoir 51, Rapidash of Galar 52, Hatterene 53, which Gigantamaxes at once). Ends in control in the locker room, which heals the party. If 14.09 ended in the hotel, the first search does not lead into the stadium: then the next steps go out and there by taxi. Guessed: the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "into_stadium",
+        "action": "explore_to_place",
+        "why": "Up (north) to the stairs of Wyndon Stadium, where Hop talks, and on up the stairs and through the stadium's door. The building to the left of the stairs is a Pokemon Center: not that one. Done in the lobby of the stadium.",
+        "args": {
+          "explore": {
+            "id": "wyndon_finals_door",
+            "hints": [
+              {"toward": 0, "until": "wall"},
+              {"toward": 90, "ms": 2000},
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "ms": 1500},
+              {"toward": 0, "until": "wall"}
+            ],
+            "end": "fade_black",
+            "limit_s": 480
+          },
+          "places": ["Wyndon Stadium", "Pokemon League HQ", "Locker Room"],
+          "searches": 1,
+          "or_skip_to": "explore"
+        }
+      },
+      {
+        "id": "in_stadium",
+        "action": "skip_unless_in",
+        "why": "In the stadium's lobby go on with the battle against Bede. The next steps are only for when you are still at the hotel or in the city.",
+        "args": {
+          "place": "Wyndon",
+          "to": "battle_style"
+        }
+      },
+      {
+        "id": "leave_house",
+        "action": "explore",
+        "why": "Only when you are in the hotel or in another house: down (south) and out of its door, to the fade.",
+        "args": {
+          "id": "wyndon_finals_hotel",
+          "hints": [
+            {"toward": 180, "until": "wall"}
+          ],
+          "end": "fade_black",
+          "limit_s": 300
+        }
+      },
+      {
+        "id": "settle_street",
+        "action": "mash_until_overworld",
+        "why": "Only when you were in the hotel or in another house: wait out the fade to the street; A through what is said there.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "taxi_to_stadium",
+        "action": "fly_to",
+        "why": "Only when you were in the hotel or in another house. Open the Town Map from the X menu, put the cursor on the taxi place at Wyndon Stadium (to the upper right of the point that is Wyndon itself) and press A twice. The taxi lands in front of the Pokemon Center beside the stadium's stairs.",
+        "args": {
+          "place": "Wyndon",
+          "stop": 2
+        }
+      },
+      {
+        "id": "into_stadium_again",
+        "action": "explore_to_place",
+        "why": "Only when you were in the hotel or in another house. The door right behind you is the Pokemon Center: not that one. Wyndon Stadium, which looks like a rose, is to the right of it. Go right (east) along the street until you stand below the wide stairs, then up (north) the stairs and through the stadium's door. Done in the lobby of the stadium.",
+        "args": {
+          "explore": {
+            "id": "wyndon_stadium_3",
+            "hints": [
+              {"toward": 90, "ms": 5000},
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "ms": 2500},
+              {"toward": 0, "until": "wall"}
+            ],
+            "end": "fade_black",
+            "limit_s": 480
+          },
+          "places": ["Wyndon Stadium", "Pokemon League HQ", "Locker Room"],
+          "from_wrong_door": [
+            {
+              "toward": 90,
+              "ms": 7000
+            },
+            {
+              "toward": 0,
+              "until": "wall"
+            },
+            {
+              "toward": 270,
+              "ms": 2000
+            },
+            {
+              "toward": 0,
+              "until": "wall"
+            }
+          ]
+        }
+      },
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_bede",
+        "action": "go_on",
+        "why": "Straight up (north) through the lobby to the desk, and press A in front of the staff member: the first answer, and you are in the locker room. There go straight up through the door at the far end; the first answer says that you are ready. After the opening ceremony Bede comes.",
+        "args": {
+          "toward": 0,
+          "until": "battle",
+          "limit_s": 600
+        }
+      },
+      {
+        "id": "beat_bede",
+        "action": "mash_until_overworld",
+        "why": "Win the battle against Bede, and press A until you can walk again in the locker room.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 2400000
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon Stadium: whoever loses is brought to a Pokemon Center.",
+        "args": {
+          "place": "Wyndon Stadium"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}
