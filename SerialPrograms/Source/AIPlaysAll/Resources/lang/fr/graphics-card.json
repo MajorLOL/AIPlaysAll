@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll : la carte graphique de l'ordinateur a disparu pendant une exécution, dans cette langue.",
+ "Windows does not find the graphics card of this computer any more: its driver stopped, or the card came loose or got too hot. Restart the computer and press Start again. If it happens more often, install the newest driver, and check the fan and the power cable of the card.": "Windows ne trouve plus la carte graphique de cet ordinateur : son pilote s'est arrêté, ou la carte s'est déconnectée ou a trop chauffé. Redémarre l'ordinateur et appuie de nouveau sur Start. Si cela arrive plus souvent, installe le pilote le plus récent et vérifie le ventilateur et le câble d'alimentation de la carte."
+}

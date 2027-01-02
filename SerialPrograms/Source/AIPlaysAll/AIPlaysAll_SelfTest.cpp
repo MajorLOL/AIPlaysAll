@@ -149,6 +149,7 @@
 #include "AIPlaysAll_CardReader.h"
 #include "AIPlaysAll_Home.h"
 #include "AIPlaysAll_FastJpeg.h"
+#include "AIPlaysAll_FileHolders.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_OldSettings.h"
@@ -5595,6 +5596,42 @@ int check_updater(const QString& out, Logger& logger){
         !QFile::exists(blocked + "UserSettings/PA-Stats.txt"),
         "and everything is as it was"
     );
+
+    //  Who has a file in use (another program: the workflow's "Update test").
+    {
+        check(programs_using({T, T + "not-there.dll"}, true).empty(), "nobody has a folder or a file that is not there");
+#ifdef _WIN32
+        //  (A virus scanner can have the file too, for a moment.)
+        const auto this_one = [&](bool with_this_one){
+            const std::vector<FileHolder> holders = programs_using({blocked + "Qt6Core.dll", T + "not-there.dll"}, with_this_one);
+            return std::any_of(holders.begin(), holders.end(), [](const FileHolder& holder){
+                return holder.process == (uint32_t)QCoreApplication::applicationPid() && !holder.name.isEmpty() &&
+                    holder.program.compare(QFileInfo(QCoreApplication::applicationFilePath()).fileName(), Qt::CaseInsensitive) == 0;
+            });
+        };
+        check(!this_one(true), "a file that this program does not have open");
+        QFile held(blocked + "Qt6Core.dll");
+        check(held.open(QIODevice::ReadOnly) && this_one(true), "a file that it has: Windows names it");
+        check(!this_one(false), "and it is left out of an answer for the user");
+#endif
+        //  (Each list has a name: g++ takes a list inside a condition for
+        //  something "used uninitialized".)
+        const FileHolder editor{1, "Visual Studio Code", "Code.exe", false};
+        const FileHolder scanner{2, "Virus Scanner", "scanner.exe", true};
+        const std::vector<FileHolder> four{
+            editor, {3, "Visual Studio Code", "Code.exe", false}, {4, "Steam.exe", "steam.exe", false}, {5, "Old", "", false}
+        };
+        check(holder_names(four) == "Visual Studio Code (Code.exe), Steam.exe, Old", "the names of who has it, each once");
+        const std::vector<FileHolder> both{editor, scanner};
+        const std::vector<FileHolder> service{scanner};
+        const std::vector<FileHolder> program{{1, "Virus Scanner", "scanner.exe", false}};
+        check(
+            in_use_text("C:/a 2/b.dll", both).contains("Visual Studio Code (Code.exe), Virus Scanner (scanner.exe)") &&
+            in_use_text("b.dll", service) != in_use_text("b.dll", program) &&
+            in_use_text("b.dll", std::vector<FileHolder>()).isEmpty(),
+            "close a program, and wait for a virus scanner"
+        );
+    }
 
     //  Next to this copy.
     const QString beside = side_by_side_folder(old, version_number("0.2.0.12"));

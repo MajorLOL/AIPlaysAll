@@ -22,6 +22,7 @@
 #include <QThread>
 #include <QTimer>
 #include "miniz-3.1.2/miniz.h"
+#include "AIPlaysAll_FileHolders.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Update.h"
@@ -93,16 +94,28 @@ bool move_file(const QString& from, const QString& to){
     return true;
 }
 
-bool with_attempts(int attempts, const std::function<bool()>& step){
-    for (int c = 0; c < std::max(1, attempts); c++){
+//  "failed": called after the first attempt that fails, and after the last one.
+bool with_attempts(int attempts, const std::function<bool()>& step, const std::function<void()>& failed = nullptr){
+    attempts = std::max(1, attempts);
+    for (int c = 0; c < attempts; c++){
         if (c > 0){
             pause_ms(500);
         }
         if (step()){
             return true;
         }
+        if (failed && (c == 0 || c + 1 == attempts)){
+            failed();
+        }
     }
     return false;
+}
+
+//  Why a file could not be written: who has it in use, or "otherwise" when
+//  nobody is found.
+QString in_use_or(const QString& file, const QString& otherwise){
+    const QString text = in_use_text(file, programs_using({file}));
+    return text.isEmpty() ? otherwise : text;
 }
 
 #if defined(__APPLE__)
@@ -282,7 +295,7 @@ bool unpack_zip(const QString& zip, const QString& folder, QString& error, const
         QDir().mkpath(QFileInfo(path).absolutePath());
         QFile output(path);
         if (!output.open(QIODevice::WriteOnly | QIODevice::Truncate)){
-            error = tr_ui("%1 could not be written: %2").arg(QDir::toNativeSeparators(path), output.errorString());
+            error = in_use_or(path, tr_ui("%1 could not be written: %2").arg(QDir::toNativeSeparators(path), output.errorString()));
             return false;
         }
         if (!mz_zip_reader_extract_to_callback(&archive, c, write_to_file, &output, 0)){
@@ -401,12 +414,28 @@ bool copy_package(const QString& package, const QString& target, const QString& 
         report.replaced = report.added = 0;
         return false;
     };
+    //  A file that is in use: by whom. Asked at once and again at the end, as
+    //  who had it first may be gone by then, and another one there.
+    std::vector<FileHolder> holders;
+    auto ask_who = [&](const QStringList& which){
+        return [&holders, which]{
+            std::vector<FileHolder> now = programs_using(which);
+            if (!now.empty()){
+                holders = std::move(now);
+            }
+        };
+    };
+    auto fail_in_use = [&](const QString& file, const QString& otherwise){
+        report.holders = holder_log_text(holders);
+        return fail(holders.empty() ? otherwise : in_use_text(file, holders));
+    };
 
     for (const QString& file : files){
         const QString from = from_base + file;
         const QString to = to_base + file;
         const QFileInfo existing(to);
         const bool exists = existing.exists();
+        holders.clear();
         if (exists && keep_users_file(file)){
             report.kept++;
             continue;
@@ -419,13 +448,15 @@ bool copy_package(const QString& package, const QString& target, const QString& 
         }
         if (exists){
             QDir().mkpath(QFileInfo(backup_base + file).absolutePath());
-            if (!with_attempts(attempts, [&]{ return move_file(to, backup_base + file); })){
-                return fail(tr_ui("%1 is in use or may not be changed.").arg(QDir::toNativeSeparators(to)));
+            if (!with_attempts(attempts, [&]{ return move_file(to, backup_base + file); }, ask_who({to}))){
+                return fail_in_use(to, tr_ui("%1 is in use or may not be changed.").arg(QDir::toNativeSeparators(to)));
             }
         }
         done.push_back({file, exists});
-        if (!with_attempts(attempts, [&]{ return QFile::copy(from, to); })){
-            return fail(tr_ui("%1 could not be written.").arg(QDir::toNativeSeparators(to)));
+        holders.clear();
+        if (!with_attempts(attempts, [&]{ return QFile::copy(from, to); }, ask_who({from, to}))){
+            //  (A file of the package itself, just unpacked: a virus scanner.)
+            return fail_in_use(QFileInfo::exists(to) ? to : from, tr_ui("%1 could not be written.").arg(QDir::toNativeSeparators(to)));
         }
         if (exists){
             report.replaced++;
@@ -578,6 +609,7 @@ bool start_apply_update(
         "--data", QDir::toNativeSeparators(QDir::cleanPath(data)),
         "--wait-pid", QString::number(QCoreApplication::applicationPid()),
         "--build", version_text(build),
+        "--language", current_language_code(),
         "--restart",
     };
     arguments += restart_arguments;
@@ -763,6 +795,9 @@ int run_apply_update(int argc, char* argv[]){
             build = arguments[++c];
         }else if (argument == "--wait-pid" && has_value){
             pid = arguments[++c].toLongLong();
+        }else if (argument == "--language" && has_value){
+            //  What is said of a failure is read in the program, later.
+            use_language_words(arguments[++c]);
         }
     }
     if (target.isEmpty() || data.isEmpty()){
@@ -816,6 +851,9 @@ int run_apply_update(int argc, char* argv[]){
         log.line(keep_previous_build(data, backup, package));
     }else{
         log.line("Failed, everything was put back: " + report.error);
+        if (!report.holders.isEmpty()){
+            log.line("In use by: " + report.holders);
+        }
         write_update_outcome(data, false, build, tr_ui("The update could not be installed, so the build you had was put back. %1").arg(report.error));
     }
 
@@ -925,7 +963,10 @@ void UpdateDownload::start(
     }
     m_file = std::make_unique<QFile>(m_folder + PACKAGE_FILE_NAME + ".part");
     if (!m_file->open(QIODevice::WriteOnly | QIODevice::Truncate)){
-        const QString error = tr_ui("%1 could not be written: %2").arg(QDir::toNativeSeparators(m_file->fileName()), m_file->errorString());
+        const QString error = in_use_or(
+            m_file->fileName(),
+            tr_ui("%1 could not be written: %2").arg(QDir::toNativeSeparators(m_file->fileName()), m_file->errorString())
+        );
         m_file.reset();
         fail_later(error);
         return;
@@ -1013,9 +1054,14 @@ void UpdateDownload::downloaded(const HttpResponse& response){
     const QString zip = m_folder + PACKAGE_FILE_NAME;
     QFile::remove(zip);
     if (!m_file->rename(zip)){
+        //  The disk had room for it: most often a virus scanner looks at it.
+        const QString why = in_use_or(
+            QFile::exists(zip) ? zip : m_file->fileName(),
+            tr_ui("The package could not be written to the disk. Is it full?")
+        );
         m_file->remove();
         m_file.reset();
-        finish(false, tr_ui("The package could not be written to the disk. Is it full?"), QString());
+        finish(false, why, QString());
         return;
     }
     m_file.reset();

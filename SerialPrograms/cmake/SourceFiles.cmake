@@ -2024,6 +2024,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
+    Source/AIPlaysAll/AIPlaysAll_FileHolders.cpp
+    Source/AIPlaysAll/AIPlaysAll_FileHolders.h
     Source/AIPlaysAll/AIPlaysAll_FightRecap.cpp
     Source/AIPlaysAll/AIPlaysAll_FightRecap.h
     Source/AIPlaysAll/AIPlaysAll_FightTalk.cpp
@@ -2279,6 +2281,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.h
+    Source/AIPlaysAll/AIPlaysAll_GraphicsWatch.cpp
+    Source/AIPlaysAll/AIPlaysAll_GraphicsWatch.h
     Source/AIPlaysAll/AIPlaysAll_WiredFallback.cpp
     Source/AIPlaysAll/AIPlaysAll_WiredFallback.h
     Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp
