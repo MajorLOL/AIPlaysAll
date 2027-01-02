@@ -92,8 +92,11 @@ struct RingRoute{
 };
 std::vector<RingLeg> plan_ring_legs(const RingTile& from, const RingTile& to);
 
-//  Past every dig spot, starting at one of the two doorways, and on to the nearest doorway.
-RingRoute plan_ring_route(const RingTile& start_door, std::vector<RingTarget> targets);
+//  Past every dig spot, starting at or near one of the two doorways, and on to the nearest doorway.
+RingRoute plan_ring_route(const RingTile& start, std::vector<RingTarget> targets);
+
+//  At the end of the tunnel that is the furthest from this doorway, just before the other doorway.
+RingTile far_end_of_ring(const RingTile& door);
 
 
 //  How long to run. The three times are GamePilot's, measured with B held on a Switch.

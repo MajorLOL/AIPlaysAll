@@ -9,7 +9,7 @@ One page to get AIPlaysAll running and to tell us what went wrong. It is written
 3. Run `AIPlaysAll.exe`. The build is not signed, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**. Before that, check that the zip is the one we built: open a Command Prompt in the folder with the zip and run `certutil -hashfile AIPlaysAll-Windows.zip SHA256`. The long number it prints must be the same as the SHA-256 at the bottom of the release's text. If you have the [GitHub CLI](https://cli.github.com/), `gh attestation verify AIPlaysAll-Windows.zip --repo MajorLOL/AIPlaysAll` also checks that this repository's own workflow built it (see [SECURITY.md](../SECURITY.md#checking-a-download)).
 4. At the first start the program downloads Pokémon Automation's resources (the pictures it reads games with, and the board firmware). Leave it online for that.
 
-Newer builds are offered by the program itself (at the start, as **Update &lt;build&gt;** at the bottom of the side bar while it is open, or in **About**), and your settings are kept. In **About** you also choose which builds you are offered: the stable ones, the betas, or every build.
+Newer builds are offered by the program itself (at the start, as **Update &lt;build&gt;** at the bottom of the side bar while it is open, or with **Check for updates** in **Settings**), and your settings are kept. In **Settings**, **About AIPlaysAll** you also choose which builds you are offered: the stable ones, the betas, or every build.
 
 ## 2. The setup
 
@@ -23,11 +23,11 @@ The first start leads you through it. Have the console, the board and the captur
 
 After the setup the window opens on **Games**. The cross on the left is the menu: **Games** up, **Devices** left (your consoles, boards and capture cards), **Together** right (the stream, players and the link trade), **Runs** down, and in the middle **Now**, with what plays. **Say what you want** (Ctrl+K) finds everything by name.
 
-You can change the capture card later on the page with the programs, in the video list next to the picture. Use 1080p at 60 fps (better than 4K at 30). A card that can give 120 fps (Elgato HD60 X) is kept to 60 by default (Settings, Advanced, Video Pipeline, *At most 60 fps from the capture card*): no console sends more, and 120 is twice the work for the computer.
+You can change the capture card later on the page of a game: click on the name of the card under the picture. Use 1080p at 60 fps (better than 4K at 30). A card that can give 120 fps (Elgato HD60 X) is kept to 60 by default (**Settings**, **All settings**, *At most 60 fps from the capture card*): no console sends more, and 120 is twice the work for the computer.
 
 Several users on a Switch 2? When a program closes a game and starts it again, a Switch 2 always picks the first user (a Switch 1 keeps the one that played last). If another user plays, pick **Nintendo Switch** in the list of games, open **Nintendo Switch Settings** and set *User Profile Position* to that user, counted from the left (1 = the first).
 
-To check everything at once: **About**, then **Run the self-test**. It checks the capture card, the board, the timing, the resources and more, without pressing anything.
+To check everything at once: **Settings**, **About AIPlaysAll**, then **Run the self-test**. It checks the capture card, the board, the timing, the resources and more, without pressing anything.
 
 Shiny hunts that record a video on the Switch (the option *Take Video*) press Capture on the console. Without a microSD card a Switch 1 keeps only 100 videos and 1,000 screenshots; once that is full, Capture does nothing and the shiny has no video on the Switch. Delete old ones in the Album, or put a microSD card in the Switch. The picture and the clip that AIPlaysAll sends to Discord come from the capture card and are saved on the computer (`Screenshots/ShinyClips`), so they do not depend on this.
 
@@ -47,13 +47,13 @@ The story is cut into **segments** (C0_01, C0_02, ...) of **steps**. After each 
 
 When something goes wrong, please send us:
 
-1. **The test log zip.** After a program stops with an error, Explorer shows a zip in the folder `Debug`: it holds the debug report, the pictures of the error, the video of the last seconds before it, the end of the log and the last save. Is the program stuck without stopping, or did it do something else wrong? Press **Copy for AI** on the page with the programs, also while it runs: that makes the same zip, with a picture of what the console shows at that moment. Send that zip, and items 2 and 3 are already in it.
-2. **The debug report.** On the page with the programs, under the log: **Copy for AI** copies it for an AI chat (a long report as a file, `AIPlaysAll-debug-....md`, in the folder `Debug`, next to the zip). On its right: how many resets back to the save Auto Story did, and the retries set. It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
+1. **The test log zip.** After a program stops with an error, Explorer shows a zip in the folder `Debug`: it holds the debug report, the pictures of the error, the video of the last seconds before it, the end of the log and the last save. Is the program stuck without stopping, or did it do something else wrong? Press **Copy for AI** at the right of the program, also while it runs: that makes the same zip, with a picture of what the console shows at that moment. Send that zip, and items 2 and 3 are already in it.
+2. **The debug report.** **Copy for AI** also copies it for an AI chat (a long report as a file, `AIPlaysAll-debug-....md`, in the folder `Debug`, next to the zip). It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
 3. **The pictures of the error.** In the AIPlaysAll folder: `ErrorDumps` (for example `PlayerDoesNotMove_*.png`) and `ErrorReportsLocal`. Nothing is sent by itself.
 4. **What you saw.** The console, the board, the capture card, the game, and what happened on the screen. A phone video of the TV helps a lot.
-5. **The self-test**, if the problem is with the picture, the board or the sound: **About**, **Run the self-test**, then **Copy the report**.
+5. **The self-test**, if the problem is with the picture, the board or the sound: **Settings**, **About AIPlaysAll**, **Run the self-test**, then **Copy the report**.
 
-The quickest way: **Report on GitHub** on the error card of the programs page. Your browser opens the bug report form already filled in (build, program, console, board and card, the error, the last save; no folder or account name), and the test log zip is copied: press Ctrl+V in the field *Debug report*, look it over and press **Submit**. You need a GitHub account; the program sends nothing by itself. You can also open a [bug report on GitHub](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=bug_report.yml) by hand: its form asks for each of these, and you can drag the files and pictures into it. Or post them in #bug-reports on the [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr), or send them to the person who gave you the build.
+First look at the error card of the programs page: it says what is wrong and what you can do, step by step. Does that not solve it? The quickest way: **Report on GitHub** on that card. Your browser opens the bug report form already filled in (build, program, console, board and card, the error, the last save; no folder or account name), and the test log zip is copied: press Ctrl+V in the field *Debug report*, look it over and press **Submit**. You need a GitHub account; the program sends nothing by itself. You can also open a [bug report on GitHub](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=bug_report.yml) by hand: its form asks for each of these, and you can drag the files and pictures into it. Or post them in #bug-reports on the [AIPlaysAll Discord](https://discord.gg/Nph2NBR4cr), or send them to the person who gave you the build.
 
 ## More
 

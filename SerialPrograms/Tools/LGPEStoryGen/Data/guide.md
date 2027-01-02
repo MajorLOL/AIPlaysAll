@@ -26,7 +26,7 @@ The program saves after every checkpoint and sets the start checkpoint to the ne
 
 A checkpoint that fails loads the save before it and is played again, as often as *Attempts per Checkpoint* says. A new game that fails before its first save starts over from HOME. When it stops for good, the program takes a picture of the screen, goes to HOME and says at which checkpoint and step it was.
 
-With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
+With *Start again by itself after an error* AIPlaysAll then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
 
 The program cannot see from a save which checkpoint it is. When you choose the start yourself, choose the one where your save really is: the table below says where each one starts.
 

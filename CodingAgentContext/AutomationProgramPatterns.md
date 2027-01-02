@@ -82,8 +82,8 @@ send_program_fatal_error_notification(env, NOTIFICATION_ERROR_FATAL, "Error mess
 
 ### Button Presses
 ```cpp
-pbf_press_button(context, BUTTON_A, 10, 100);  // button, hold_time, release_time
-pbf_press_dpad(context, DPAD_DOWN, 20, 50);
+pbf_press_button(context, BUTTON_A, 80ms, 800ms);  // button, hold_time, release_time
+pbf_press_dpad(context, DPAD_DOWN, 160ms, 400ms);
 context.wait_for_all_requests();  // wait for button to finish execution
 ```
 
@@ -139,7 +139,7 @@ while(true){
 #include "Programs/Category/GameName_ProgramName.h"
 
 // Add to make_panels()
-ret.emplace_back(make_single_switch_program<ProgramName_Descriptor, ProgramName>());
+ret.emplace_back(make_SingleSwitchProgram<ProgramName>());
 ```
 Examples: `PokemonLA_Panels.cpp`, `PokemonSwSh_Panels.cpp`, `PokemonSV_Panels.cpp`
 
@@ -150,8 +150,9 @@ ProgramName_Descriptor::ProgramName_Descriptor()
     : SingleSwitchProgramDescriptor(
         "GameName:ProgramName",                // Unique ID
         STRING_POKEMON + " [GameName]", "Display Name",  // Category, Name
-        "ComputerControl/blob/master/Wiki/...",     // Wiki URL
+        "Programs/GameName/ProgramName.html",       // Page on the wiki, or "" if there is none
         "Brief description.",                       // Description
+        PanelQualityStanding::OFFICIAL,             // or EXPERIMENTAL: not tested on a console yet
         ProgramControllerClass::StandardController_NoRestrictions,
         FeedbackType::REQUIRED,                     // or NONE
         AllowCommandsWhenRunning::DISABLE_COMMANDS

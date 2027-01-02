@@ -37,12 +37,12 @@ sync, not with these milestones.
 | 0.2 | Updater, the AI Assistant, AI Plays, the phone (0.2.0.0 to 0.2.0.173) | Done, November to 5 December 2026. |
 | **0.3** | **AIPlaysAll of its own**: its name and logo, dev and beta channels, FRLG AutoStory to Mt. Moon, Pokémon GO Auto play, the experimental consoles | Done, 5 December 2026: the first version set by this file. |
 | 0.4 | **Linux and macOS** | Builds for Linux come out of CI with every merge and for macOS with every beta, and each one starts, runs its tests and connects to a board on a real computer once. |
-| 0.5 | **FRLG AutoStory through Brock and Lt. Surge** | Chapters 0 to 3 of [docs/FRLG-AUTOSTORY.md](docs/FRLG-AUTOSTORY.md) from a new game on a real Switch, without a hand on the controller. |
+| 0.5 | **FRLG Auto Story through Brock and Lt. Surge** | Chapters 0 to 3 of [docs/FRLG-AUTOSTORY.md](docs/FRLG-AUTOSTORY.md) from a new game on a real Switch, without a hand on the controller. |
 | 0.6 | **Pokémon GO Auto play for a whole day** | A full day (from its start time to its limit) without an error window or a stuck game, and HARDWARE-TESTS 5.1 to 5.5 ticked. |
 | 0.7 | **Tried on the PC and the Switch, and a stable channel** | HARDWARE-TESTS sections 1 to 3 ticked; a beta a week without a serious report becomes the first stable release. |
-| 0.8 | **FRLG AutoStory beats the Elite Four** | Chapters 0 to 10 (Champion) in one run on a real Switch or mGBA, without help. |
-| 0.9 | **Other consoles confirmed** | Three consoles of HARDWARE-TESTS section 6 tried by a tester and marked working in the Consoles panel. |
-| **1.0** | **FRLG AutoStory plays the whole game** | All chapters, 0 to 20, from a new game, without help; 0.4 to 0.9 done. |
+| 0.8 | **FRLG Auto Story beats the Elite Four** | Chapters 0 to 10 (Champion) in one run on a real Switch or mGBA, without help. |
+| 0.9 | **Other consoles confirmed** | Three consoles of HARDWARE-TESTS section 6 tried by a tester and marked working in the Consoles panel (**Devices**, **Compare the consoles**). |
+| **1.0** | **FRLG Auto Story plays the whole game** | All chapters, 0 to 20, from a new game, without help; 0.4 to 0.9 done. |
 
 The order between 0.4 and 0.9 may change; reach one out of turn and it takes the
 next free number, with this table brought in line in the same pull request.

@@ -47,10 +47,20 @@ public:
     //  The version of libmgba this program was built with ("0.10.5").
     static std::string library_version();
 
+    //  Where the save of this game goes when nothing else is said: next to the
+    //  game with the extension .sav, as mGBA does.
+    static std::string default_save_path(const std::string& rom_path){
+        const size_t dot = rom_path.find_last_of('.');
+        const size_t slash = rom_path.find_last_of("/\\");
+        return dot != std::string::npos && (slash == std::string::npos || dot > slash)
+            ? rom_path.substr(0, dot) + ".sav"
+            : rom_path + ".sav";
+    }
+
     //  Loads the game in "rom_path" (UTF-8), of any of the three (by what is in
     //  the file, not by its extension). The cartridge's own save (the
     //  battery save the game writes in its menu) is kept in "save_path"; empty
-    //  = next to the game with the extension .sav, as mGBA does. Then resets.
+    //  = default_save_path(). Then resets.
     //  Returns an empty string on success, otherwise what went wrong.
     std::string load_rom_file(const std::string& rom_path, const std::string& save_path);
 

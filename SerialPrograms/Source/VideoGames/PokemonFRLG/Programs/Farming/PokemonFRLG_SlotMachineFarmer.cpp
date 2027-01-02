@@ -30,7 +30,7 @@ SlotMachineFarmer_Descriptor::SlotMachineFarmer_Descriptor()
         "PokemonFRLG:SlotMachineFarmer",
         Pokemon::STRING_POKEMON + " FRLG", "Slot Machine Farmer",
         "",
-        "Win Game Corner coins by timing the slot reels (LeafGreen).",
+        "Win Game Corner coins by timing the slot reels.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,
@@ -74,9 +74,9 @@ std::unique_ptr<StatsTracker> SlotMachineFarmer_Descriptor::make_stats() const{
 
 SlotMachineFarmer::SlotMachineFarmer()
     : DESCRIPTION(
-        "<b>Experimental:</b> made by RidoKilos and tested by them on a Switch 2 with LeafGreen in English; not tested "
-        "in AIPlaysAll yet. FireRed does not work: its reels have other colors.<br>"
-        "<b>Setup:</b> LeafGreen, sit at any Game Corner slot machine so the reels are on screen (betting phase). "
+        "<b>Experimental:</b> made by RidoKilos. It filled the Coin Case on a Switch with LeafGreen (RidoKilos) and "
+        "with FireRed (Pokémon Automation), both in English; AIPlaysAll has tried it on FireRed in an emulator only.<br>"
+        "<b>Setup:</b> Sit at any Game Corner slot machine so the reels are on screen (betting phase). "
         "Have at least 3 coins. Default borders/game box. The program bets with Down (R does not bet in the "
         "default HELP button mode).<br>"
         "The first ~20 spins calibrate timing (Press Offset).<br><br>"

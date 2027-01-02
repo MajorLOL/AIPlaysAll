@@ -1,10 +1,10 @@
 # LGPE Story Generator
 
-`lgpe_storygen` writes the data of the AutoStory of Let's Go, Pikachu! and
+`lgpe_storygen` writes the data of the Auto Story of Let's Go, Pikachu! and
 Let's Go, Eevee!
 (`SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/AutoStory/`) and its
 guide for users. It is to that program what
-[FRLGStoryGen](../FRLGStoryGen/README.md) is to the FireRed AutoStory.
+[FRLGStoryGen](../FRLGStoryGen/README.md) is to the FireRed Auto Story.
 
 There is no decompilation of Let's Go to read maps from. So the walks are
 measured on a recording of someone who plays the story: how far the ground

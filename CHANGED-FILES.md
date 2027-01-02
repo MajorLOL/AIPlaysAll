@@ -2,7 +2,7 @@
 
 What was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code. The reasons are in [CHANGES.md](CHANGES.md).
 
-The table counts every file on 27 December 2026: 3281 added, 902 changed and 66 removed, 4249 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and nearly half of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
+The table counts every file on 2 January 2027: 5802 added, 1144 changed and 65 removed, 7011 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and more than a third of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
 
 The whole list of today, and the lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff --stat 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD` (without `--stat` for the lines).
 
@@ -10,58 +10,60 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 |---|---|---|---|
 | `(top folder)` | 9 | 6 | 0 |
 | `.azure-pipelines` | 0 | 2 | 0 |
-| `.github` | 24 | 2 | 8 |
+| `.github` | 30 | 2 | 8 |
 | `3rdParty-Core` | 2 | 0 | 2 |
 | `3rdParty/FFmpeg-9.0` | 41 | 0 | 0 |
 | `3rdParty/Monocypher-4.0.3` | 5 | 0 | 0 |
 | `3rdParty/OpenH264-2.6` | 6 | 0 | 0 |
 | `3rdParty/qdarkstyle` | 0 | 1 | 0 |
-| `3rdPartyBinaries` | 2 | 0 | 12 |
+| `3rdParty/SDL3` | 0 | 8 | 0 |
+| `3rdPartyBinaries` | 2 | 2 | 13 |
 | `CodingAgentContext` | 0 | 2 | 0 |
 | `Common` | 0 | 1 | 0 |
 | `Common/Cpp` | 31 | 76 | 2 |
 | `Common/PABotBase2` | 0 | 1 | 0 |
 | `Common/Qt` | 2 | 7 | 0 |
-| `docs` | 57 | 0 | 0 |
+| `docs` | 112 | 0 | 0 |
 | `IconResource` | 3 | 6 | 0 |
 | `mGBA` | 4 | 0 | 0 |
-| `Mobile` | 109 | 0 | 0 |
+| `Mobile` | 104 | 0 | 0 |
 | `SerialPrograms (build files)` | 0 | 2 | 0 |
 | `SerialPrograms/BuildInstructions` | 0 | 5 | 0 |
 | `SerialPrograms/cmake` | 4 | 3 | 0 |
 | `SerialPrograms/FrameReplay` | 5 | 0 | 0 |
-| `SerialPrograms/Scripts` | 84 | 5 | 0 |
+| `SerialPrograms/Scripts` | 88 | 5 | 0 |
 | `SerialPrograms/Source (its own files)` | 0 | 3 | 0 |
-| `SerialPrograms/Source/AIPlaysAll` | 592 | 0 | 0 |
-| `SerialPrograms/Source/AIPlaysAll/Resources` | 1422 | 0 | 0 |
-| `SerialPrograms/Source/CommonFramework` | 38 | 150 | 6 |
-| `SerialPrograms/Source/CommonTools` | 9 | 39 | 0 |
-| `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
-| `SerialPrograms/Source/ControllerInput` | 2 | 5 | 0 |
+| `SerialPrograms/Source/AIPlaysAll` | 917 | 0 | 0 |
+| `SerialPrograms/Source/AIPlaysAll/Resources` | 2214 | 0 | 0 |
+| `SerialPrograms/Source/CommonFramework` | 38 | 164 | 6 |
+| `SerialPrograms/Source/CommonTools` | 9 | 44 | 0 |
+| `SerialPrograms/Source/ComputerPrograms` | 0 | 3 | 0 |
+| `SerialPrograms/Source/ControllerInput` | 2 | 6 | 0 |
 | `SerialPrograms/Source/Controllers` | 24 | 29 | 0 |
-| `SerialPrograms/Source/GameConsole` | 0 | 17 | 0 |
-| `SerialPrograms/Source/Integrations` | 4 | 11 | 0 |
-| `SerialPrograms/Source/Kernels` | 20 | 62 | 0 |
+| `SerialPrograms/Source/GameConsole` | 0 | 22 | 0 |
+| `SerialPrograms/Source/Integrations` | 4 | 12 | 0 |
+| `SerialPrograms/Source/Kernels` | 20 | 64 | 0 |
 | `SerialPrograms/Source/ML` | 15 | 14 | 4 |
-| `SerialPrograms/Source/NintendoSwitch` | 27 | 27 | 2 |
-| `SerialPrograms/Source/Pokemon` | 41 | 11 | 0 |
-| `SerialPrograms/Source/PokemonBDSP` | 40 | 26 | 22 |
+| `SerialPrograms/Source/NintendoSwitch` | 57 | 40 | 2 |
+| `SerialPrograms/Source/Pokemon` | 195 | 16 | 0 |
+| `SerialPrograms/Source/PokemonBDSP` | 619 | 40 | 20 |
 | `SerialPrograms/Source/PythonBindings` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 5 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonChampions` | 10 | 0 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 193 | 85 | 4 |
-| `SerialPrograms/Source/VideoGames/PokemonHome` | 8 | 26 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonLA` | 15 | 47 | 2 |
-| `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 13 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonLZA` | 186 | 74 | 2 |
-| `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 4 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonRSE` | 29 | 18 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonSV` | 16 | 98 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 160 | 43 | 0 |
-| `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 3 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 245 | 88 | 4 |
+| `SerialPrograms/Source/VideoGames/PokemonHome` | 13 | 31 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonLA` | 35 | 54 | 2 |
+| `SerialPrograms/Source/VideoGames/PokemonLGPE` | 25 | 13 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonLZA` | 204 | 67 | 2 |
+| `SerialPrograms/Source/VideoGames/PokemonPokopia` | 2 | 4 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonRSE` | 125 | 22 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonSV` | 70 | 158 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 239 | 111 | 0 |
+| `SerialPrograms/Source/VideoGames/ZeldaTotK` | 2 | 3 | 0 |
 | `SerialPrograms/TesterPictures` | 10 | 0 | 0 |
-| `SerialPrograms/Tools` | 71 | 0 | 0 |
+| `SerialPrograms/Tools` | 230 | 0 | 0 |
 | `Switch2Wireless` | 10 | 0 | 0 |
+| `SwitchPi` | 6 | 0 | 0 |
 | `SwitchWake` | 9 | 0 | 0 |
 | `WiiU` | 5 | 0 | 0 |
 
@@ -249,6 +251,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - M `SerialPrograms/Source/CommonFramework/Tools/FileDownloader.cpp`
 - M `SerialPrograms/Source/CommonFramework/Tools/GlobalThreadPools.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6.5.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6.5.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/QFormatAggregator.cpp`
@@ -1141,6 +1144,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::GraphicsWatch`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Help after an error, in plain words (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ErrorHelp.cpp`, `AIPlaysAll_ErrorHelp.h`, `AIPlaysAll_ErrorPictures.cpp`, `AIPlaysAll_ErrorPictures.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_PcAlert.cpp`, `AIPlaysAll_Discord.cpp`, `AIPlaysAll_TestLog.cpp`
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::note_failure()`), `SerialPrograms/Source/CommonFramework/Notifications/ProgramNotifications.cpp` (*What you can do*)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/error-help.json`; D `console-refuses-board.json`, `error-card-emulator.json`, `error-card-sound-port.json`, `frlg-rng-dec26.json` and `graphics-card.json` there (their texts are in the help now)
+- M `.github/scripts/check_translations.py` (`tr_later()`), `docs/QUICKSTART.md`, `docs/HARDWARE-TESTS.md`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A board that comes loose from the computer in the middle of a run (26 December 2026)
 
 - M `SerialPrograms/Source/Controllers/ControllerConnection.h`, `PABotBase2/PABotBase2_Connection.cpp` (`button_progress()`), `PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`
@@ -1318,6 +1330,13 @@ Not counted in the table above.
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
 - M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026; `get_status` with the story, the badges, the resets and what failed, 28 December 2026)
+
+## The documents follow the window with the cross (2 January 2027)
+
+- M `AGENTS.md`, `CONTRIBUTING.md`, `CodingAgentContext/AutomationProgramPatterns.md`, `SerialPrograms/README.md`, `SerialPrograms/BuildInstructions/` (four guides): links, versions and names that were out of date
+- M the documents of this fork: `README.md`, `ROADMAP.md`, `MILESTONES.md`, `docs/` with `docs/roadmap/`, and the README files next to the code; `.github/ISSUE_TEMPLATE/bug_report.yml`, `hardware_report.yml`
+- M the texts of the guides that a generator writes: `Mobile/tools/autoplay_guide.py`, `SerialPrograms/Tools/GBStoryGen/Source/Write.cpp`, `SerialPrograms/Tools/LGPEStoryGen/Data/guide.md`, `SerialPrograms/Tools/SinnohStoryGen/Source/Guide.cpp`
+- D what nothing used any more: six recordings of the removed Python bot (`Mobile/tests/fixtures/battle_screens.json`, `battle_party_screens.json`, `fight/features*.json`), `SerialPrograms/Source/Pokemon/AutoStory/Pokemon_AutoStoryStats.h`, `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-running-refused.json`, `pi-agent-new-card.json`
 
 ## An AI agent starts and stops the program (1 January 2027)
 
@@ -2318,6 +2337,12 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `docs/CONSOLES.md`, `docs/3DS-TESTING.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`
 - No empty list of games next to the first step of the setup, and the page with the consoles says which installation changes: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`; A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/change-console.json`
 
+## Closing a program while its video is opened again (2 January 2027)
+
+- M `Common/Qt/Redispatch.cpp`, `Redispatch.h`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp`
+
 ## Taken from Pokémon Automation: drawing less, the type Water in HOME (1 January 2027)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoOverlayWidget.cpp`, `VideoOverlayWidget.h`, `VideoOverlayDrawer.cpp`, `VideoOverlayDrawer.h`, `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoOverlayTypes.h` (#2271)
@@ -2326,11 +2351,11 @@ Pokémon Automation's #2266 and #2275, with tests.
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/upstream-sync-jan1.json`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the test pictures at v2.1.0)
 
-## The picture of an older 3DS or 2DS: HzMod and ChirunoMod (1 January 2027)
+## The picture of an older 3DS or 2DS: ChirunoMod (1 January 2027)
 
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSHzMod.cpp`, `AIPlaysAll_3DSHzMod.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSChiruno.cpp`, `AIPlaysAll_3DSChiruno.h`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DS.h`, `AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_3DSPokemonAdapter.h`, `AIPlaysAll_3DSPokemonHunt.cpp`, `AIPlaysAll_3DSPokemonHunt.h`, `AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_NetConsoles.cpp`, `AIPlaysAll_Setup.cpp`, `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp`
-- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-hzmod.json`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-chirunomod.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/3DS-TESTING.md`, `docs/CONSOLES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`
 
@@ -2340,3 +2365,13 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
+
+## Copies of your saves: a list to go back from, and a modded Switch (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SaveBackupPanel.cpp`, `AIPlaysAll_SaveBackupPanel.h`, `AIPlaysAll_SwitchSaves.cpp`, `AIPlaysAll_SwitchSaves.h`, `AIPlaysAll_Ftp.cpp`, `AIPlaysAll_Ftp.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SaveBackup.cpp`, `AIPlaysAll_SaveBackup.h`, `AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_MgbaBuiltIn.h`, `AIPlaysAll_MgbaCore.cpp`, `AIPlaysAll_MgbaCore.h`, `AIPlaysAll_Setup.cpp` (the check of the panel)
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/save-backup.json`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp` (`close_game_from_home()` waits for the copy of a modded Switch)
+- M `SerialPrograms/Source/CommonFramework/Main.cpp`, `GlobalSettingsPanel.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`

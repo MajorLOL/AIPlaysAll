@@ -41,6 +41,16 @@ double part_of(const ImageViewRGB32& image, const Kind& kind){
     return static_cast<double>(count) / static_cast<double>(std::max<size_t>(image.width() * image.height(), 1));
 }
 
+//  The bar over the list is a lighter yellow in Emerald.
+bool is_emerald(const ImageViewRGB32& frame){
+    return part_of(gba_part(frame, 118, 7, 108, 6), [](int, int g, int){ return g >= 214; }) >= 0.5;
+}
+
+//  The red frame that Ruby and Sapphire have as the cursor, (255, 99, 90): one pixel wide.
+bool is_red_frame(int r, int g, int b){
+    return r >= 200 && g >= 44 && g <= 154 && b >= 35 && b <= 145 && r - g >= 90;
+}
+
 
 }   //  namespace
 
@@ -58,17 +68,18 @@ bool bag_list_shown(const ImageViewRGB32& frame){
 }
 
 int bag_list_cursor(const ImageViewRGB32& frame){
+    //  Each game by its own cursor: the "No" and the letters of Ruby and Sapphire are as dark as Emerald's arrow, and in
+    //  the same place.
+    const bool emerald = is_emerald(frame);
     int best = -1;
     double most = 0;
     for (int row = 0; row < BAG_LIST_ROWS; row++){
-        const double arrow = part_of(gba_part(frame, 112, 18 + 16 * row, 7, 12), [](int r, int g, int b){
-            return std::max({r, g, b}) <= 125;
-        });
-        const double border = part_of(gba_part(frame, 109, 18 + 16 * row, 6, 12), [](int r, int g, int b){
-            return r >= 200 && g >= 44 && g <= 154 && b >= 35 && b <= 145 && r - g >= 90;
-        });
-        const double seen = std::max(arrow >= 0.12 ? arrow : 0, border >= 0.12 ? border : 0);
-        if (seen > most){
+        const double seen = emerald
+            ? part_of(gba_part(frame, 112, 18 + 16 * row, 7, 12), [](int r, int g, int b){
+                return std::max({r, g, b}) <= 125;
+            })
+            : part_of(gba_part(frame, 109, 18 + 16 * row, 6, 12), is_red_frame);
+        if (seen >= 0.12 && seen > most){
             most = seen;
             best = row;
         }
@@ -76,20 +87,13 @@ int bag_list_cursor(const ImageViewRGB32& frame){
     return best;
 }
 
-//  The bar over the list is a lighter yellow in Emerald.
-static bool is_emerald(const ImageViewRGB32& frame){
-    return part_of(gba_part(frame, 118, 7, 108, 6), [](int, int g, int){ return g >= 214; }) >= 0.5;
-}
-
 std::string read_bag_berry(Logger& logger, Language language, const ImageViewRGB32& frame, int row){
-    //  Without the number before the name, and without how many there are.
-    const bool emerald = is_emerald(frame);
+    //  Without the number before the name, and without how many there are. The letters are dark in both, (74, 74, 74) in
+    //  Ruby and Sapphire.
     const OCR::StringMatchResult result = Pokemon::BerryNameReader::instance().read_substring(
         logger, language,
-        emerald ? gba_part(frame, 142, 16 + 16 * row, 66, 16) : gba_part(frame, 135, 16 + 16 * row, 72, 16),
-        emerald
-            ? std::vector<OCR::TextColorRange>{{combine_rgb(0, 0, 0), combine_rgb(150, 150, 150)}}
-            : std::vector<OCR::TextColorRange>{{combine_rgb(225, 225, 214), combine_rgb(255, 255, 255)}}
+        is_emerald(frame) ? gba_part(frame, 142, 16 + 16 * row, 66, 16) : gba_part(frame, 135, 16 + 16 * row, 72, 16),
+        {{combine_rgb(0, 0, 0), combine_rgb(150, 150, 150)}}
     );
     return result.results.empty() ? std::string() : result.results.begin()->second.token;
 }
@@ -145,8 +149,7 @@ const DigitShapes RUBY_SAPPHIRE_DIGITS = {
 
 
 int read_bag_quantity(const ImageViewRGB32& frame, int row){
-    const bool emerald = is_emerald(frame);
-    const DigitShapes& digits = emerald ? EMERALD_DIGITS : RUBY_SAPPHIRE_DIGITS;
+    const DigitShapes& digits = is_emerald(frame) ? EMERALD_DIGITS : RUBY_SAPPHIRE_DIGITS;
     const ImageFloatBox& game = GameSettings::instance().GAME_BOX;
     const auto written = [&](double x, double y){
         const double px = (game.x + game.width * x / 240) * static_cast<double>(frame.width());
@@ -155,7 +158,7 @@ int read_bag_quantity(const ImageViewRGB32& frame, int row){
             std::min(static_cast<size_t>(std::max(px, 0.)), frame.width() - 1),
             std::min(static_cast<size_t>(std::max(py, 0.)), frame.height() - 1)
         );
-        return emerald ? ((p >> 16) & 0xff) <= 150 : (p & 0xff) >= 214;
+        return ((p >> 16) & 0xff) <= 150;
     };
 
     //  From the last digit to the first. At most a pixel from where they should be, and all of them the same.

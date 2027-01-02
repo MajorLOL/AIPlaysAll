@@ -7,6 +7,7 @@
 #include <set>
 #include "Common/Cpp/EarlyShutdown.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
+#include "Common/Qt/Redispatch.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/GlobalServices.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
@@ -171,11 +172,20 @@ void VideoSession::remove_frame_listener(VideoFrameListener& listener){
 
 
 bool VideoSession::try_shutdown() noexcept{
+    //  AIPlaysAll: the watchdog first. It may be opening the video again at this
+    //  moment (no picture came in), and "m_video_source" is its own until then.
+    //  A capture card is closed and opened on the main thread, which is the one
+    //  that waits here: without its help each waits for the other, and the
+    //  window stands still for good.
+    if (!global_watchdog().try_remove(*this)){
+        run_waiting_on_main_thread();
+        return false;
+    }
     if (m_video_source){
         m_video_source->remove_source_frame_listener(*this);
         m_video_source->remove_rendered_frame_listener(*this);
     }
-    return global_watchdog().try_remove(*this);
+    return true;
 }
 VideoSession::~VideoSession(){
     {

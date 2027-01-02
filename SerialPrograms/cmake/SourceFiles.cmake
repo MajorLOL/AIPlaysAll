@@ -1941,6 +1941,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h
     Source/AIPlaysAll/AIPlaysAll_Endfield.cpp
     Source/AIPlaysAll/AIPlaysAll_Endfield.h
+    Source/AIPlaysAll/AIPlaysAll_Ftp.cpp
+    Source/AIPlaysAll/AIPlaysAll_Ftp.h
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.cpp
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.h
     Source/AIPlaysAll/AIPlaysAll_OpenH264.cpp
@@ -1990,6 +1992,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_RunStats.h
     Source/AIPlaysAll/AIPlaysAll_SaveBackup.cpp
     Source/AIPlaysAll/AIPlaysAll_SaveBackup.h
+    Source/AIPlaysAll/AIPlaysAll_SaveBackupPanel.cpp
+    Source/AIPlaysAll/AIPlaysAll_SaveBackupPanel.h
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.cpp
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.h
     Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp
@@ -2039,6 +2043,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_FastJpeg_x64_AVX2.h
     Source/AIPlaysAll/AIPlaysAll_Embed.cpp
     Source/AIPlaysAll/AIPlaysAll_Embed.h
+    Source/AIPlaysAll/AIPlaysAll_ErrorHelp.cpp
+    Source/AIPlaysAll/AIPlaysAll_ErrorHelp.h
+    Source/AIPlaysAll/AIPlaysAll_ErrorPictures.cpp
+    Source/AIPlaysAll/AIPlaysAll_ErrorPictures.h
     Source/AIPlaysAll/AIPlaysAll_HardwareOverview.cpp
     Source/AIPlaysAll/AIPlaysAll_HardwareOverview.h
     Source/AIPlaysAll/AIPlaysAll_Host.cpp
@@ -2280,6 +2288,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.h
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchSaves.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchSaves.h
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.h
     Source/AIPlaysAll/AIPlaysAll_GraphicsWatch.cpp
@@ -2367,8 +2377,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
     Source/AIPlaysAll/AIPlaysAll_3DS.h
-    Source/AIPlaysAll/AIPlaysAll_3DSHzMod.cpp
-    Source/AIPlaysAll/AIPlaysAll_3DSHzMod.h
+    Source/AIPlaysAll/AIPlaysAll_3DSChiruno.cpp
+    Source/AIPlaysAll/AIPlaysAll_3DSChiruno.h
     Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp
     Source/AIPlaysAll/AIPlaysAll_3DSLink.h
     Source/AIPlaysAll/AIPlaysAll_3DSMemory.cpp
@@ -2542,7 +2552,6 @@ file(GLOB LIBRARY_SOURCES
     Source/Pokemon/AutoStory/Pokemon_AutoStoryResources.h
     Source/Pokemon/AutoStory/Pokemon_AutoStoryResources_Tests.cpp
     Source/Pokemon/AutoStory/Pokemon_AutoStoryResources_Tests.h
-    Source/Pokemon/AutoStory/Pokemon_AutoStoryStats.h
     Source/Pokemon/AutoStory/Pokemon_CenterVisit.cpp
     Source/Pokemon/AutoStory/Pokemon_CenterVisit.h
     Source/Pokemon/AutoStory/Pokemon_CenterVisit_Tests.cpp
@@ -3294,6 +3303,10 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Programs/Underground/PokemonBDSP_UndergroundRoute.h
     Source/PokemonBDSP/Programs/Underground/PokemonBDSP_UndergroundWallLock.cpp
     Source/PokemonBDSP/Programs/Underground/PokemonBDSP_UndergroundWallLock.h
+    Source/PokemonBDSP/Programs/Underground/PokemonBDSP_WallForecast.cpp
+    Source/PokemonBDSP/Programs/Underground/PokemonBDSP_WallForecast.h
+    Source/PokemonBDSP/Programs/Underground/PokemonBDSP_WallPredictor.cpp
+    Source/PokemonBDSP/Programs/Underground/PokemonBDSP_WallPredictor.h
     Source/PokemonBDSP/Resources/PokemonBDSP_NameDatabase.cpp
     Source/PokemonBDSP/Resources/PokemonBDSP_NameDatabase.h
     Source/PokemonBDSP/Rng/PokemonBDSP_AdvanceClock.cpp

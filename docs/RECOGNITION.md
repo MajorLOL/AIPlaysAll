@@ -16,7 +16,7 @@ recognition: the repair "forever-friends" - tapping CONTINUE at (0.500, 0.871) (
 
 The program looks at the start of a run, every half hour, and when it got stuck and starts the game again. Without internet it plays with the newest repairs that it has: those of the last time, or those in the build itself.
 
-To switch it off: **About**, *Fetch repairs for new screens of Pokémon GO from github.com while it plays*. Nothing about you or your account goes along with the question; github.com sees your internet address, as with the check for updates.
+To switch it off: **Settings**, **About AIPlaysAll**, *Fetch repairs for new screens of Pokémon GO from github.com while it plays*. Nothing about you or your account goes along with the question; github.com sees your internet address, as with the check for updates.
 
 **What a repair cannot do.** It is a list of things to look for and simple answers, not a program. It never taps on a button that says that it buys, pays, takes coins, signs out, deletes, transfers, powers up, evolves, purifies, trades or throws away: the program reads the button before every tap of a repair and leaves it alone then, also with a letter that is read wrong. Of a button without words the name under it counts; when nothing is read at all it is taken for one that says OK, so it is left alone on a screen that asks for one of those things or that sells something. When the text of the screen cannot be read, a repair taps nothing. While the bag is cleaned up, the names of the items are those of the game: a repair cannot change what is thrown away.
 

@@ -17,6 +17,7 @@
 #include "Integrations/DiscordSettingsOption.h"
 #include "Integrations/DiscordWebhook.h"
 #include "Integrations/DppIntegration/DppClient.h"
+#include "AIPlaysAll/AIPlaysAll_ErrorHelp.h"
 #include "AIPlaysAll/AIPlaysAll_PcAlert.h"
 #include "ProgramNotifications.h"
 
@@ -375,7 +376,8 @@ void send_program_fatal_error_notification(
         env, settings,
         COLOR_RED,
         "Program Stopped (Fatal Error)",
-        {{"Message:", message}}, "",
+        //  AIPlaysAll: and what to do about it, when that is known.
+        {{"Message:", message}, AIPlaysAll::help_field(message)}, "",
         image, keep_file
     );
 }
