@@ -965,9 +965,13 @@ void MainWindow::connect_player2(){
 }
 void MainWindow::on_busy(){
     AIPlaysAll::RemotePlay::set_busy(true);
+    const bool was_busy = m_busy;
     m_busy = true;
     m_ran_since_open = true;
-    m_busy_since = QDateTime::currentMSecsSinceEpoch();
+    //  (Also called when the program starts to stop: that is the same run.)
+    if (!was_busy){
+        m_busy_since = QDateTime::currentMSecsSinceEpoch();
+    }
     m_busy_name = m_current_panel != nullptr
         ? QString::fromStdString(m_current_panel->descriptor().display_name())
         : QString();
@@ -1558,10 +1562,10 @@ void MainWindow::make_app_view(bool test){
     actions.stop_program = [this]{
         if (ProgramSession* program = dynamic_cast<ProgramSession*>(m_current_panel.get())){
             global_logger_tagged().log("Stopping " + m_current_panel->descriptor().display_name() + ": Stop on the page with the programs.");
-            const std::string error = program->stop_program();
-            if (!error.empty()){
-                program->report_error(error);
-            }
+            //  Not waited for: the window stood still until the program had
+            //  ended (Pokemon GO: 3 to 20 seconds), and did not even draw
+            //  "Stops..." (2 January 2027).
+            program->request_stop();
         }
     };
     //  The program's picture for that page while it runs there (it has the

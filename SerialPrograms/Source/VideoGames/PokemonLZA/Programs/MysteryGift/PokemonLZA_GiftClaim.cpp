@@ -6,9 +6,11 @@
 
 #include <format>
 #include <utility>
+#include <vector>
 #include "VideoGames/PokemonLZA/Inference/PokemonLZA_MysteryGiftScreens.h"
 #include "VideoGames/PokemonLZA/Inference/PokemonLZA_TutorialCardDetector.h"
 #include "PokemonLZA_GiftClaim.h"
+#include "PokemonLZA_GiftCodeTyping.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -35,16 +37,23 @@ constexpr Milliseconds UNKNOWN_LIMIT = 60s;
 
 class GiftClaimer{
 public:
-    explicit GiftClaimer(const GiftConsole& console)
+    //  An empty code: the gift of the list that the console finds.
+    GiftClaimer(const GiftConsole& console, std::string code)
         : m_console(console)
+        , m_code(std::move(code))
     {}
 
     GiftClaim run(){
         GiftClaim claim;
         claim.outcome = go();
-        claim.problem = std::move(m_problem);
         claim.frame = m_frame;
         claim.in_main_menu = leave();
+        if (claim.outcome == GiftOutcome::FAILED && m_late_card){
+            m_console.log("Mystery Gift: received after all.");
+            claim.outcome = GiftOutcome::RECEIVED;
+            m_problem.clear();
+        }
+        claim.problem = std::move(m_problem);
         return claim;
     }
 
@@ -57,6 +66,11 @@ private:
 
     void press(Button button, Milliseconds release){
         m_console.press(button, 100ms, release);
+        m_spent += 100ms + release;
+    }
+    void wait(Milliseconds duration){
+        m_console.wait(duration);
+        m_spent += duration;
     }
 
     //  The first screen that stays. Unknown when none does within `limit`.
@@ -78,12 +92,16 @@ private:
             if (waited >= limit + (now.kind == Kind::UNKNOWN ? 0ms : SETTLE_LIMIT)){
                 return {};
             }
-            m_console.wait(LOOK_EVERY);
+            wait(LOOK_EVERY);
         }
     }
 
     GiftOutcome go(){
-        for (const auto step : {&GiftClaimer::open_gift_menu, &GiftClaimer::connect, &GiftClaimer::choose}){
+        using Step = std::optional<GiftOutcome> (GiftClaimer::*)();
+        const std::vector<Step> steps = m_code.empty()
+            ? std::vector<Step>{&GiftClaimer::open_gift_menu, &GiftClaimer::connect, &GiftClaimer::choose}
+            : std::vector<Step>{&GiftClaimer::open_gift_menu, &GiftClaimer::open_keyboard, &GiftClaimer::enter_code};
+        for (const Step step : steps){
             if (const std::optional<GiftOutcome> ended = (this->*step)()){
                 return *ended;
             }
@@ -116,7 +134,7 @@ private:
             if (m_frame && read_gift_screen(*m_frame.frame).kind != Kind::MAIN_MENU){
                 return true;
             }
-            m_console.wait(LOOK_EVERY);
+            wait(LOOK_EVERY);
         }
         m_console.log("Mystery Gift: Link Play did not open.");
         return false;
@@ -190,11 +208,15 @@ private:
                 if (screen.text != Text::NONE){
                     break;
                 }
+                if (screen.row != VIA_INTERNET_ROW){
+                    press(BUTTON_UP, 500ms);
+                    continue;
+                }
                 if (menu_looks >= MENU_LOOKS){
                     return fail("the game does not get to the list of gifts of the Internet");
                 }
                 if (menu_looks++ % LOOKS_PER_A != 0){
-                    m_console.wait(1500ms);
+                    wait(1500ms);
                     continue;
                 }
                 break;
@@ -203,6 +225,7 @@ private:
                 break;
             case Kind::MAIN_MENU:
             case Kind::GIFT_CARD:
+            case Kind::CODE_KEYBOARD:
                 return fail(std::format("the {} shows instead of the list of gifts", to_string(screen)));
             case Kind::UNKNOWN:
                 unknown += 5s;
@@ -221,6 +244,153 @@ private:
         return fail("the game asks a question that the program does not know");
     }
 
+    //  "Get with Code/Password", and on through what the game says: a card that
+    //  warns about the battery of the console is one of it.
+    std::optional<GiftOutcome> open_keyboard(){
+        constexpr size_t MENU_LOOKS = 24;
+        constexpr size_t LOOKS_PER_A = 3;
+        Milliseconds unknown = 0ms;
+        size_t menu_looks = 0;
+        bool moved = false;
+        for (size_t c = 0; c < 80; c++){
+            const GiftScreen screen = settled(5s);
+            if (screen.text == Text::NO){
+                return ask_not_known();
+            }
+            switch (screen.kind){
+            case Kind::CODE_KEYBOARD:
+                return std::nullopt;
+            case Kind::GIFT_MENU:
+                if (screen.text != Text::NONE){
+                    break;
+                }
+                if (screen.row != WITH_CODE_ROW){
+                    press(screen.row < WITH_CODE_ROW ? BUTTON_DOWN : BUTTON_UP, 500ms);
+                    moved = screen.row < WITH_CODE_ROW;
+                    continue;
+                }
+                moved = false;
+                if (menu_looks >= MENU_LOOKS){
+                    return fail("the game does not open the keyboard for the code");
+                }
+                if (menu_looks++ % LOOKS_PER_A != 0){
+                    wait(1500ms);
+                    continue;
+                }
+                break;
+            case Kind::TEXT_ONLY:
+            case Kind::NOTICE:
+                break;
+            case Kind::MAIN_MENU:
+            case Kind::GIFT_LIST:
+            case Kind::GIFT_CARD:
+                return fail(std::format("the {} shows instead of the keyboard for the code", to_string(screen)));
+            case Kind::UNKNOWN:
+                //  One row down from a menu that did show: that row is not read
+                //  the way it was measured, but it is the one.
+                if (moved){
+                    moved = false;
+                    break;
+                }
+                unknown += 5s;
+                if (unknown >= UNKNOWN_LIMIT){
+                    return fail("a screen shows on the way to the keyboard for the code that the program does not know");
+                }
+                continue;
+            }
+            unknown = 0ms;
+            press(BUTTON_A, 1500ms);
+        }
+        return fail("the game keeps asking on the way to the keyboard for the code");
+    }
+
+    //  The code, and what the game says to it. Its gift comes in a list, selected.
+    std::optional<GiftOutcome> enter_code(){
+        if (const std::optional<std::string> problem = type_gift_code(m_console, m_code)){
+            return fail(*problem);
+        }
+        press(BUTTON_PLUS, 3s);
+        constexpr size_t TRIES = 3;
+        constexpr size_t LOOKS_PER_PLUS = 3;
+        //  The menu can show without a word while the game asks the Internet:
+        //  about a minute, and less once the game said something.
+        constexpr size_t MENU_LOOKS = 24;
+        constexpr size_t MENU_LOOKS_AFTER_LINE = 8;
+        Milliseconds unknown = 0ms;
+        size_t keyboard_looks = 0, menu_looks = 0;
+        bool closed = false;
+        bool line_passed = false;
+        for (size_t c = 0; c < 80; c++){
+            const GiftScreen screen = settled(5s);
+            closed |= screen.kind != Kind::CODE_KEYBOARD && screen.kind != Kind::UNKNOWN;
+            if (screen.text == Text::NO){
+                return ask_not_known();
+            }
+            switch (screen.kind){
+            case Kind::GIFT_LIST:
+                if (screen.text == Text::NONE){
+                    m_gift_row = screen.row;
+                    m_gifts = count_gift_rows(*m_frame.frame);
+                    return std::nullopt;
+                }
+                break;
+            case Kind::GIFT_CARD:
+                m_console.log("Mystery Gift: received.");
+                return GiftOutcome::RECEIVED;
+            case Kind::NOTICE:
+                m_console.log("Mystery Gift: a message instead of the gift, as for a code that was used before.");
+                return GiftOutcome::RECEIVED_BEFORE;
+            case Kind::CODE_KEYBOARD:
+                if (closed){
+                    return refused();
+                }
+                if (++keyboard_looks >= TRIES * LOOKS_PER_PLUS){
+                    return fail("the keyboard for the code stays open");
+                }
+                if (keyboard_looks % LOOKS_PER_PLUS == 0){
+                    press(BUTTON_PLUS, 3s);
+                }else{
+                    wait(1500ms);
+                }
+                continue;
+            case Kind::GIFT_MENU:
+                if (screen.text != Text::NONE){
+                    break;
+                }
+                if (++menu_looks >= (line_passed ? MENU_LOOKS_AFTER_LINE : MENU_LOOKS)){
+                    return refused();
+                }
+                wait(1500ms);
+                continue;
+            case Kind::TEXT_ONLY:
+                break;
+            case Kind::MAIN_MENU:
+                return fail("the game went back to the main menu instead of answering the code");
+            case Kind::UNKNOWN:
+                unknown += 5s;
+                if (unknown >= UNKNOWN_LIMIT){
+                    return fail("a screen shows after the code that the program does not know");
+                }
+                continue;
+            }
+            unknown = 0ms;
+            line_passed = true;
+            menu_looks = 0;
+            press(BUTTON_A, 1500ms);
+        }
+        return fail("the game keeps asking after the code");
+    }
+
+    GiftOutcome refused(){
+        m_console.log("Mystery Gift: the game gives nothing for the code.");
+        return GiftOutcome::CODE_REFUSED;
+    }
+
+    //  The row of the gift, when the list shows.
+    std::optional<size_t> find_gift() const{
+        return m_code.empty() ? m_console.find_gift(*m_frame.frame) : std::optional<size_t>(m_gift_row);
+    }
+
     //  The cursor onto the gift.
     std::optional<GiftOutcome> choose(){
         size_t scrolls = 0;
@@ -236,7 +406,7 @@ private:
                 press(BUTTON_A, 1500ms);
                 continue;
             }
-            const std::optional<size_t> gift = m_console.find_gift(*m_frame.frame);
+            const std::optional<size_t> gift = find_gift();
             if (gift == screen.row){
                 m_gift_row = screen.row;
                 m_gifts = count_gift_rows(*m_frame.frame);
@@ -273,9 +443,10 @@ private:
 
     GiftOutcome claim(){
         press(BUTTON_A, 2s);
+        m_gift_asked = true;
         size_t still_listed = 0;
         size_t fewer = 0;
-        for (Milliseconds waited = 0ms; waited < 90s; waited += 5s){
+        for (const Milliseconds start = m_spent; m_spent - start < 90s;){
             const GiftScreen screen = settled(5s);
             if (screen.text == Text::NO){
                 return ask_not_known();
@@ -299,22 +470,22 @@ private:
                         m_console.log("Mystery Gift: the gift left the list, so it was received.");
                         return GiftOutcome::RECEIVED;
                     }
-                    m_console.wait(500ms);
+                    wait(500ms);
                     break;
                 }
                 fewer = 0;
                 if (screen.row != m_gift_row){
-                    if (choose()){
+                    if (!m_code.empty() || choose()){
                         return fail("the list of gifts changed after the choice");
                     }
                     press(BUTTON_A, 2s);
                     break;
                 }
                 //  The A did not arrive, or the game still asks the Internet.
-                if (++still_listed % 3 == 0 && m_console.find_gift(*m_frame.frame) == screen.row){
+                if (++still_listed % 3 == 0 && find_gift() == screen.row){
                     press(BUTTON_A, 2s);
                 }else{
-                    m_console.wait(2s);
+                    wait(2s);
                 }
                 break;
             }
@@ -322,11 +493,15 @@ private:
             case Kind::TEXT_ONLY:
                 if (screen.text != Text::NONE){
                     press(BUTTON_A, 1500ms);
+                }else{
+                    wait(1500ms);
                 }
                 break;
             case Kind::MAIN_MENU:
                 return fail("the game went back to the main menu instead of giving the gift");
+            case Kind::CODE_KEYBOARD:
             case Kind::UNKNOWN:
+                wait(LOOK_EVERY);
                 break;
             }
         }
@@ -348,9 +523,13 @@ private:
             if (unknown >= UNKNOWN_LIMIT){
                 break;
             }
+            m_late_card |= m_gift_asked && screen.kind == Kind::GIFT_CARD;
             const bool gift_behind = screen.kind == Kind::GIFT_LIST || screen.kind == Kind::GIFT_CARD;
             if (screen.kind == Kind::MAIN_MENU){
                 return true;
+            }else if (screen.kind == Kind::CODE_KEYBOARD){
+                //  B takes a character away there.
+                press(BUTTON_X, 1500ms);
             }else if (screen.text == Text::NO && on_no++ % 2 != 0){
                 press(BUTTON_UP, 500ms);
             }else if (screen.text == Text::YES || (screen.text == Text::LINE && !gift_behind)){
@@ -364,18 +543,28 @@ private:
     }
 
     const GiftConsole& m_console;
+    const std::string m_code;
     VideoSnapshot m_frame;
     GiftScreen m_told;
     std::string m_problem;
     size_t m_gift_row = 0;
     size_t m_gifts = 0;
+    //  What the presses and the waits took so far.
+    Milliseconds m_spent = 0ms;
+    bool m_gift_asked = false;
+    //  The gift came after the program had given up on it.
+    bool m_late_card = false;
 };
 
 } // namespace
 
 
 GiftClaim claim_internet_gift(const GiftConsole& console){
-    return GiftClaimer(console).run();
+    return GiftClaimer(console, "").run();
+}
+
+GiftClaim claim_gift_with_code(const GiftConsole& console, const std::string& code){
+    return GiftClaimer(console, code).run();
 }
 
 

@@ -1184,6 +1184,15 @@ bool close_instance_if_idle(const QString& id){
     return send_instance_command(instance_link_name(shared_base_path(), "i" + id), CLOSE_IF_IDLE_COMMAND, 500);
 }
 
+const char* const STOP_PROGRAM_COMMAND = "stop-program";
+
+bool stop_instance_program(const QString& id){
+    if (!valid_instance_id(id) || g_test_run){
+        return false;
+    }
+    return send_instance_command(instance_link_name(shared_base_path(), "i" + id), STOP_PROGRAM_COMMAND);
+}
+
 namespace{
 std::function<QString()>& idle_check(){
     static std::function<QString()> check;

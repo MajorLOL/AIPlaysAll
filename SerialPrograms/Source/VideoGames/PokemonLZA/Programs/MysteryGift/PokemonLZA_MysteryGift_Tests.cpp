@@ -20,6 +20,7 @@
 #include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonLZA/Inference/PokemonLZA_MysteryGiftScreens.h"
 #include "PokemonLZA_GiftClaim.h"
+#include "PokemonLZA_GiftCode_Tests.h"
 #include "PokemonLZA_MysteryGift_Tests.h"
 
 namespace PokemonAutomation{
@@ -73,6 +74,10 @@ const ScreenCase SCREEN_CASES[] = {
     {"NintendoSwitch/UpdateMenuDetector/English_White_2_True",         {}},
     {"gift-received-before-ja-360p",         {.kind = Kind::NOTICE}},
     {"gift-received-before-zh-hans",         {.kind = Kind::NOTICE}},
+    {"code-used-before-ja-360p",             {.kind = Kind::NOTICE}},
+    {"code-used-before-zh-hans-360p",        {.kind = Kind::NOTICE}},
+    {"code-used-before-zh-hans-2-360p",      {.kind = Kind::NOTICE}},
+    {"plza-code-dark-cursor-on-1",           {.kind = Kind::CODE_KEYBOARD}},
 };
 
 class Test_GiftScreen : public ImageUnitTest{
@@ -201,6 +206,36 @@ private:
 };
 
 
+//  The keyboard of a Switch, as GamePilot has it.
+class Test_RealCodeKeyboard : public ImageUnitTest{
+public:
+    Test_RealCodeKeyboard()
+        : ImageUnitTest("PokemonLZA::MysteryGift - the keyboard for a code", {picture("plza-code-dark-cursor-on-1")})
+    {}
+    virtual UnitTestResult run_on_images(Logger&, CancellableScope&, const std::vector<ImageRGB32>& images) const override{
+        //  The field is grey in the picture.
+        const CodeKeyboard expected{.layout = CodeKeyboard::Layout::QWERTY, .cursor = CodeKey{0, 0}, .typed = {}};
+        for (const size_t height : {1080, 720, 360}){
+            if (read_code_keyboard(images[0].scale_to(height * 16 / 9, height)) != expected){
+                return std::format("read something else with {} lines", height);
+            }
+        }
+        return true;
+    }
+};
+
+
+enum class CodeAnswer{
+    GIFT,
+    USED_BEFORE,
+    //  A line in the gift menu, and back to that menu.
+    REFUSED,
+    //  The same, and back to the keyboard.
+    REFUSED_ON_KEYBOARD,
+    //  The keyboard does not close.
+    NONE,
+};
+
 //  The game between the overworld and the gift, with what can go wrong.
 struct MadeUpOptions{
     size_t start_row = 0;
@@ -223,6 +258,16 @@ struct MadeUpOptions{
     size_t lost_press = 0;
     //  The game answers A in the list only after this many looks.
     size_t slow_looks = 0;
+    //  The code that is asked for; empty: the gift of the list.
+    std::string code = {};
+    CodeAnswer answer = CodeAnswer::GIFT;
+    MadeUpKeyboardOptions keyboard = {};
+    //  The selected second row of the gift menu looks different than measured.
+    bool second_row_reads = true;
+    //  The gift menu shows without a word for this many looks after the code.
+    size_t slow_answer = 0;
+    //  Then a line, and that many looks without a word again.
+    bool line_first = false;
 };
 
 class MadeUpGame{
@@ -244,6 +289,10 @@ public:
         ASKS_ON_YES,
         STOP_RECEIVING,
         DISCONNECT,
+        BATTERY_WARNING,
+        KEYBOARD,
+        LINE_FIRST,
+        REFUSED,
     };
 
     static std::vector<std::string> pictures(){
@@ -263,6 +312,7 @@ public:
         : m_options(options)
         , m_pictures(pictures)
         , m_black(192, 108)
+        , m_keyboard(options.keyboard)
         , m_row(options.start_row)
     {
         m_black.fill(0xff000000);
@@ -285,6 +335,14 @@ public:
     }
 
     VideoSnapshot frame(){
+        if (m_wait_answer > 0 && --m_wait_answer == 0){
+            if (m_options.line_first && !m_line_said){
+                m_line_said = true;
+                m_state = State::LINE_FIRST;
+            }else{
+                answer_code();
+            }
+        }
         if (m_wait_card > 0 && --m_wait_card == 0){
             m_state = m_options.asks_on_no ? State::ASKS_ON_NO : m_options.received_before ? State::NOTICE : State::CARD;
             m_received = m_state == State::CARD;
@@ -292,6 +350,9 @@ public:
         if (m_fade > 0){
             m_fade--;
             return VideoSnapshot(m_black.copy(), current_time());
+        }
+        if (m_state == State::KEYBOARD){
+            return VideoSnapshot(m_keyboard.frame(), current_time());
         }
         return VideoSnapshot(shown(), current_time());
     }
@@ -302,10 +363,39 @@ public:
 
     State state() const{ return m_state; }
     bool received() const{ return m_received; }
+    //  How often PLUS sent a code.
+    size_t codes() const{ return m_codes; }
     //  A press that would have done something else than was asked.
-    const std::string& wrong_press() const{ return m_wrong_press; }
+    const std::string& wrong_press() const{
+        return m_wrong_press.empty() ? m_keyboard.wrong_press() : m_wrong_press;
+    }
 
 private:
+    //  PLUS on the keyboard.
+    void take_code(){
+        if (m_options.answer == CodeAnswer::NONE){
+            return;
+        }
+        m_codes++;
+        if (m_keyboard.text() != m_options.code){
+            m_wrong_press = std::format("the code {}", m_keyboard.text());
+        }
+        m_wait_answer = m_options.slow_answer;
+        if (m_wait_answer > 0){
+            m_state = State::GIFT_MENU;
+        }else{
+            answer_code();
+        }
+    }
+
+    void answer_code(){
+        const bool right = m_keyboard.text() == m_options.code;
+        m_state = right && m_options.answer == CodeAnswer::GIFT ? State::LIST
+            : right && m_options.answer == CodeAnswer::USED_BEFORE ? State::NOTICE
+            : State::REFUSED;
+        m_selected = m_options.gift_row;
+    }
+
     bool gift_is_listed() const{
         return m_options.gift_listed && !m_received;
     }
@@ -349,11 +439,38 @@ private:
             }
             return;
         case State::GIFT_MENU:
-            if (button == BUTTON_A){
+            if (button == BUTTON_DOWN){
+                m_menu_row = (m_menu_row + 1) % GIFT_MENU_ROWS;
+            }else if (button == BUTTON_UP){
+                m_menu_row = (m_menu_row + GIFT_MENU_ROWS - 1) % GIFT_MENU_ROWS;
+            }else if (button == BUTTON_A && (m_menu_row == WITH_CODE_ROW) != !m_options.code.empty()){
+                m_wrong_press = "A on another row of the gift menu";
+            }else if (button == BUTTON_A && m_menu_row == WITH_CODE_ROW){
+                m_state = m_options.console_asks ? State::CONSOLE_ASKS : State::BATTERY_WARNING;
+            }else if (button == BUTTON_A){
                 m_state = m_options.console_asks ? State::CONSOLE_ASKS : m_options.asks_to_save ? State::ASKS_TO_SAVE : State::CONNECTED;
             }else if (button == BUTTON_B){
                 m_state = State::DISCONNECT;
             }
+            return;
+        case State::BATTERY_WARNING:
+            m_state = button == BUTTON_A ? State::KEYBOARD : State::GIFT_MENU;
+            return;
+        case State::KEYBOARD:
+            if (button == BUTTON_PLUS){
+                take_code();
+            }else if (button == BUTTON_X){
+                m_state = State::GIFT_MENU;
+            }else{
+                m_keyboard.press(button);
+            }
+            return;
+        case State::LINE_FIRST:
+            m_state = State::GIFT_MENU;
+            m_wait_answer = m_options.slow_answer;
+            return;
+        case State::REFUSED:
+            m_state = m_options.answer == CodeAnswer::REFUSED_ON_KEYBOARD ? State::KEYBOARD : State::GIFT_MENU;
             return;
         case State::ASKS_TO_SAVE:
             m_state = button == BUTTON_A ? State::CONNECTED : State::GIFT_MENU;
@@ -388,7 +505,7 @@ private:
             return;
         case State::CARD:
         case State::NOTICE:
-            m_state = State::LIST;
+            m_state = !m_options.code.empty() && m_options.answer == CodeAnswer::USED_BEFORE ? State::GIFT_MENU : State::LIST;
             m_selected = 0;
             return;
         case State::ASKS_ON_NO:
@@ -438,8 +555,12 @@ private:
         case State::CONSOLE_ASKS:
             return m_pictures[10].copy();
         case State::GIFT_MENU:
-            return m_pictures[1].copy();
+            return m_menu_row != 0 && !m_options.second_row_reads
+                ? m_black.copy()
+                : with_rows_exchanged(m_pictures[1], 0, m_menu_row, 341, 142, 112, 540, 1560);
         case State::CONNECTED:
+        case State::LINE_FIRST:
+        case State::REFUSED:
             return m_pictures[2].copy();
         case State::ASKS_TO_SAVE:
         case State::DISCONNECT:
@@ -451,7 +572,10 @@ private:
         case State::CARD:
             return m_pictures[6].copy();
         case State::NOTICE:
+        case State::BATTERY_WARNING:
             return m_pictures[7].copy();
+        case State::KEYBOARD:
+            break;
         case State::ASKS_ON_NO:
             return m_pictures[9].copy();
         case State::ASKS_ON_YES:
@@ -464,7 +588,10 @@ private:
     const MadeUpOptions& m_options;
     const std::vector<ImageRGB32>& m_pictures;
     ImageRGB32 m_black;
+    MadeUpKeyboard m_keyboard;
     State m_state = State::MAIN_MENU;
+    size_t m_menu_row = 0;
+    size_t m_codes = 0;
     size_t m_row;
     size_t m_column = 0;
     size_t m_line = 0;
@@ -472,6 +599,8 @@ private:
     size_t m_presses = 0;
     size_t m_fade = 0;
     size_t m_wait_card = 0;
+    size_t m_wait_answer = 0;
+    bool m_line_said = false;
     bool m_received = false;
     std::string m_wrong_press;
 };
@@ -499,6 +628,26 @@ const ClaimCase CLAIM_CASES[] = {
     {"a question that opens on No", {.asks_on_no = true}, GiftOutcome::FAILED},
 };
 
+const std::string A_CODE = "CELEBRATE30TH";
+
+const ClaimCase CODE_CASES[] = {
+    {"received", {.code = A_CODE}, GiftOutcome::RECEIVED},
+    {"received, on a Switch 2", {.code = A_CODE, .keyboard = {.switch2 = true}}, GiftOutcome::RECEIVED},
+    {"received, on a keyboard that hardly reads", {.code = A_CODE, .keyboard = {.switch2 = true, .cursor_shows = false, .field_shows = false}}, GiftOutcome::RECEIVED},
+    {"received, from a menu row that does not read", {.code = A_CODE, .second_row_reads = false}, GiftOutcome::RECEIVED},
+    {"received, the only gift of its list", {.gift_row = 0, .code = A_CODE}, GiftOutcome::RECEIVED},
+    {"received, with a slow answer", {.slow_looks = 40, .code = A_CODE}, GiftOutcome::RECEIVED},
+    {"received, with a slow answer to the code", {.code = A_CODE, .slow_answer = 120}, GiftOutcome::RECEIVED},
+    {"received, with a slow answer after a line", {.code = A_CODE, .slow_answer = 35, .line_first = true}, GiftOutcome::RECEIVED},
+    {"used before", {.code = A_CODE, .answer = CodeAnswer::USED_BEFORE}, GiftOutcome::RECEIVED_BEFORE},
+    {"used before, told after the choice", {.received_before = true, .code = A_CODE}, GiftOutcome::RECEIVED_BEFORE},
+    {"refused", {.code = A_CODE, .answer = CodeAnswer::REFUSED}, GiftOutcome::CODE_REFUSED},
+    {"refused, back on the keyboard", {.code = A_CODE, .answer = CodeAnswer::REFUSED_ON_KEYBOARD}, GiftOutcome::CODE_REFUSED},
+    {"without an answer", {.code = A_CODE, .answer = CodeAnswer::NONE}, GiftOutcome::FAILED},
+    {"with no Link Play yet", {.has_link_play = false, .code = A_CODE}, GiftOutcome::NOT_UNLOCKED},
+    {"when the console asks something", {.console_asks = true, .code = A_CODE}, GiftOutcome::FAILED},
+};
+
 class Test_GiftClaim : public ImageUnitTest{
 public:
     Test_GiftClaim(const std::string& name, const MadeUpOptions& game, GiftOutcome expected)
@@ -510,7 +659,7 @@ public:
     }
     virtual UnitTestResult run_on_images(Logger& logger, CancellableScope& scope, const std::vector<ImageRGB32>& images) const override{
         MadeUpGame game(m_game, images);
-        const GiftClaim claim = claim_internet_gift({
+        const GiftConsole console{
             .press = [&](Button button, Milliseconds, Milliseconds){
                 scope.throw_if_cancelled();
                 game.press(button);
@@ -519,12 +668,16 @@ public:
             .frame = [&]{ return game.frame(); },
             .find_gift = [&](const ImageViewRGB32&){ return game.find_gift(); },
             .log = [&](const std::string& line){ logger.log(line); },
-        });
+        };
+        const GiftClaim claim = m_game.code.empty() ? claim_internet_gift(console) : claim_gift_with_code(console, m_game.code);
         if (!game.wrong_press().empty()){
             return std::format("wrong: {}", game.wrong_press());
         }
         if (claim.outcome != m_expected){
             return std::format("expected outcome {}, got {} ({})", (int)m_expected, (int)claim.outcome, claim.problem);
+        }
+        if (game.codes() > 1){
+            return "the code was sent twice";
         }
         if (game.received() != (m_expected == GiftOutcome::RECEIVED)){
             return "the game does not agree on whether the gift was received";
@@ -561,13 +714,25 @@ void add_tests_MysteryGift(UnitTestDatabase& database){
     for (const NameCase& test : NAME_CASES){
         database.add<Test_VivillonName>(test);
     }
+    database.add<Test_RealCodeKeyboard>();
+    for (const ClaimCase& test : CODE_CASES){
+        database.add<Test_GiftClaim>("code " + test.name, test.game, test.expected);
+    }
     //  However late the main menu comes back, it is not closed.
     for (size_t looks = 1; looks <= 40; looks++){
         database.add<Test_GiftClaim>(std::format("main menu back after {} looks", looks), MadeUpOptions{.slow_return = looks}, GiftOutcome::RECEIVED);
     }
+    //  However late the card comes, also while the program leaves.
+    for (size_t looks = 100; looks <= 210; looks += 5){
+        database.add<Test_GiftClaim>(std::format("card after {} looks", looks), MadeUpOptions{.slow_looks = looks}, GiftOutcome::RECEIVED);
+        database.add<Test_GiftClaim>(std::format("card after {} looks with a code", looks), MadeUpOptions{.slow_looks = looks, .code = A_CODE}, GiftOutcome::RECEIVED);
+    }
     //  Whichever press does not arrive, the gift does, and no other one.
     for (size_t press = 1; press <= 24; press++){
         database.add<Test_GiftClaim>(std::format("press {} gets lost", press), MadeUpOptions{.lost_press = press}, GiftOutcome::RECEIVED);
+    }
+    for (size_t press = 1; press <= 100; press++){
+        database.add<Test_GiftClaim>(std::format("press {} gets lost with a code", press), MadeUpOptions{.lost_press = press, .code = A_CODE}, GiftOutcome::RECEIVED);
     }
 }
 

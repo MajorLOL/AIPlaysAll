@@ -1097,7 +1097,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_TrainerBattle.cpp`, `PokemonLZA_TrainerBattle.h` (`set_alternate_ties()`, off by default), `Programs/PokemonLZA_FastTravelNavigation.cpp` (a list shorter than a page), `Common/Cpp/Filesystem/Filesystem.cpp` (`list_directory()`)
 - M `SerialPrograms/Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
-- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/MysteryGift/`, `Inference/PokemonLZA_MysteryGiftScreens.*` (the free Vivillon, 27 December 2026)
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/MysteryGift/`, `Inference/PokemonLZA_MysteryGiftScreens.*` (the free Vivillon, 27 December 2026), `Inference/PokemonLZA_GiftCodeKeyboard.*` (gift codes, 2 January 2027)
 - A `SerialPrograms/Source/VideoGames/PokemonLZA/Options/PokemonLZA_RouteTable.*`, `Programs/PokemonLZA_RouteRunner.*`, `Programs/PokemonLZA_CatchFight.*`, `Programs/PokemonLZA_PartySelection.*`, `Programs/PokemonLZA_Programs_Tests.*`, `Programs/Farming/PokemonLZA_FlavorPowerMatching.*`, `Programs/NonShinyHunting/PokemonLZA_SameRatings.*`, `Programs/ShinyHunting/PokemonLZA_ShinyHunt_OwnRoute.*`
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, `Options/PokemonLZA_DonutBerriesOption.*`, `Programs/Farming/PokemonLZA_DonutMaker.*`, `Programs/Farming/PokemonLZA_RestaurantFarmer.*`, `Programs/NonShinyHunting/PokemonLZA_StatsReset.*`, `Programs/ShinyHunting/PokemonLZA_BeldumHunter.cpp`, `PokemonLZA_ShinyHunt_HyperspaceHunter.cpp`, `PokemonLZA_ShuttleRun.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RoyaleFarmer.*`, `PokemonLZA_RoyaleRun.*`, `PokemonLZA_RoyaleRun_Tests.*`, `Programs/NonShinyHunting/PokemonLZA_NewSpeciesFinder.*`, `PokemonLZA_NewSpeciesSearch.*`, `PokemonLZA_NewSpeciesSearch_Tests.*`, `Programs/MysteryGift/PokemonLZA_ClaimVivillonProfiles.*`, `PokemonLZA_ProfileClaims.*`, `PokemonLZA_ProfileClaims_Tests.*`, `Inference/PokemonLZA_LockTargetPlate.*` (Royale, new species and the Vivillon for each user, 27 December 2026)
@@ -2307,6 +2307,15 @@ Not counted in the table above.
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/STREAMING.md`
 
+## Auto Story for Pokémon Platinum (1 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/DsStory/` (all of it)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json` (made by the generator), `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/platinum-auto-story.json`, `SerialPrograms/Source/AIPlaysAll/Licenses/libretro-MIT.txt`
+- A `docs/PLATINUM-AUTOSTORY.md` (made by the generator)
+- A in `SerialPrograms/Tools/SinnohStoryGen/Source/`: what reads, plays and writes Platinum (`Assembler.*`, `BattleData.cpp`, `Decomp_Platinum.cpp`, `DistortionWorld.*`, `DsStoryJson.cpp`, `Platinum*`, `ScriptCommandsPlatinum.inc`, `World_Distortion.cpp`, `World_Platinum*.cpp`); M the files it shares with Diamond, whose output stays the same
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonDS.cpp`, `AIPlaysAll_PokemonDS.h` (the program in the tile), `SerialPrograms/Source/AIPlaysAll/Resources/aiplaysall.qrc`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/sinnoh-storygen.yml`
+
 ## The Auto Story of Brilliant Diamond and Shining Pearl (29 December 2026)
 
 - A `SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/` (the program, its checkpoints in `StoryData/`, its maps in `MapData/`, its simulation in `Simulation/`, with their tests)
@@ -2327,6 +2336,7 @@ Not counted in the table above.
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h` (the pages Now, Games, a game, Together, the link trade, Devices, a console, Runs and Settings, the side bar, and *Say what you want*; read by `AIPlaysAll_Setup.cpp`)
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ScreenErrors.h` (a program that could not start tells it on its page instead of in a window)
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Now.h`, M `ClaudePlays_Orders.cpp` (what the AI thinks and presses now, for that page)
+- *Stop* and *Close* for a console that is not opened first: M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp`, `ProgramSession.h` (`request_stop()`), `Main.cpp` (the command `stop-program`), `Windows/MainWindow.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Instances.cpp`, `AIPlaysAll_Instances.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `AIPlaysAll_Host.cpp`, `AIPlaysAll_Instances.cpp`, `AIPlaysAll_Instances.h` (what an installation plays, for the other windows), `AIPlaysAll_CaptureCards.cpp`, `AIPlaysAll_Firmware.cpp`, `AIPlaysAll_SelfTest.cpp` (the interface test goes along the new pages)
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--new-design-pictures <folder>`), `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
 - The page Settings asks for a newer build when it opens, in every installation: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UpdateDialog.cpp`, `AIPlaysAll_UpdateDialog.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `AIPlaysAll_SelfTest.cpp`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`

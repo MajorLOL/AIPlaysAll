@@ -319,7 +319,7 @@ bool World::parts_block(const Place& from, int x, int z) const{
         return false;
     }
     default:
-        return false;
+        return is_platinum() && platinum_block(from, x, z);
     }
 }
 
@@ -341,11 +341,14 @@ bool World::parts_push(const Place& from, Dir dir, Place& to) const{
         }
         return false;
     default:
-        return false;
+        return is_platinum() && platinum_push(from, dir, to);
     }
 }
 
 bool World::parts_step(Place& place) const{
+    if (m_puzzle == Puzzle::Distortion){
+        return distortion_ride(place);
+    }
     if (m_puzzle == Puzzle::Canalave){
         for (size_t i = 0; i < std::size(CANALAVE_PLATFORMS); i++){
             const Platform& platform = CANALAVE_PLATFORMS[i];

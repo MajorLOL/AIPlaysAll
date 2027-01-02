@@ -48,12 +48,6 @@ enum : int{
 };
 
 
-struct World::Plan{
-    std::multimap<std::pair<int, int>, ObjectSpot> objects;
-    std::map<std::pair<int, int>, int> cost;
-    std::set<std::pair<int, int>> warps;
-    bool live = false;
-};
 
 
 bool same_floor(int32_t a, int32_t b){
@@ -69,6 +63,13 @@ bool World::object_at(int x, int z, int32_t y, const Object* self) const{
     return false;
 }
 
+bool World::person_at(int x, int z) const{
+    return object_at(x, z, m_place.y, nullptr);
+}
+bool World::person_ahead(Dir dir) const{
+    return person_at(m_place.x + DIR_DX[static_cast<int>(dir)], m_place.z + DIR_DZ[static_cast<int>(dir)]);
+}
+
 //  Can an object, or its look, go one tile on?
 bool World::path_free(const Place& from, Dir dir, const Object* self) const{
     int x = from.x + DIR_DX[static_cast<int>(dir)];
@@ -79,6 +80,9 @@ bool World::path_free(const Place& from, Dir dir, const Object* self) const{
         return false;
     }
     if (height(x, z, from.y, y) && std::abs(y - from.y) >= HEIGHT_WALL){
+        return false;
+    }
+    if (m_puzzle == Puzzle::Bags && platinum_block(m_place, x, z)){
         return false;
     }
     return !object_at(x, z, from.y, self);
@@ -177,7 +181,9 @@ bool World::trainer_attacks(){
     if (seen == 0){
         return false;
     }
-    run_script(SCRIPT_TRAINER_ATTACKS, m_objects[static_cast<size_t>(m_approaching[0])].event.id);
+    //  Platinum has more trainers in front of this script.
+    const int attacks = is_platinum() ? SCRIPT_TRAINERS + static_cast<int>(m_decomp->trainers().size()) : SCRIPT_TRAINER_ATTACKS;
+    run_script(attacks, m_objects[static_cast<size_t>(m_approaching[0])].event.id);
     m_approaching[0] = m_approaching[1] = -1;
     return true;
 }
@@ -200,7 +206,8 @@ void World::prepare_plan(Plan& plan, const Goal& goal) const{
             continue;
         }
         int trainer = trainer_of(object);
-        if (object.event.trainer_type >= 1 && object.event.trainer_type <= 8 && trainer != 0 && !trainer_beaten(trainer)){
+        const bool wanted = object.event.id == goal.object;
+        if (object.event.trainer_type >= 1 && object.event.trainer_type <= 8 && trainer != 0 && !trainer_beaten(trainer) && !wanted){
             for (const std::pair<int, int>& tile : sight_of(object)){
                 add(tile.first, tile.second, COST_SIGHT);
             }
@@ -231,6 +238,9 @@ void World::prepare_plan(Plan& plan, const Goal& goal) const{
         if (static_cast<int>(i) != goal.warp){
             plan.warps.emplace(m_events.warps[i].x, m_events.warps[i].z);
         }
+    }
+    if (m_puzzle == Puzzle::Distortion){
+        distortion_plan(plan, goal);
     }
     //  The maps that join this one, as they are before anyone comes there.
     const Matrix& matrix = m_decomp->matrix(m_matrix);
@@ -264,6 +274,9 @@ World::Step World::next_step(const Plan& plan, const Place& from, Dir dir) const
     const int dx = DIR_DX[static_cast<int>(dir)];
     const int dz = DIR_DZ[static_cast<int>(dir)];
     Step ret;
+    if (m_puzzle == Puzzle::Distortion && distortion_step(plan, from, dir, ret)){
+        return ret;
+    }
     ret.to = from;
     ret.to.x += dx;
     ret.to.z += dz;
@@ -274,7 +287,7 @@ World::Step World::next_step(const Plan& plan, const Place& from, Dir dir) const
         auto range = plan.objects.equal_range({x, z});
         for (auto iter = range.first; iter != range.second; ++iter){
             if (same_floor(iter->second.y, y)){
-                return &iter->second;
+                return m_puzzle == Puzzle::Snow && snow_gone(iter->second, from.parts) ? nullptr : &iter->second;
             }
         }
         return nullptr;
@@ -291,6 +304,7 @@ World::Step World::next_step(const Plan& plan, const Place& from, Dir dir) const
     if (m_puzzle != Puzzle::None){
         if (parts_push(from, dir, ret.to)){
             ret.kind = Step::Push;
+            ret.cost = m_puzzle == Puzzle::Bags ? COST_PARTS : 1;
             return ret;
         }
         if (parts_block(from, ret.to.x, ret.to.z)){
@@ -299,6 +313,9 @@ World::Step World::next_step(const Plan& plan, const Place& from, Dir dir) const
     }
 
     int jump = Tiles::jump_length(tile, dir);
+    if (m_puzzle != Puzzle::None && is_platinum()){
+        jump = std::max(jump, platinum_jump(ret.to.x, ret.to.z, dir));
+    }
     if (jump > 0 && !from.surf){
         ret.to.x = from.x + dx * jump;
         ret.to.z = from.z + dz * jump;
@@ -375,7 +392,7 @@ World::Step World::next_step(const Plan& plan, const Place& from, Dir dir) const
     }
 
     if (surfable && !from.surf){
-        if (!can_use(FieldMove::Surf)){
+        if (!can_use(FieldMove::Surf) || from.elevated){
             return none;
         }
         ret.kind = Step::Talk;
@@ -394,6 +411,23 @@ World::Step World::next_step(const Plan& plan, const Place& from, Dir dir) const
         }
     }
     if (tile == Tiles::BIKE_SLOPE_TOP || tile == Tiles::BIKE_SLOPE_BOTTOM){
+        if (is_platinum() && dir == Dir::South){
+            //  Down the mud he slides, also on foot, to below it.
+            while (tile == Tiles::BIKE_SLOPE_TOP || tile == Tiles::BIKE_SLOPE_BOTTOM){
+                land_on(ret.to, tile);
+                ret.to.x += dx;
+                ret.to.z += dz;
+                ret.length++;
+                ret.cost++;
+                tile = behaviour(ret.to.x, ret.to.z);
+            }
+            land_on(ret.to, tile);
+            if (blocked_tile(ret.to.x, ret.to.z) || occupied(ret.to.x, ret.to.z, ret.to.y) != nullptr){
+                return none;
+            }
+            ret.kind = Step::Walk;
+            return ret;
+        }
         if (!m_bike){
             return none;
         }
@@ -406,6 +440,14 @@ World::Step World::next_step(const Plan& plan, const Place& from, Dir dir) const
     //  In a real step the script does this.
     if (m_puzzle != Puzzle::None && !plan.live && parts_step(ret.to)){
         ret.cost = COST_PARTS;
+    }
+
+    if (m_puzzle == Puzzle::Snow && tile == Tiles::ICE){
+        const std::vector<Place> slide = snow_slide(plan, ret.to, dir);
+        ret.to = slide.back();
+        ret.length = static_cast<int>(slide.size());
+        ret.cost += ret.length;
+        return ret;
     }
 
     //  Over ice: on, until something stops the player.
@@ -569,7 +611,7 @@ bool World::make_path(const Goal& goal, std::vector<PathStep>& path, int* total)
         }
         //  A warp that works on the step ends the way, unless it is the goal.
         if (!(key == start) && plan.warps.count({node.place.x, node.place.z}) != 0){
-            if (Tiles::warps_on_step(behaviour(node.place.x, node.place.z))){
+            if (m_puzzle == Puzzle::Distortion || Tiles::warps_on_step(behaviour(node.place.x, node.place.z))){
                 continue;
             }
         }
@@ -796,7 +838,11 @@ bool World::after_step(){
     }
     if (m_puzzle == Puzzle::Canalave && parts_step(m_place)){
         m_footsteps.emplace_back(Footstep{m_map, m_place.x, m_place.z});
-        happened(Happening::Push);
+        happened(Happening::Push).count = 1;
+    }
+    if (m_puzzle == Puzzle::Distortion && distortion_arrive()){
+        settle();
+        return true;
     }
     if (settle()){
         return true;
@@ -871,6 +917,11 @@ World::Moved World::press(Dir dir){
     const int dx = DIR_DX[static_cast<int>(dir)];
     const int dz = DIR_DZ[static_cast<int>(dir)];
 
+    Moved moved = Moved::Blocked;
+    if (m_puzzle == Puzzle::Distortion && distortion_press(dir, moved)){
+        return moved;
+    }
+
     //  Doors, mats and stairs: against the wall.
     if (blocked_tile(m_place.x + dx, m_place.z + dz)){
         int warp = warp_at(m_place.x + dx, m_place.z + dz);
@@ -904,6 +955,13 @@ World::Moved World::press(Dir dir){
                     happened(Happening::Push);
                     return Moved::Walked;
                 }
+                if (m_puzzle == Puzzle::Distortion && distortion_pit(at.x + dx, at.z + dz) != nullptr){
+                    object.x += dx;
+                    object.z += dz;
+                    happened(Happening::Push);
+                    distortion_drop(object.event.id, dir);
+                    return Moved::Walked;
+                }
                 return Moved::Blocked;
             }
         }
@@ -926,6 +984,14 @@ World::Moved World::press(Dir dir){
     if (step.kind == Step::Walk && step.length > 1){
         //  Ice, or down a waterfall: tile by tile.
         Place end = step.to;
+        if (m_puzzle == Puzzle::Snow){
+            Place first = m_place;
+            first.x += dx;
+            first.z += dz;
+            height(first.x, first.z, first.y, first.y);
+            slide_on_snow(snow_slide(plan, first, dir));
+            return Moved::Walked;
+        }
         const size_t slide = m_happenings.size();
         happened(Happening::Walk, 0, 0, 1);
         while (m_place.x != end.x || m_place.z != end.z){
@@ -961,6 +1027,9 @@ World::Moved World::press(Dir dir){
 int World::interact(){
     if (m_watch){
         m_watch(*this);
+    }
+    if (m_puzzle == Puzzle::Distortion && m_place.parts != 0){
+        return distortion_interact();
     }
     const int d = static_cast<int>(m_facing);
     int x = m_place.x + DIR_DX[d];
@@ -1106,7 +1175,7 @@ void World::walk_to_map(int map){
     }
 }
 
-void World::talk_to(int local_id){
+void World::talk_to(int local_id, bool press){
     for (int tries = 0; tries < 20; tries++){
         const Object* target = find_object(local_id);
         if (target == nullptr){
@@ -1117,6 +1186,9 @@ void World::talk_to(int local_id){
         const int32_t y = target->y;
         //  The places next to it, over a table if there is one.
         auto direction = [=, this](const Place& place, Dir& dir){
+            if (side(m_map, place) != DistortionWorld::Ground){
+                return distortion_looks_at(place, Place{x, z, y}, dir);
+            }
             for (int d = 0; d < 4; d++){
                 int tx = place.x + DIR_DX[d];
                 int tz = place.z + DIR_DZ[d];
@@ -1146,6 +1218,9 @@ void World::talk_to(int local_id){
         }
         if (target->x != x || target->z != z){
             continue;
+        }
+        if (!press){
+            return;
         }
         Dir dir = Dir::North;
         direction(m_place, dir);
@@ -1290,6 +1365,10 @@ void World::enter_warp(size_t index){
 }
 
 void World::enter(int map){
+    if (m_puzzle == Puzzle::Distortion){
+        distortion_enter(map, WayDown());
+        return;
+    }
     int best = -1;
     size_t index = 0;
     for (int boulders = 0; boulders < 2 && best < 0; boulders++)

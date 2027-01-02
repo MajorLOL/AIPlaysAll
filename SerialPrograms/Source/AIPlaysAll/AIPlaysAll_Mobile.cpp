@@ -2024,6 +2024,13 @@ bool download_mobile_models(
 
 namespace{
 
+//  Removes a file that the fake adb may be reading.  Windows refuses that as long as somebody has the file open: then once more a moment later.
+void take_away(const QString& path){
+    for (int c = 0; c < 500 && !QFile::remove(path) && QFile::exists(path); c++){
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+}
+
 QStringList read_lines(const QString& path){
     QFile file(path);
     QStringList lines;
@@ -3960,7 +3967,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         const qsizetype before_start = read_lines(adb_log).size();
                         PoolThread answers([&off_file]{
                             std::this_thread::sleep_for(std::chrono::milliseconds(400));
-                            QFile::remove(off_file);
+                            take_away(off_file);
                         });
                         bot.wake_for_start();
                         answers.join();
@@ -4027,7 +4034,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             for (int c = 0; c < 1500 && read_lines(adb_log).mid(from).filter(asked_for).size() < times; c++){
                                 std::this_thread::sleep_for(std::chrono::milliseconds(20));
                             }
-                            QFile::remove(window_file);
+                            take_away(window_file);
                         });
                     };
                     const auto watch = [&](const Waits& waits){
@@ -4113,10 +4120,10 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                                 (void)off.open(QIODevice::WriteOnly);
                             }
                             std::this_thread::sleep_for(std::chrono::milliseconds(700));
-                            QFile::remove(off_file);
+                            take_away(off_file);
                             wait_until_asked(8);
                             back_meanwhile = back_again();
-                            QFile::remove(window_file);
+                            take_away(window_file);
                         });
                         why = looks(touches, lines);
                         hiccup.join();

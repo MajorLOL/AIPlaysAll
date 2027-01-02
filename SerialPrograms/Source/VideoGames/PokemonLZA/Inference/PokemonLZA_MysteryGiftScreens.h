@@ -32,16 +32,22 @@ constexpr size_t LINK_PLAY_ROW = 5;
 //  Gifts that show at once.
 constexpr size_t GIFT_LIST_ROWS = 6;
 
+//  Rows of the Mystery Gift menu.
+constexpr size_t GIFT_MENU_ROWS = 3;
+constexpr size_t VIA_INTERNET_ROW = 0;
+constexpr size_t WITH_CODE_ROW = 1;
+
 
 struct GiftScreen{
     enum class Kind{
         UNKNOWN,
         MAIN_MENU,      //  `row` is selected.
-        GIFT_MENU,      //  The Mystery Gift menu, on "Get via Internet".
+        GIFT_MENU,      //  The Mystery Gift menu. `row` is selected.
         GIFT_LIST,      //  `row` is selected.
         GIFT_CARD,      //  A gift was received.
         NOTICE,         //  The game's white card: "received before", or any other message on it.
         TEXT_ONLY,      //  Only the text box.
+        CODE_KEYBOARD,  //  The keyboard for a code.
     };
     //  The text box: a line to read on from, or a question and its answer.
     enum class Text{

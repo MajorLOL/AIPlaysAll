@@ -1036,8 +1036,8 @@ public:
             canvas.open_console(id.mid(4), "stage");
         }else if (id.startsWith("now-big:")){
             m_big = id.mid(8);
-        }else if (id == "now-stop"){
-            canvas.stop_player();
+        }else if (id.startsWith("now-stop:")){
+            canvas.stop_console(id.mid(9));
         }else if (id.startsWith("now-go:")){
             const QString where = id.mid(7);
             if (where == canvas.own_id() && !canvas.resume_program().isEmpty()){
@@ -1100,16 +1100,18 @@ private:
         const double x = r.left() + 26;
         const double button_x = r.right() - 20;
         double room = r.width() - 60;
-        if (own && plays_now(info)){
-            const QString stop = T("Stop");
-            const double w = Kit::button_w(stop, true) + 10;
-            kit.button("now-stop", stop, QRectF(button_x - w, y - 18, w, 48), Press::RED, "stop", canvas.player_can_stop());
-            room -= w + 14;
+        double stop_w = 0;
+        if (plays_now(info)){
+            const bool stops = canvas.console_stops(info);
+            const QString stop = stops ? T("Stops...") : T("Stop");
+            stop_w = Kit::button_w(stop, true) + 10;
+            kit.button("now-stop:" + info.id, stop, QRectF(button_x - stop_w, y - 18, stop_w, 48), Press::RED, "stop", !stops && (!own || canvas.player_can_stop()));
+            room -= stop_w + 14;
         }
         {
             const QString look = T("Watch");
             const double w = Kit::button_w(look, true);
-            const double at = button_x - w - (own && plays_now(info) ? Kit::button_w(T("Stop"), true) + 22 : 0);
+            const double at = button_x - w - (stop_w > 0 ? stop_w + 12 : 0);
             kit.button("now:" + info.id, look, QRectF(at, y - 18, w, 48), Press::PLAIN, "big");
             room -= w + 14;
         }
@@ -1195,6 +1197,9 @@ private:
             kit.p.drawRoundedRect(screen, 12, 12);
             const bool phone = phone_waits_for_person(error);
             kit.icon(phone ? "m-phone" : "warn", screen.center().x(), screen.center().y(), 40, phone ? NEW_BLUE : NEW_BAD, 2);
+        }
+        if (plays_now(info)){
+            kit.button("now-stop:" + info.id, QString(), QRectF(screen.right() - 48, screen.top() + 8, 40, 40), Press::RED, "stop", !canvas.console_stops(info));
         }
         const double x = r.left() + 20;
         double y = r.bottom() - foot + 24;
@@ -1693,6 +1698,7 @@ public:
         //  (A start that was refused did not play: nothing stopped.)
         out.error = running_here() || m_not_started ? QString() : m_error_card;
         out.can_stop = m_run == RunState::RUNNING;
+        out.stopping = m_run == RunState::STOPPING;
         out.doing = doing_text();
         return out;
     }
@@ -4994,6 +5000,8 @@ public:
             if (index >= 0){
                 canvas.set_installation_at_start(which, !canvas.installations()[(size_t)index].at_start);
             }
+        }else if (id.startsWith("dev-stop:")){
+            canvas.stop_console(which);
         }else if (id.startsWith("dev-close:") || id.startsWith("dev-remove:")){
             if (m_sure != id){
                 m_sure = id;
@@ -5117,7 +5125,6 @@ private:
         }else if (live && !info.main && m_sure == "dev-close:" + info.id){
             doing = T("Once closed, you can remove it here.");
         }
-        kit.text(doing, x, hy + 1, 16, 500, color, Qt::AlignLeft, 400);
 
         //  Its buttons, from the right.
         double bx = r.right() - 20;
@@ -5131,6 +5138,11 @@ private:
             button("dev-open:" + info.id, T("Show"), Press::PLAIN, QString());
             const QString close = "dev-close:" + info.id;
             button(close, m_sure == close ? T("Really close?") : T("Close"), m_sure == close ? Press::RED : Press::EMPTY, QString());
+            //  Its program stops, and it stays open.
+            if (plays_now(info)){
+                const bool stops = canvas.console_stops(info);
+                button("dev-stop:" + info.id, stops ? T("Stops...") : T("Stop"), Press::RED, "stop", !stops);
+            }
         }else{
             button("dev-open:" + info.id, info.starting || m_waits == info.id ? T("Starting...") : T("Open"), Press::BLUE, "play", !info.starting && m_waits != info.id && !info.closing);
             const QString remove = "dev-remove:" + info.id;
@@ -5200,8 +5212,10 @@ private:
             if (bx - r.left() > 900 - 60){
                 kit.text(words, bx - tw - 62, hy, 15, 500, s.mut);
                 kit.toggle(id, bx - 54, hy, info.at_start);
+                bx -= tw + 62;
             }
         }
+        kit.text(doing, x, hy + 1, 16, 500, color, Qt::AlignLeft, std::clamp(bx - 16 - x, 60.0, 400.0));
     }
 
     //  ---- its name
@@ -6175,6 +6189,16 @@ void Canvas::refresh_consoles(double dt){
             info.state = now.on ? QString("running") : QString("games");
             info.title = now.on ? now.game + ": " + now.program : QString();
         }
+        //  Closed here a moment ago: only the window around the consoles knows
+        //  by itself that it is closing.
+        const auto closes = m_close_asked.find(info.id);
+        if (closes != m_close_asked.end()){
+            if (info.running && QDateTime::currentMSecsSinceEpoch() < closes->second){
+                info.closing = true;
+            }else{
+                m_close_asked.erase(closes);
+            }
+        }
     }
     //  A console without a name of its own is called what it is.
     std::map<QString, int> called;
@@ -6252,6 +6276,9 @@ QJsonObject Canvas::play_report(const PlayNow& now) const{
     if (now.on){
         out["since"] = (double)now.since;
         out["fps"] = std::round(now.fps);
+        if (now.stopping){
+            out["stopping"] = true;
+        }
         out["left"] = TimeLeft::to_json(TimeLeft::now());
         const StoryProgress story = story_progress();
         if (story.running){
@@ -6277,7 +6304,15 @@ bool Canvas::player_can_stop() const{
     return m_test_mode || play_now().can_stop;
 }
 void Canvas::stop_player(){
-    if (m_app.stop_program && play_now().can_stop){
+    for (Page* page : {m_page.get(), m_parked.get()}){
+        if (page != nullptr && page->playing().on){
+            page->stop_playing(*this);
+            redraw();
+            return;
+        }
+    }
+    //  A program on a page of its own.
+    if (m_app_busy && m_app.stop_program){
         m_app.stop_program();
     }
 }
@@ -6547,10 +6582,56 @@ QString Canvas::create_installation(){
     m_consoles_wait = 100;
     return made;
 }
-void Canvas::close_installation(const QString& id){
-    if (m_test_mode){
+void Canvas::stop_console(const QString& id){
+    for (const InstanceInfo& info : m_consoles){
+        if (info.id != id || !plays_now(info) || console_stops(info)){
+            continue;
+        }
+        m_stop_asked[id] = {play_number(info, "since", 0), QDateTime::currentMSecsSinceEpoch() + 5000};
+        if (m_test_mode){
+            m_last_url = "stop:" + id;
+        }
+        if (id == own_id()){
+            stop_player();
+        }else if (!m_test_mode && !stop_instance_program(id)){
+            m_stop_asked.erase(id);
+            global_logger_tagged().log("Installations: installation " + id.toStdString() + " did not answer a request to stop its program.", COLOR_RED);
+        }
+        m_consoles_wait = 100;
+        redraw();
         return;
     }
+}
+bool Canvas::console_stops(const InstanceInfo& info) const{
+    if (!plays_now(info)){
+        return false;
+    }
+    if (info.play.value("stopping").toBool()){
+        return true;
+    }
+    const auto it = m_stop_asked.find(info.id);
+    return it != m_stop_asked.end() && it->second.first == play_number(info, "since", 0) && QDateTime::currentMSecsSinceEpoch() < it->second.second;
+}
+//  In one press: nothing is lost. What is on the screen is up to a second old,
+//  so it is looked at once more.
+void Canvas::close_quiet_console(const QString& id){
+    if (!m_test_mode){
+        const bool plays = id == own_id() ? play_now().on || m_app_busy
+            : InstanceRegistry(shared_base_path()).read(id, QDateTime::currentMSecsSinceEpoch(), false).state == "running";
+        if (plays){
+            m_consoles_wait = 100;
+            return;
+        }
+    }
+    close_installation(id);
+}
+void Canvas::close_installation(const QString& id){
+    if (m_test_mode){
+        m_last_url = "close:" + id;
+        return;
+    }
+    //  (As long as the window around the consoles waits for it.)
+    m_close_asked[id] = QDateTime::currentMSecsSinceEpoch() + 20000;
     if (id == own_id()){
         //  (Not over the link: this window would wait for its own answer.)
         close_instance_windows();
@@ -6669,14 +6750,23 @@ void Canvas::paint_side(QPainter& painter){
         const QRectF r(12, 304 + (double)k * 82, 244, 78);
         const QString id = "arm:con:" + info.id;
         const bool here = info.id == own_id() && on_stage;
-        const bool hot = kit.hit(id, r);
+        //  Stop, or Close when nothing plays: without opening it first (2
+        //  January 2027, MajorLOL: "an extra stop option, it takes too long").
+        const bool plays = plays_now(info);
+        const QString error = play_text(info, "error");
+        const bool stops = console_stops(info);
+        const bool closes = !plays && !info.closing && error.isEmpty() && (info.state == "games" || info.state == "program") && (info.id != own_id() || m_app_mode);
+        const QString quick = (plays ? "arm:stop:" : "arm:close:") + info.id;
+        const QRectF quick_r(r.right() - 42, r.top() + 36, 32, 32);
+        const bool row_hot = kit.hit(id, r);
+        const bool quick_hot = (plays || closes) && kit.hit(quick, quick_r, !stops);
+        const bool hot = row_hot || quick_hot;
         if (here || hot){
             kit.box(r, 14, here ? s.ctl : with_alpha(s.ctl, 0.5));
         }
         const QRectF pic(r.left() + 9, r.top() + 11, 90, 56);
         const QPixmap& image = installation_picture(shown[k]);
         const PlayTitle title = play_title(info.title);
-        const bool plays = plays_now(info);
         if (plays && !image.isNull()){
             kit.picture(image, pic, 8);
         }else if (plays && !title.game.isEmpty()){
@@ -6689,10 +6779,17 @@ void Canvas::paint_side(QPainter& painter){
         painter.setBrush(light_of(info));
         painter.drawEllipse(QPointF(pic.right() - 3, pic.bottom() - 3), 6, 6);
         kit.text(instance_name_text(info), r.left() + 110, r.top() + 27, 16, 600, s.tx, Qt::AlignLeft, 126);
-        const QString error = play_text(info, "error");
         const bool phone = phone_waits_for_person(error);
-        const QString more = phone ? T("Look at your phone") : !error.isEmpty() ? T("Stopped with an error") : plays ? (title.program.isEmpty() ? info.title : title.program) : instance_state_text(info);
-        kit.text(more, r.left() + 110, r.top() + 50, 13.5, 500, phone ? NEW_WARN : !error.isEmpty() ? NEW_BAD : title.program.contains("AI Plays") ? NEW_AI : s.mut, Qt::AlignLeft, 126);
+        const QString more = stops ? T("Stops...") : quick_hot ? (plays ? T("Stop") : T("Close")) : phone ? T("Look at your phone") : !error.isEmpty() ? T("Stopped with an error") : plays ? (title.program.isEmpty() ? info.title : title.program) : instance_state_text(info);
+        kit.text(more, r.left() + 110, r.top() + 50, 13.5, 500, phone ? NEW_WARN : !error.isEmpty() ? NEW_BAD : quick_hot ? s.tx : !stops && title.program.contains("AI Plays") ? NEW_AI : s.mut, Qt::AlignLeft, plays || closes ? 84 : 126);
+        if (plays || closes){
+            const double opacity = painter.opacity();
+            painter.setOpacity(stops ? 0.45 * opacity : opacity);
+            kit.box(quick_r, 10, quick_hot ? (plays ? NEW_LIVE : s.line) : with_alpha(s.mut, 0.18));
+            kit.icon(plays ? "stop" : "close", quick_r.center().x(), quick_r.center().y(), 18, !plays ? s.tx : quick_hot ? QColor(Qt::white) : NEW_LIVE, 2.2);
+            painter.setOpacity(opacity);
+            kit.focus(quick, quick_r, 10);
+        }
         kit.focus(id, r, 14);
     }
 
@@ -6734,6 +6831,10 @@ bool Canvas::side_activate(const QString& id){
     const QString what = id.mid(4);
     if (what == "say"){
         open_say();
+    }else if (what.startsWith("stop:")){
+        stop_console(what.mid(5));
+    }else if (what.startsWith("close:")){
+        close_quiet_console(what.mid(6));
     }else if (what.startsWith("con:")){
         const QString which = what.mid(4);
         bool plays = false;

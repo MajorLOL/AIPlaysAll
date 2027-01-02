@@ -5,6 +5,7 @@
  */
 
 #include <algorithm>
+#include <optional>
 #include <regex>
 #include "Story.h"
 #include "StoryUtil.h"
@@ -103,6 +104,39 @@ struct FrameScene{
     int64_t value;
     std::string script;
 };
+
+//  {map id: where}: the maps whose scripts say where an ESCAPE ROPE goes as
+//  the player comes in (setescapewarp in the ON_TRANSITION script). The Berry
+//  Forest is a route by its map type, so walking in does not set it as a cave
+//  does, but its script does: the rope goes to its entrance at the Bond Bridge
+//  and not to the last building. No place where a script has more than one (the
+//  Pattern Bush: by the side the player came in from).
+const std::map<std::string, std::optional<Point>>& escape_scripts(const Decomp& d){
+    static std::map<std::string, std::optional<Point>> cache;
+    static bool done = false;
+    if (done){
+        return cache;
+    }
+    static const std::regex re(R"(\bsetescapewarp\s+(MAP_\w+),\s*(?:\w+,\s*)?(\d+),\s*(\d+))");
+    for (const auto& mp : d.maps()){
+        std::string path = join_path(join_path(join_path(d.root(), "data/maps"), mp->folder), "scripts.inc");
+        if (!file_exists(path)){
+            continue;
+        }
+        const std::string text = read_file(path);
+        for (auto it = std::sregex_iterator(text.begin(), text.end(), re); it != std::sregex_iterator(); ++it){
+            const Point place((*it)[1].str(), std::stoi((*it)[2].str()), std::stoi((*it)[3].str()));
+            auto found = cache.find(mp->id);
+            if (found == cache.end()){
+                cache[mp->id] = place;
+            }else if (found->second != place){
+                found->second = std::nullopt;
+            }
+        }
+    }
+    done = true;
+    return cache;
+}
 
 //  {map id: [(var, value, script)]}: frame scripts that move the player a
 //  step (not only turn it), outside temporary variables.
@@ -947,6 +981,14 @@ void Builder::emit_route(
                 state.escape_map = src.id;
                 state.escape_x = edge.warp_x;
                 state.escape_y = edge.warp_y + (dir == DOWN ? 0 : 1);
+            }
+            //  Or where the script of the map says.
+            const auto escape = escape_scripts(d).find(node_map);
+            if (escape != escape_scripts(d).end()){
+                state.has_escape = escape->second.has_value();
+                if (escape->second){
+                    std::tie(state.escape_map, state.escape_x, state.escape_y) = *escape->second;
+                }
             }
             leg.preview = d.warp_preview(src.id, node_map);
             close_leg(leg, out);

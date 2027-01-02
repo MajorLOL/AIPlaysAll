@@ -1027,16 +1027,17 @@ bool story_boxes(StoryRuntime& rt, const std::string& label){
 //  ---- Evolution stones (build 35, experimental) -----------------------------
 
 std::vector<AutoStoryBoxes::TableRow> story_evolve_table(StoryRuntime& rt){
+    return rt.collection == nullptr ? std::vector<TableRow>() : story_evolve_table(*rt.collection);
+}
+
+std::vector<AutoStoryBoxes::TableRow> story_evolve_table(const StoryCollectionTable& collection){
     std::vector<TableRow> table;
-    if (rt.collection == nullptr){
-        return table;
-    }
     size_t count = 0;
     const AutoStoryDex::CollectionEntry* entries = AutoStoryDex::collection(count);
-    const int game = rt.collection->game() == 1 ? 1 : 0;
+    const int game = collection.game() == 1 ? 1 : 0;
     for (size_t k = 0; k < count; k++){
         const AutoStoryDex::CollectionEntry& entry = entries[k];
-        const int needed = rt.collection->needed(entry.slug);
+        const int needed = collection.needed(entry.slug);
         if (needed < 0){
             continue;       //  Not in this game with this starter.
         }
@@ -1044,10 +1045,10 @@ std::vector<AutoStoryBoxes::TableRow> story_evolve_table(StoryRuntime& rt){
         row.slug = entry.slug;
         row.name = entry.name;
         row.needed = needed;
-        row.have = rt.collection->caught(entry.slug);
+        row.have = collection.caught(entry.slug);
         //  The line of the fossil Mt. Moon did not give: nothing to evolve.
-        row.how = story_fossil_excluded(entry.slug, rt.collection->fossil())
-            ? story_fossil_excluded_text(entry.slug, rt.collection->fossil()) : entry.how[game];
+        row.how = story_fossil_excluded(entry.slug, collection.fossil())
+            ? story_fossil_excluded_text(entry.slug, collection.fossil()) : entry.how[game];
         table.push_back(row);
     }
     return table;
@@ -1974,6 +1975,18 @@ std::vector<AutoStoryBoxes::LevelTarget> story_level_targets(StoryRuntime& rt){
     //  here, slowly, as it was before. So is every one of them at the end of a run
     //  that lost a round: nothing else is left to do then.
     return rt.heavy_training ? level_targets(plan, without) : level_targets_light(plan, without, exp_without);
+}
+
+std::vector<AutoStoryBoxes::LevelTarget> story_all_level_targets(StoryRuntime& rt){
+    const std::vector<EvolveLine> plan = evolve_plan(story_evolve_table(rt), rt.boxes);
+    //  One that failed twice in a row in this run is left for the next run.
+    std::set<std::string> without;
+    for (const EvolveLine& line : plan){
+        if (rt.places.place_out(story_level_place(line.slug))){
+            without.insert(line.slug);
+        }
+    }
+    return level_targets(plan, without);
 }
 
 std::vector<AutoStoryBoxes::LevelTarget> story_friend_targets(StoryRuntime& rt){

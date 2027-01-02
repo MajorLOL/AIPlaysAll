@@ -1794,6 +1794,41 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Vision.cpp
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Vision.h
+    Source/AIPlaysAll/DsStory/DsStory_Battle.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Battle.h
+    Source/AIPlaysAll/DsStory/DsStory_BattleChoice.cpp
+    Source/AIPlaysAll/DsStory/DsStory_BattleChoice.h
+    Source/AIPlaysAll/DsStory/DsStory_BattleData.cpp
+    Source/AIPlaysAll/DsStory/DsStory_BattleData.h
+    Source/AIPlaysAll/DsStory/DsStory_BattleData_Tables.h
+    Source/AIPlaysAll/DsStory/DsStory_Battle_Tests.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Console.h
+    Source/AIPlaysAll/DsStory/DsStory_Emulator.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Emulator.h
+    Source/AIPlaysAll/DsStory/DsStory_Emulator_Tests.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Libretro.h
+    Source/AIPlaysAll/DsStory/DsStory_Memory.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Memory.h
+    Source/AIPlaysAll/DsStory/DsStory_Memory_Layout.h
+    Source/AIPlaysAll/DsStory/DsStory_Memory_Tests.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Menus.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Menus.h
+    Source/AIPlaysAll/DsStory/DsStory_Menus_Tests.cpp
+    Source/AIPlaysAll/DsStory/DsStory_PretendMemory.cpp
+    Source/AIPlaysAll/DsStory/DsStory_PretendMemory.h
+    Source/AIPlaysAll/DsStory/DsStory_Program.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Program.h
+    Source/AIPlaysAll/DsStory/DsStory_Runner.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Runner.h
+    Source/AIPlaysAll/DsStory/DsStory_Runner_Tests.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Screen.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Screen.h
+    Source/AIPlaysAll/DsStory/DsStory_StepPlayer.cpp
+    Source/AIPlaysAll/DsStory/DsStory_StepPlayer.h
+    Source/AIPlaysAll/DsStory/DsStory_StoryFile.cpp
+    Source/AIPlaysAll/DsStory/DsStory_StoryFile.h
+    Source/AIPlaysAll/DsStory/DsStory_Walker.cpp
+    Source/AIPlaysAll/DsStory/DsStory_Walker.h
     Source/AIPlaysAll/GameBoyStory/GameBoyStory_Console.h
     Source/AIPlaysAll/GameBoyStory/GameBoyStory_Engine.cpp
     Source/AIPlaysAll/GameBoyStory/GameBoyStory_Engine.h
@@ -4216,6 +4251,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogDetectors_Tests.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_GiftCodeKeyboard.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_GiftCodeKeyboard.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_HyperspaceCalorieDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_HyperspaceCalorieDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_HyperspaceRewardNameReader.cpp
@@ -4300,6 +4337,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimVivillonProfiles.h
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftClaim.cpp
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftClaim.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCodeTyping.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCodeTyping.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCodes.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCodes.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCode_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCode_Tests.h
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.cpp
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.h
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ProfileClaims.cpp

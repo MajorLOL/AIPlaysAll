@@ -453,6 +453,13 @@ bool close_instance(const QString& id);
 
 extern const char* const CLOSE_IF_IDLE_COMMAND;     //  "close-if-idle"
 
+//  Stop, pressed in the window of another installation (2 January 2027, MajorLOL:
+//  it took too long, as an installation had to be opened first): the program
+//  that runs in this installation stops, as with its own button Stop, and the
+//  installation stays open. False: nobody answered.
+extern const char* const STOP_PROGRAM_COMMAND;      //  "stop-program"
+bool stop_instance_program(const QString& id);
+
 //  Asks an installation that runs to close when it does nothing. False:
 //  nobody answered (that it answered does not mean it closes).
 bool close_instance_if_idle(const QString& id);

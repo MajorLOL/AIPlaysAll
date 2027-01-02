@@ -1667,6 +1667,7 @@ jobs:
             src/games/pokemon/swsh/readers/test/scenes/wooloo
             src/games/pokemon/swsh/readers/test/scenes/y_comm
             src/games/pokemon/plza/readers/test/images/mystery-gift
+            src/core/switch/test/images/keyboard
           sparse-checkout-cone-mode: true
 
       - name: Add GamePilot's test pictures
@@ -1683,6 +1684,7 @@ jobs:
             Write-Host "Added $to ($((Get-ChildItem $to -File -Recurse).Count) files)"
           }
           Move-Item "dayfine-GamePilot/src/games/pokemon/swsh/readers/test/images/board" "CommandLineTests/PokemonSwSh/AutoStoryScreens"
+          Move-Item "dayfine-GamePilot/src/core/switch/test/images/keyboard/plza-code-dark-cursor-on-1.png" "CommandLineTests/PokemonLZA/MysteryGift"
 
       #  And of the Auto Story of Brilliant Diamond and Shining Pearl, from two more
       #  branches of dayfine's CommandLineTests: the tile that is selected on the HOME
