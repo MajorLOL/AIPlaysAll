@@ -35,13 +35,10 @@ namespace PokemonSV{
 
 namespace{
 
-const size_t BATTLES_PER_HEAL = 2;
+//  The lead of a run from a new game is about as strong as the wild Pokemon on the way.
+const size_t BATTLES_PER_HEAL = 1;
 const size_t MAX_BATTLES = 20;
 const size_t MAX_DIALOGS = 5;
-
-MapPlace porto_marinada_pokecenter(){
-    return paldea_place(627, 2355);
-}
 
 //  How often the player is looked at, to see if it stands still.
 const Milliseconds STILL_INTERVAL(1000);
@@ -186,6 +183,48 @@ void ride_up_to(
 }
 
 
+//  From next to a Pokecenter to its desk, one of these ways, and a flight to it. That puts the player
+//  where the next step starts.
+//  Seen on a Switch, in every try: from 22 meters next to it, the map does not let the player fly to it
+//  yet.
+static void ride_up_to_pokecenter(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    MapPlace here, const MapPlace& pokecenter, const std::vector<std::vector<MapPlace>>& ways
+){
+    bool flew = false;
+    for (size_t c = 0; !flew && c < ways.size(); c++){
+        for (const MapPlace& place : ways[c]){
+            ride_up_to(info, stream, context, here, place);
+        }
+        try{
+            flew = try_to_fly_to_pokecenter_at(info, stream, context, pokecenter, {here, 100});
+        }catch (UnexpectedBattleException&){
+            run_wild_battle_press_A(stream, context, BattleStopCondition::STOP_OVERWORLD);
+            continue;
+        }
+        if (!flew){
+            stream.log("The map does not let the player fly to the Pokecenter yet.", COLOR_ORANGE);
+            press_Bs_to_back_to_overworld(info, stream, context);
+        }
+    }
+    if (!flew){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            "ride_up_to_pokecenter(): The map does not let the player fly to the Pokecenter.",
+            stream
+        );
+    }
+    const std::optional<MapPlace> landed = locate_player(info, stream, context, {pokecenter, 200});
+    if (!landed || paldea_distance(*landed, pokecenter) > 40){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            "ride_up_to_pokecenter(): The player is not at the Pokecenter after the flight.",
+            stream
+        );
+    }
+}
+
+
 void ride_by_map(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const std::vector<MapPlace>& route,
@@ -273,42 +312,60 @@ void ride_to_porto_marinada(const ProgramInfo& info, VideoStream& stream, ProCon
         );
     }
 
-    //  Seen on a Switch, in every try: from 22 meters next to it, the map does not let the player fly to
-    //  it yet. So up to its desk first. The flight puts the player where the next step of the story starts.
-    const MapPlace pokecenter = porto_marinada_pokecenter();
-    const std::vector<std::vector<MapPlace>>& ways = ways_up_to_porto_marinada_pokecenter();
-    MapPlace here = route_from_cascarrafa_to_porto_marinada().back();
-    bool flew = false;
-    for (size_t c = 0; !flew && c < ways.size(); c++){
-        for (const MapPlace& place : ways[c]){
-            ride_up_to(info, stream, context, here, place);
-        }
-        try{
-            flew = try_to_fly_to_pokecenter_at(info, stream, context, pokecenter, {here, 100});
-        }catch (UnexpectedBattleException&){
-            run_wild_battle_press_A(stream, context, BattleStopCondition::STOP_OVERWORLD);
-            continue;
-        }
-        if (!flew){
-            stream.log("The map does not let the player fly to the Pokecenter yet.", COLOR_ORANGE);
-            press_Bs_to_back_to_overworld(info, stream, context);
-        }
-    }
-    if (!flew){
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "ride_to_porto_marinada(): The map does not let the player fly to the Pokecenter.",
-            stream
-        );
-    }
-    const std::optional<MapPlace> landed = locate_player(info, stream, context, {pokecenter, 200});
-    if (!landed || paldea_distance(*landed, pokecenter) > 40){
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "ride_to_porto_marinada(): The player is not at the Pokecenter after the flight.",
-            stream
-        );
-    }
+    const std::vector<MapPlace>& route = route_from_cascarrafa_to_porto_marinada();
+    ride_up_to_pokecenter(info, stream, context, route.back(), porto_marinada_pokecenter(), ways_up_to_porto_marinada_pokecenter());
+}
+
+
+const std::vector<MapPlace>& route_from_porto_marinada_to_medali(){
+    static const std::vector<MapPlace> ROUTE{
+        paldea_place( 627, 2355),   //  The Pokemon Center.
+        paldea_place( 655, 2352),   //  South of it and in the north are cliffs.
+        paldea_place( 730, 2338),
+        paldea_place( 800, 2302),
+        paldea_place( 818, 2265),   //  Here the road begins.
+        paldea_place( 882, 2198),
+        paldea_place( 942, 2147),
+        paldea_place(1050, 2123),
+        paldea_place(1140, 2121),
+        paldea_place(1164, 2112),
+        paldea_place(1169, 2090),   //  The first bridge, from here
+        paldea_place(1173, 2066),   //  to here.
+        paldea_place(1186, 2012),
+        paldea_place(1215, 1992),
+        paldea_place(1290, 1983),
+        paldea_place(1400, 1974),
+        paldea_place(1480, 1950),
+        paldea_place(1545, 1946),
+        paldea_place(1576, 1960),
+        paldea_place(1592, 1976),   //  The second one, from here
+        paldea_place(1614, 1998),   //  to here.
+        paldea_place(1700, 2030),
+        paldea_place(1758, 2074),
+        paldea_place(1796, 2112),
+        paldea_place(1815, 2165),
+        paldea_place(1829, 2222),
+        paldea_place(1872, 2275),
+        paldea_place(1888, 2298),   //  In front of the town.
+    };
+    return ROUTE;
+}
+
+static const std::vector<std::vector<MapPlace>>& ways_up_to_medali_pokecenter(){
+    static const std::vector<std::vector<MapPlace>> WAYS{
+        {paldea_place(1908, 2324)},
+        {paldea_place(1890, 2318), paldea_place(1906, 2327)},
+        {paldea_place(1905, 2302), paldea_place(1910, 2322)},
+        {paldea_place(1888, 2298), paldea_place(1908, 2324)},
+    };
+    return WAYS;
+}
+
+void ride_to_medali_by_map(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
+    get_on_ride(info, stream, context);
+    const std::vector<MapPlace>& route = route_from_porto_marinada_to_medali();
+    ride_by_map(info, stream, context, route);
+    ride_up_to_pokecenter(info, stream, context, route.back(), medali_west_pokecenter(), ways_up_to_medali_pokecenter());
 }
 
 
