@@ -11,8 +11,8 @@
 #include <iterator>
 #include <limits>
 #include <mutex>
-#include <thread>
 #include <utility>
+#include "AIPlaysAll/AIPlaysAll_PoolThread.h"
 #include "Showdown_Search.h"
 
 namespace PokemonAutomation{
@@ -529,12 +529,12 @@ SearchResult search(
             }
         }
     };
-    std::vector<std::thread> others;
+    std::vector<PoolThread> others;
     for (size_t c = 1; c < threads; c++){
-        others.emplace_back(work, c);
+        others.emplace_back([&work, c]{ work(c); });
     }
     work(0);
-    for (std::thread& thread : others){
+    for (PoolThread& thread : others){
         thread.join();
     }
     for (Tried& one : tried){

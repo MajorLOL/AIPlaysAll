@@ -20,6 +20,7 @@
 #include <cmath>
 #include <mutex>
 #include <thread>
+#include "AIPlaysAll/AIPlaysAll_PoolThread.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_SlotMachineData.h"
 #include "PokemonFRLG_SlotMachineLogic.h"
 #include "PokemonFRLG_SlotMachineRng.h"
@@ -391,7 +392,7 @@ std::vector<Hit> run_parallel(uint32_t blocks, const std::atomic<bool>& cancel, 
     std::atomic<uint32_t> next_block(0);
     std::vector<Hit> all;
     std::mutex lock;
-    std::vector<std::thread> threads;
+    std::vector<AIPlaysAll::PoolThread> threads;
     size_t count = std::max<size_t>(2, std::thread::hardware_concurrency()) - 1;
     for (size_t t = 0; t < count; t++){
         threads.emplace_back([&]{
@@ -407,7 +408,7 @@ std::vector<Hit> run_parallel(uint32_t blocks, const std::atomic<bool>& cancel, 
             all.insert(all.end(), hits.begin(), hits.end());
         });
     }
-    for (std::thread& thread : threads){
+    for (AIPlaysAll::PoolThread& thread : threads){
         thread.join();
     }
     return all;

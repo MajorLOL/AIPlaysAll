@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -19,6 +20,7 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QWidget>
+#include "Common/Cpp/Concurrency/Thread.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
@@ -1098,15 +1100,25 @@ int usage_tests(QStringList& report){
 #if defined(_WIN32) || defined(__linux__)
     {
         //  On a thread of its own: the self-test runs on the window's thread,
-        //  which keeps its own name.
-        bool read = false;
-        bool named = false;
-        bool worked = false;
-        uint64_t id = 0;
-        std::thread thread([&]{
+        //  which keeps its own name. Not a PoolThread: this one has to end.
+        //  (On Windows the join() of a Thread does not wait, see Thread_Qt.tpp:
+        //  the thread says itself that it is done, and what it writes in stays
+        //  there as long as it does.)
+        struct Seen{
+            bool read = false;
+            bool named = false;
+            bool worked = false;
+            uint64_t id = 0;
+            std::atomic<bool> done{false};
+        };
+        const std::shared_ptr<Seen> seen = std::make_shared<Seen>();
+        Thread thread([seen]{
+            bool& read = seen->read;
+            bool& named = seen->named;
+            bool& worked = seen->worked;
             usage_name_thread("Usage test");
             const uint64_t self = current_thread_id();
-            id = self;
+            seen->id = self;
             //  (Windows counts a thread's time in steps of 15.6 ms, and a busy
             //  PC may not give it one right away.)
             for (int c = 0; c < 40 && !worked; c++){
@@ -1119,16 +1131,29 @@ int usage_tests(QStringList& report){
                     worked = worked || (item.id == self && item.cpu > 0 && item.cpu < 10);
                 }
             }
-            std::lock_guard<std::mutex> lg(names_lock());
-            names().erase(self);
+            {
+                std::lock_guard<std::mutex> lg(names_lock());
+                names().erase(self);
+            }
+            seen->done.store(true);
         });
+        while (!seen->done.load()){
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
         thread.join();
-        check(read, "the threads of the program are read");
-        check(named, "a thread that was named has its name");
-        check(worked, "and the time that it worked");
-        bool there = false;
-        for (const UsageThread& item : program_threads()){
-            there = there || item.id == id;
+        check(seen->read, "the threads of the program are read");
+        check(seen->named, "a thread that was named has its name");
+        check(seen->worked, "and the time that it worked");
+        //  (It may need a moment for its last steps.)
+        bool there = true;
+        for (int c = 0; c < 500 && there; c++){
+            if (c > 0){
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            there = false;
+            for (const UsageThread& item : program_threads()){
+                there = there || item.id == seen->id;
+            }
         }
         check(!there, "a thread that has ended is not one of them");
     }

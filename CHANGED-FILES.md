@@ -2413,6 +2413,12 @@ Pokémon Automation's #2266 and #2275, with tests.
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/upstream-sync-jan1.json`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the test pictures at v2.1.0)
 
+## No loose threads any more: they can hang the program at Stop on Windows (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PoolThread.cpp`, `AIPlaysAll_PoolThread.h`, `AIPlaysAll_PoolThread_Tests.cpp`, `.github/scripts/check_threads.py` (used by `.github/workflows/tabs.yml`)
+- M every file in `SerialPrograms/Source/AIPlaysAll/` that started a `std::thread`; `SerialPrograms/Source/Controllers/ControllerSession_Tests.cpp`, `PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`; `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineRng.cpp`, `PokemonFRLG_SlotMachineSession.cpp`
+- M `CLAUDE.md`, `SerialPrograms/Source/AIPlaysAll/ISSUES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/04-modernize-or-replace.md`
+
 ## The picture of an older 3DS or 2DS: ChirunoMod (1 January 2027)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSChiruno.cpp`, `AIPlaysAll_3DSChiruno.h`

@@ -46,6 +46,7 @@
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_Setup.h"
 
 #ifdef _WIN32
@@ -307,7 +308,7 @@ void start_guard(){
         return;
     }
     const HWND parent = (HWND)g_parent;
-    std::thread([parent]{
+    PoolThread([parent]{
         while (IsWindow(parent)){
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
         }

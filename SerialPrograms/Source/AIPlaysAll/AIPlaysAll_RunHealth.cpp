@@ -14,7 +14,6 @@
 #include <cstdlib>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <QDateTime>
 #include <QFile>
 #include <QJsonDocument>
@@ -30,6 +29,7 @@
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_MemoryWatch.h"
 #include "AIPlaysAll_ModelMemory.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Usage.h"
@@ -726,7 +726,7 @@ struct Watch{
     std::mutex lock;
     std::condition_variable wake;
     bool stop = false;
-    std::thread thread;
+    PoolThread thread;
     HealthRules rules;
 
     std::atomic<uint64_t> card_frames{0};
@@ -952,7 +952,7 @@ void start_run_health(){
     //  Called from main(): the window's thread (AIPlaysAll_Usage.h).
     usage_name_thread("Window (GUI thread)");
     Watch& w = watch();
-    w.thread = std::thread(run_watch);
+    w.thread = PoolThread(run_watch);
     //  Before the logger goes (it was made before this): the thread ends
     //  with the program and does not write to a log that is gone.
     std::atexit(stop_watch);

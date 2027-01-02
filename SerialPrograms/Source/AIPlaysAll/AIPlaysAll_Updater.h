@@ -52,13 +52,13 @@
 #include <atomic>
 #include <functional>
 #include <memory>
-#include <thread>
 #include <QByteArray>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include "AIPlaysAll_PoolThread.h"
 #include "Assistant/Assistant_Http.h"
 
 namespace PokemonAutomation{
@@ -228,7 +228,7 @@ private:
     Progress m_progress;
     Done m_done;
     std::atomic<bool> m_cancel{false};
-    std::thread m_worker;
+    PoolThread m_worker;
     QObject m_context;      //  For what has to come from the event loop.
 };
 

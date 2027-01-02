@@ -34,6 +34,7 @@
 #include "Controllers/PABotBase2/PABotBase2_DeviceHandle.h"
 #include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_ProController.h"
 #include "Switch2Wireless/main/BoardCore.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_SwitchInputState.h"
 #include "AIPlaysAll_Switch2Wireless.h"
 
@@ -735,8 +736,8 @@ private:
     bool m_closed = false;
     HostSide m_host;
     BoardSide m_board;
-    std::thread m_board_thread;
-    std::thread m_host_thread;
+    PoolThread m_board_thread;
+    PoolThread m_host_thread;
 };
 
 

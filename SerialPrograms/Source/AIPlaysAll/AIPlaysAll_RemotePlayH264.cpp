@@ -11,11 +11,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <thread>
 #include <QColor>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
 #include "AIPlaysAll_FFmpeg.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_StreamPixels.h"
 #include "AIPlaysAll_RemotePlayH264.h"
 
@@ -608,7 +608,7 @@ int run_live_h264_self_check(QString& log){
     //  own, as the program uses it (the pictures of player 2 are made in a
     //  thread). Made in the thread of the window (where COM is Qt's), Windows'
     //  encoder crashed the test program as it ended (0xC0000005).
-    std::thread worker([&]{
+    PoolThread worker([&]{
         LiveH264 encoder;
         QString error;
         if (!encoder.open(320, 180, 60, 1000, error)){

@@ -55,6 +55,7 @@
 #include "CommonFramework/VideoPipeline/VideoSession.h"
 #include "Controllers/SerialPort/SerialPortPollerQt.h"
 #include "Integrations/DiscordWebhook.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_Host.h"
 #include "AIPlaysAll_Instances.h"
@@ -1107,7 +1108,7 @@ void close_instance_windows(){
 }
 
 void end_process_after(std::chrono::milliseconds limit, int exit_code){
-    std::thread([limit, exit_code]{
+    PoolThread([limit, exit_code]{
         std::this_thread::sleep_for(limit);
 #ifdef _WIN32
         //  (There until the end on Windows: the program ends with quick_exit().)

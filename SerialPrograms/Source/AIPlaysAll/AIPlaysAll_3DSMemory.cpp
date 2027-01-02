@@ -20,6 +20,7 @@
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "AIPlaysAll_3DSMemory.h"
+#include "AIPlaysAll_PoolThread.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -767,7 +768,7 @@ private:
     //  (Of the thread.)
     int m_pid = 41;
     QByteArray m_ended = "W00";
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 class Test_ThreeDSMemory : public UnitTest{

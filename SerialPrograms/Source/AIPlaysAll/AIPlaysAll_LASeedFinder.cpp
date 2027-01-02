@@ -43,6 +43,7 @@
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Pokemon_Xoroshiro128Plus.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_SysBot.h"
 #include "AIPlaysAll_LASeedFinder.h"
 
@@ -220,11 +221,11 @@ std::vector<SeedMatch> find_seeds_in(
     if (threads == 1 || chunks <= 1){
         work();
     }else{
-        std::vector<std::thread> pool;
+        std::vector<PoolThread> pool;
         for (size_t c = 0; c < std::min<uint64_t>(threads, chunks); c++){
             pool.emplace_back(work);
         }
-        for (std::thread& thread : pool){
+        for (PoolThread& thread : pool){
             thread.join();
         }
     }

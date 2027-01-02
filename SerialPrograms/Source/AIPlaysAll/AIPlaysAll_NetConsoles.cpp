@@ -7,7 +7,6 @@
 
 #include <chrono>
 #include <string>
-#include <thread>
 #include <QByteArray>
 #include <QDir>
 #include <QElapsedTimer>
@@ -26,6 +25,7 @@
 #include "AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll_3DSMemory.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_SwitchPiSetup.h"
 #include "AIPlaysAll_VirtualPadSetup.h"
@@ -397,7 +397,7 @@ bool check_made_up_sysbot(const QByteArray& reply, QString& address, QString& me
         return check_net_console("sysbot", address, "", message);
     }
     bool answers = false;
-    std::thread asking([&]{
+    PoolThread asking([&]{
         answers = check_net_console("sysbot", address, "", message);
     });
     if (server.waitForNewConnection(WAIT_MS)){

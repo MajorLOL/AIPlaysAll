@@ -2846,7 +2846,7 @@ int check_settings_file(MainWindow& window, Logger& logger){
     const size_t one_step_before = PERSISTENT_SETTINGS().writes_in_one_step;
     const size_t old_way_before = PERSISTENT_SETTINGS().writes_the_old_way;
     auto ask_from_another_thread = [&]{
-        std::thread other([]{
+        PoolThread other([]{
             request_panel_settings_save();
         });
         other.join();
@@ -4351,7 +4351,7 @@ struct ClosingCard{
         //  (On a thread of its own, so that this one can give up.)
         std::shared_ptr<std::promise<void>> came = std::make_shared<std::promise<void>>();
         std::future<void> wait = came->get_future();
-        std::thread([came]{
+        PoolThread([came]{
             run_on_main_thread_and_wait([came]{ came->set_value(); });
         }).detach();
         waiting.store(true);
@@ -4955,7 +4955,7 @@ int check_model_memory(Logger& logger){
 
     //  Four models at once: each finds in its blocks what it wrote there.
     std::atomic<int> spoiled{0};
-    std::vector<std::thread> threads;
+    std::vector<PoolThread> threads;
     for (int id = 0; id < 4; id++){
         threads.emplace_back([&memory, &spoiled, id]{
             uint32_t state = (uint32_t)id + 1;
@@ -4988,7 +4988,7 @@ int check_model_memory(Logger& logger){
             }
         });
     }
-    for (std::thread& thread : threads){
+    for (PoolThread& thread : threads){
         thread.join();
     }
     check(spoiled == 0 && memory.stats().in_use == 0, "four at once do not get each other's blocks");

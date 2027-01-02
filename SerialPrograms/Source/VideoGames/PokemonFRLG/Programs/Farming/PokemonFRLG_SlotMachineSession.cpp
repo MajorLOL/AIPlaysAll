@@ -26,6 +26,7 @@
 #include <future>
 #include <utility>
 #include <vector>
+#include "AIPlaysAll/AIPlaysAll_PoolThread.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_SlotReelReader.h"
 #include "PokemonFRLG_SlotMachineLogic.h"
 #include "PokemonFRLG_SlotMachineRng.h"
@@ -70,9 +71,11 @@ bool solve_rng(SlotIO& io, SlotRngTracker& tracker, double offset_ms){
     const double start = io.now();
     std::string report;
     std::atomic<bool> cancel(false);
-    std::future<bool> search = std::async(std::launch::async, [&]{
+    std::packaged_task<bool()> task([&]{
         return tracker.solve(offset_ms, cancel, report);
     });
+    std::future<bool> search = task.get_future();
+    AIPlaysAll::PoolThread thread(std::move(task));
     try{
         while (search.wait_for(std::chrono::seconds(0)) != std::future_status::ready){
             io.wait(0.05);

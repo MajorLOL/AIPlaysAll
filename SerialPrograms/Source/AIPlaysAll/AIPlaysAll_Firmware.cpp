@@ -31,6 +31,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_OldSettings.h"
 #include "AIPlaysAll_PhoneUsb.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_Firmware.h"
 
@@ -416,7 +417,7 @@ CopyJob::CopyJob(const QString& source, const QString& drive_root)
     : m_source(source)
     , m_root(drive_root)
 {
-    m_thread = std::thread([this]{
+    m_thread = PoolThread([this]{
         run();
     });
 }
@@ -1266,7 +1267,7 @@ void HardwareProbe::step(double dt, bool synchronous){
     m_since = 0;
     std::shared_ptr<Shared> shared = m_shared;
     Scan scan = m_scan;
-    std::thread([shared, scan]{
+    PoolThread([shared, scan]{
         HardwareState state = scan();
         std::lock_guard<std::mutex> lock(shared->lock);
         shared->state = std::move(state);

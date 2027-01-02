@@ -31,11 +31,11 @@ namespace AIPlaysAll{
 namespace{
 
 //  A thread of the pool between two works ("Where the processor goes").
-const char* const SPARE_NAME = "Pool: phone and stream";
+const char* const SPARE_NAME = "Pool: AIPlaysAll";
 
 void tell(const std::string& what) noexcept{
     try{
-        global_logger_tagged().log("A thread of the phone or the stream stopped on an error: " + what, COLOR_RED);
+        global_logger_tagged().log("A thread of AIPlaysAll stopped on an error: " + what, COLOR_RED);
     }catch (...){}
 }
 

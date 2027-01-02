@@ -31,6 +31,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h"
 #include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
+#include "AIPlaysAll/AIPlaysAll_PoolThread.h"
 #include "ClaudePlays_AnyGame.h"
 #include "ClaudePlays_Emulator.h"
 #include "ClaudePlays_Engine.h"
@@ -454,7 +455,7 @@ public:
         //  As ProController::run_controller_input() does for a key that goes down
         //  and up. (From the thread of the window.)
         const Counts start = Counts::of(mgba);
-        std::thread window([&]{
+        PoolThread window([&]{
             controller.replace_on_next_command();
             controller.issue_full_controller_state(
                 nullptr, false, milliseconds(2000),

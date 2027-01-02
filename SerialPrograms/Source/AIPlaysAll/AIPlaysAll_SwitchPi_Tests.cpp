@@ -40,6 +40,7 @@
 #include "CommonTools/StartupChecks/StartProgramChecks.h"
 #include "Controllers/ControllerOption.h"
 #include "Controllers/ControllerSession.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_SwitchPi.h"
 #include "AIPlaysAll_SwitchPiController.h"
 
@@ -816,7 +817,7 @@ public:
 
         //  A thread that waits for room, and is let go by a cancel. What it was
         //  about to press is dropped with the rest.
-        std::thread presses([&]{
+        PoolThread presses([&]{
             for (size_t c = 0; c < 40; c++){
                 controller.issue_buttons(nullptr, milliseconds(60), milliseconds(30), milliseconds(30), BUTTON_A);
             }
@@ -835,7 +836,7 @@ public:
         program.pi.hold();
         CancellableHolder<CancellableScope> other(scope);
         std::string outcome = "it does not end";
-        std::thread more([&]{
+        PoolThread more([&]{
             try{
                 while (true){
                     controller.issue_buttons(&other, milliseconds(60), milliseconds(30), milliseconds(30), BUTTON_A);

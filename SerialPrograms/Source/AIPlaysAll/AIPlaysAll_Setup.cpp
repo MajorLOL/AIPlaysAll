@@ -10002,7 +10002,7 @@ protected:
         if (m_canvas->test_mode()){
             work();
         }else{
-            std::thread(work).detach();
+            PoolThread(work).detach();
         }
     }
     void toast(const QString& text, double seconds = 3.0){
@@ -14446,7 +14446,7 @@ public:
         m_check = state;
         m_stage = 0;
         const QString console = m_console;
-        std::thread([check, brownouts, console, state]{
+        PoolThread([check, brownouts, console, state]{
             bool ok = false;
             QString port;
             QString device;
@@ -15129,7 +15129,7 @@ private:
         m_check = state;
         m_stage = 1;
         m_message.clear();
-        std::thread([check, kept, state]{
+        PoolThread([check, kept, state]{
             QString message;
             QString found;
             bool ok = false;
@@ -15991,7 +15991,7 @@ private:
         m_check = state;
         m_stage = 1;
         m_message.clear();
-        std::thread([check, console, host, token, state]{
+        PoolThread([check, console, host, token, state]{
             QString message;
             bool ok = false;
             try{
@@ -17776,7 +17776,7 @@ void start_step(const char* step){
 }
 void watch_start(){
     g_start_done.store(false);
-    std::thread([]{
+    PoolThread([]{
         int waited = 0;
         for (int seconds : {5, 10, 15, 30, 60}){
             std::this_thread::sleep_for(std::chrono::seconds(seconds - waited));
@@ -26433,7 +26433,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             const auto from_server = [&](const std::function<std::string(CancellableScope&)>& ask){
                 std::string answer;
                 std::atomic<bool> done{false};
-                std::thread server([&]{
+                PoolThread server([&]{
                     CancellableHolder<CancellableScope> server_scope;
                     try{
                         answer = ask(server_scope);

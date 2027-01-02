@@ -26,9 +26,9 @@
 
 #include <stdint.h>
 #include <atomic>
-#include <thread>
 #include <QByteArray>
 #include <QImage>
+#include "AIPlaysAll_PoolThread.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 
 namespace PokemonAutomation{
@@ -119,7 +119,7 @@ private:
     std::atomic<bool> m_listening{false};
     std::atomic<bool> m_hangs{false};
     std::atomic<int> m_connections{0};
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 

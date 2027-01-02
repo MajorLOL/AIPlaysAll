@@ -12,6 +12,7 @@
 #include <format>
 #include <iterator>
 #include <random>
+#include <thread>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Sockets/ServerSocket.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
@@ -22,6 +23,7 @@
 #include "Controllers/MgbaLink/MgbaLink_KeySender.h"
 #include "Controllers/MgbaLink/MgbaLink_Protocol.h"
 #include "AIPlaysAll_MgbaCore.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_SaveBackup.h"
 #include "AIPlaysAll_MgbaBuiltIn.h"
 
@@ -178,7 +180,7 @@ MgbaBuiltIn::MgbaBuiltIn(Logger& logger, ThreadPool& thread_pool, Options option
         MgbaCore::library_version(), m_game_code, m_game_title, address()
     ));
     VirtualClock* clock = ClockThread::expect();
-    m_thread = std::thread([this, clock]{
+    m_thread = PoolThread([this, clock]{
         ClockThread clock_thread(clock);
         run_loop();
     });
@@ -1564,7 +1566,7 @@ public:
             return UnitTestResult("The game cannot be driven.");
         }
         std::atomic<bool> done{false};
-        std::thread player([&]{
+        PoolThread player([&]{
             while (!done.load()){
                 drive->run(0, 50);
             }

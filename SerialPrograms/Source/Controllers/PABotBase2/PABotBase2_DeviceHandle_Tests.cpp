@@ -33,6 +33,7 @@
 #include "Common/PABotBase2/ReliableConnectionLayer/PABotBase2CC_ReliableStreamConnection.h"
 #include "Common/SerialPABotBase/SerialPABotBase_Protocol_IDs.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
+#include "AIPlaysAll/AIPlaysAll_PoolThread.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "Controllers/ControllerSession.h"
 #include "Controllers/PABotBase2/PABotBase2_Connection.h"
@@ -251,7 +252,7 @@ private:
     std::vector<uint8_t> m_sent;
     std::map<uint8_t, std::string> m_last;
     std::atomic<bool> m_confirms{true};
-    std::thread m_thread;
+    AIPlaysAll::PoolThread m_thread;
 };
 
 
@@ -352,10 +353,10 @@ public:
             wait_until_true([&]{ return go_on.load(); });
             done.store(true);
         });
-        std::thread receiver([&]{ device.on_recv(block.data(), block.size()); });
+        AIPlaysAll::PoolThread receiver([&]{ device.on_recv(block.data(), block.size()); });
         const bool entered = wait_until_true([&]{ return inside.load(); });
         bool done_when_cleared = false;
-        std::thread closer([&]{
+        AIPlaysAll::PoolThread closer([&]{
             device.clear_message_handlers();
             done_when_cleared = done.load();
             cleared.store(true);
@@ -475,7 +476,7 @@ public:
         ReliableStreamConnectionPushing& sender = stream;
         CancellableHolder<CancellableScope> program(scope);
         std::atomic<bool> stopped{false};
-        std::thread buttons([&]{
+        AIPlaysAll::PoolThread buttons([&]{
             try{
                 while (true){
                     sender.reliable_send_all_or_nothing(&program, "button", 6);

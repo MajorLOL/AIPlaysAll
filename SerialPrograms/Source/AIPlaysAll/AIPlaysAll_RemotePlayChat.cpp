@@ -13,7 +13,6 @@
 #include <condition_variable>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
@@ -37,6 +36,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_RemotePlayChat.h"
 #include "AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll_TwitchIrc.h"
@@ -508,7 +508,7 @@ public:
         : m_channel(std::move(channel))
         , m_account(std::move(account))
     {
-        m_thread = std::thread([this]{ run(); });
+        m_thread = PoolThread([this]{ run(); });
     }
     ~ChatLink(){
         {
@@ -741,7 +741,7 @@ private:
     std::deque<Whisper> m_whispers;
     std::string m_problem;
     std::atomic<bool> m_connected{false};
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 
@@ -818,7 +818,7 @@ public:
         //  (Ending the connection may wait for Twitch a moment: not on the
         //  window's thread.)
         if (m_link){
-            std::thread([link = std::shared_ptr<ChatLink>(std::move(m_link))]() mutable{
+            PoolThread([link = std::shared_ptr<ChatLink>(std::move(m_link))]() mutable{
                 link.reset();
             }).detach();
         }
