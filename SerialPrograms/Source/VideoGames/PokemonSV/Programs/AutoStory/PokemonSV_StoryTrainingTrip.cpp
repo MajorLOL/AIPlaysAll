@@ -113,7 +113,7 @@ bool fly_if_open(
         return false;
     }
     //  At another one, all that comes after this would go wrong.
-    const std::optional<MapPlace> landed = locate_player(env.program_info(), env.console, context, {pokecenter, 700});
+    const std::optional<MapPlace> landed = locate_after_flight(env.program_info(), env.console, context, {pokecenter, 700});
     if (!landed || paldea_distance(*landed, pokecenter) > 40){
         fly_to_pokecenter_with_retries(env.program_info(), env.console, context, pokecenter, {pokecenter, 700});
     }

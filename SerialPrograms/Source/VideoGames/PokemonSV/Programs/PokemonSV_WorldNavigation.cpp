@@ -922,15 +922,15 @@ void heal_at_pokecenter(
     // }           
     uint16_t seconds_timeout = 60;
 
-    auto walk_to_the_desk = [&]{
+    auto walk_to_the_desk = [&](Milliseconds duration){
         // re-orient camera
         pbf_press_button(context, BUTTON_L, 160ms, 160ms);
         // move towards pokecenter
-        pbf_move_left_joystick(context, {0, -1}, 800ms, 160ms);
+        pbf_move_left_joystick(context, {0, -1}, duration, 160ms);
         // re-orient camera
         pbf_press_button(context, BUTTON_L, 160ms, 160ms);
     };
-    walk_to_the_desk();
+    walk_to_the_desk(800ms);
 
     bool seen_prompt = false;
     //  AIPlaysAll: this pressed A forever when the player did not stand at the desk.
@@ -968,8 +968,10 @@ void heal_at_pokecenter(
                 );
             }
             if (presses_without_prompt > 0 && presses_without_prompt % 5 == 0){
+                //  AIPlaysAll: this turns the player around. If it stood with its face to the desk at
+                //  first, it has walked away from it: back over that way, and then as far again.
                 stream.log("heal_at_pokecenter: No answer. Walking to the desk again.", COLOR_ORANGE);
-                walk_to_the_desk();
+                walk_to_the_desk(1600ms);
             }
             presses_without_prompt++;
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
