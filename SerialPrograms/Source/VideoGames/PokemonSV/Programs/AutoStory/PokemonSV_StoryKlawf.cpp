@@ -226,6 +226,13 @@ bool is_titan_battle(VideoStream& stream, ProControllerContext& context){
 
 namespace{
 
+//  In the valley below the wall, or on the path up from it.
+bool is_near_path(const MapPlace& place){
+    static const NarrowPath PATH(path_up_to_klawf());
+    static const NarrowPath VALLEY({paldea_place(3352, 3618), paldea_place(3366, 3596), paldea_place(3366, 3566)});
+    return PATH.away_from(place) <= FALLEN || VALLEY.away_from(place) <= 20;
+}
+
 enum class Climb{
     TITAN,      //  In the battle with it.
     OFF,        //  Not on the path any more.
@@ -242,6 +249,7 @@ Climb climb_once(
     const size_t MAX_NOT_SEEN = 3;
 
     NarrowPath path(path_up_to_klawf());
+    bool on_path = false;
     bool on_top = false;
     bool off = false;
     size_t looked = 0;
@@ -256,7 +264,10 @@ Climb climb_once(
                 const std::optional<MapPlace> place = locate_player_closely(info, stream, context, {here, 90});
                 not_seen = place ? 0 : not_seen + 1;
                 here = place.value_or(here);
-                if (not_seen > MAX_NOT_SEEN || path.gave_up() || path.away_from(here) > FALLEN){
+                //  The valley is wide: from the wall, the path starts 15 meters away.
+                on_path |= here.x > paldea_place(3395, 0).x;
+                const bool lost = on_path ? path.away_from(here) > FALLEN : !is_near_path(here);
+                if (not_seen > MAX_NOT_SEEN || path.gave_up() || lost){
                     stream.log("The player is not on the path to Klawf, or does not get ahead on it.", COLOR_ORANGE);
                     off = true;
                     return;
@@ -287,13 +298,6 @@ Climb climb_once(
         [&](ProControllerContext& context){ return is_titan_battle(stream, context); }
     );
     return titan ? Climb::TITAN : Climb::OFF;
-}
-
-//  In the valley below the wall, or on the path up from it.
-bool is_near_path(const MapPlace& place){
-    static const NarrowPath PATH(path_up_to_klawf());
-    static const NarrowPath VALLEY({paldea_place(3352, 3618), paldea_place(3366, 3596), paldea_place(3366, 3566)});
-    return PATH.away_from(place) <= FALLEN || VALLEY.away_from(place) <= 20;
 }
 
 }
@@ -596,6 +600,10 @@ public:
         //  Where the fifth try ended after it had fallen off, and where the fourth one did.
         if (path.away_from(paldea_place(3414, 3571)) < FALLEN || path.away_from(paldea_place(3343, 3605)) < FALLEN){
             return "It does not notice that the player fell off.";
+        }
+        //  At the wall, 4 seconds to the north of its foot.
+        if (!is_near_path(paldea_place(3373, 3549))){
+            return "It does not get away from the wall.";
         }
         if (is_near_path(paldea_place(3414, 3571)) || !is_near_path(paldea_place(3350, 3600))){
             return "It does not know from where there is a way back.";
