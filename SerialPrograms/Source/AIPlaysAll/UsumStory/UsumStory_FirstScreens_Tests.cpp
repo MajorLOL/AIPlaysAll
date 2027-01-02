@@ -689,7 +689,6 @@ public:
 
 class MadeUpKeyboard : public MadeUpScreen{
 public:
-    static constexpr uint32_t TEXT = 0x31500000;
     static constexpr uint32_t OLD_TEXT = 0x31400000;
     enum class Layout{ QWERTY, QWERTZ, AZERTY };
     struct Setup{
@@ -701,10 +700,14 @@ public:
         //  How often the game refuses the name after "done".
         int refuses = 0;
         uint32_t language = 2;
+        uint32_t text_at = 0x31500000;
+        //  So long after the start it opens. Less than 0: not by itself.
+        double opens_ms = 1500;
     };
 
     explicit MadeUpKeyboard(const Setup& setup)
-        : m_setup(setup)
+        : TEXT(setup.text_at)
+        , m_setup(setup)
         , m_shift(setup.shift)
         , m_page(setup.page)
         , text(setup.text)
@@ -724,7 +727,9 @@ public:
         //  What is left of one that was closed.
         word(OLD_TEXT, 0x7e0000 + 0xbfc0);
         word(OLD_TEXT + 0x64, 12);
-        at(1500, [this]{ open(); });
+        if (setup.opens_ms >= 0){
+            at(setup.opens_ms, [this]{ open(); });
+        }
     }
     void open(){
         m_open = true;
@@ -757,13 +762,7 @@ public:
             m_shift = !m_shift;
         }else if (in(230, 95, 289, 123)){
             if (!text.empty()){
-                done = text;
-                m_open = false;
-                if (m_refused++ < m_setup.refuses){
-                    at(m_now + 700, [this]{ open(); });
-                }else{
-                    at(m_now + 1500, [this]{ modules({{BASE, "AppDemo"}}); });
-                }
+                finished();
             }
         }else if (const char16_t letter = letter_at(x, y)){
             if (text.size() < 12){
@@ -772,6 +771,19 @@ public:
             }
         }
         show_it();
+    }
+    void finished(){
+        done = text;
+        m_open = false;
+        if (m_refused++ < m_setup.refuses){
+            at(m_now + 700, [this]{ open(); });
+        }else{
+            closed();
+        }
+    }
+    //  After the name.
+    virtual void closed(){
+        at(m_now + 1500, [this]{ modules({{BASE, "AppDemo"}}); });
     }
     char16_t letter_at(int x, int y) const{
         struct Row{
@@ -827,10 +839,15 @@ public:
     std::u16string done;
 
 private:
+    const uint32_t TEXT;
     const Setup m_setup;
     bool m_shift;
     int m_page;
+
+protected:
     bool m_open = false;
+
+private:
     double m_opened = 0;
     int m_refused = 0;
 
@@ -946,7 +963,10 @@ public:
 
         //  Loaded, but no keyboard to be found: after a while type_name() has to tell the user.
         MadeUpKeyboard game({});
-        game.at(1600, [&]{ game.word(MadeUpKeyboard::TEXT, 0); });
+        game.at(1600, [&]{
+            game.word(MadeUpKeyboard::Setup().text_at, 0);
+            game.word(MadeUpKeyboard::OLD_TEXT, 0);
+        });
         World world(game);
         FirstScreens screens(game, world);
         game.wait(2000);
@@ -975,6 +995,216 @@ public:
 };
 
 
+//  ---- The photo and the name, as they were on a real 2DS
+
+//  Both parts of the game are loaded together, and stay until the name is done. An A too many
+//  is a letter on the keyboard.
+class MadeUpOpening : public MadeUpKeyboard{
+public:
+    enum class Step{ COMING, LIST, PHOTO_QUESTION, KEYBOARD, NAME_QUESTION, FILM };
+
+    static Setup on_2ds(uint32_t text_at){
+        Setup ret;
+        ret.pointed_to = false;
+        ret.text_at = text_at;
+        ret.opens_ms = -1;
+        return ret;
+    }
+    MadeUpOpening(Step start, const Setup& setup, int photo = 0)
+        : MadeUpKeyboard(setup)
+        , step(start)
+        , m_cursor(photo)
+    {
+        views("HeroSelect", 0x43ec, 0x4390, 0x434c, 0x437c);
+        modules({{BASE, "HeroSelect"}, {0x7e0000, "StrInput"}});
+        again_ms = 66.7;
+        read_ms = 95;
+        search_mb_ms = 230;
+        switch (start){
+        case Step::COMING:
+            at(4000, [this]{ go_to(Step::LIST); });
+            break;
+        case Step::KEYBOARD:
+            open();
+            break;
+        case Step::NAME_QUESTION:
+            done = text;
+            break;
+        default:
+            break;
+        }
+        show_the_photos();
+    }
+
+    virtual void pushed(const std::string& button) override{
+        const bool pad = button != "A" && button != "B";
+        switch (step){
+        case Step::LIST:
+            if (button == "A"){
+                go_to(Step::PHOTO_QUESTION);
+            }else if (pad){
+                const int row = std::clamp(m_cursor / 4 + (button == "DOWN") - (button == "UP"), 0, 1);
+                const int column = std::clamp(m_cursor % 4 + (button == "RIGHT") - (button == "LEFT"), 0, 3);
+                m_cursor = 4 * row + column;
+            }
+            break;
+        case Step::PHOTO_QUESTION:
+        case Step::NAME_QUESTION:
+            m_answer = button == "DOWN" ? 1 : button == "UP" ? 0 : m_answer;
+            if (pad || m_now < m_since + 300){
+                break;
+            }
+            if (button == "A" && m_answer == 0){
+                if (step == Step::NAME_QUESTION){
+                    at(m_now + 1500, [this]{
+                        go_to(Step::FILM);
+                        modules({{BASE, "AppDemo"}});
+                        word(SCENES, 0);
+                    });
+                }else{
+                    chosen = m_cursor;
+                    to_the_keyboard();
+                }
+            }else if (step == Step::NAME_QUESTION){
+                to_the_keyboard();
+            }else{
+                go_to(Step::LIST);
+            }
+            break;
+        case Step::KEYBOARD:
+            if (button == "A" && m_open){
+                mistakes++;
+                //  (With 12 letters it is on the key for done.)
+                if (text.size() == 12){
+                    finished();
+                }else{
+                    text += u'!';
+                }
+                show_it();
+            }else if (button == "B"){
+                MadeUpKeyboard::pushed(button);
+            }
+            break;
+        default:
+            break;
+        }
+        show_the_photos();
+    }
+    virtual void closed() override{
+        at(m_now + 900, [this]{ go_to(Step::NAME_QUESTION); });
+    }
+
+    Step step;
+    int chosen = -1;
+    //  How many letters came on the keyboard by A.
+    int mistakes = 0;
+
+private:
+    void go_to(Step next){
+        step = next;
+        m_answer = 0;
+        m_since = m_now;
+        show_the_photos();
+    }
+    void to_the_keyboard(){
+        m_since = 1e9;
+        at(m_now + 1100, [this]{
+            go_to(Step::KEYBOARD);
+            open();
+        });
+    }
+    void show_the_photos(){
+        word(UPPER + 0xbc, step == Step::LIST ? (uint32_t)m_cursor : 0xffffffff);
+        word(WINDOW + 0x10, (uint32_t)m_answer);
+    }
+
+    int m_cursor;
+    int m_answer = 0;
+    double m_since = 0;
+};
+
+
+class Test_Opening : public UnitTest{
+public:
+    Test_Opening()
+        : UnitTest("AIPlaysAll::UsumStory - from the photo to the name, as on a real 2DS")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        using Step = MadeUpOpening::Step;
+        using Setup = MadeUpKeyboard::Setup;
+        Checks check;
+        constexpr uint32_t NEAR_BY = 0x30180000;
+        constexpr uint32_t FAR_AWAY = 0x32345678;
+
+        const auto play = [&](const std::string& what, Step start, int photo, const Setup& setup, const std::function<void(MadeUpOpening&)>& prepare = nullptr){
+            MadeUpOpening game(start, setup, start == Step::PHOTO_QUESTION ? 5 : 0);
+            if (prepare){
+                prepare(game);
+            }
+            World world(game);
+            FirstScreens screens(game, world);
+            const std::string name = what + ", photo " + std::to_string(photo);
+            //  (As the program does it.)
+            bool by_hand = false;
+            for (int c = 0; c < 200 && game.step != Step::FILM && !by_hand; c++){
+                switch (screens.look()){
+                case Screen::PHOTO:
+                    (void)screens.choose_photo(photo);
+                    by_hand = screens.left_to_the_user();
+                    break;
+                case Screen::KEYBOARD:
+                    (void)screens.type_name("Brendan");
+                    by_hand = screens.left_to_the_user();
+                    break;
+                default:
+                    game.press({{"A"}}, 100);
+                    game.wait(700);
+                }
+            }
+            const std::string end = name + ", " + std::to_string((int)game.now() / 1000) + " seconds, " + std::to_string(game.mistakes) + " letters too many\n" + game.said;
+            check(game.step == Step::FILM && !by_hand, "does not get to the film: " + end);
+            check(start == Step::KEYBOARD || start == Step::NAME_QUESTION || game.chosen == photo, "chose " + std::to_string(game.chosen) + ": " + end);
+            check(game.done == u"Brendan", "another name: " + end);
+            return std::pair<double, int>(game.now(), game.mistakes);
+        };
+
+        for (int photo = 0; photo < 8; photo++){
+            const auto [ms, mistakes] = play("from the beginning", Step::COMING, photo, MadeUpOpening::on_2ds(NEAR_BY));
+            check(ms < 90000 && mistakes <= 1, "from the beginning: " + std::to_string(ms) + " ms, " + std::to_string(mistakes) + " letters too many");
+            play("the keyboard is far away", Step::COMING, photo, MadeUpOpening::on_2ds(FAR_AWAY));
+            play("presses get lost", Step::LIST, photo, MadeUpOpening::on_2ds(NEAR_BY), [&](MadeUpOpening& game){ game.lost = {1, 2, 5, 9 + photo, 17, 23}; });
+            play("no search", Step::LIST, photo, MadeUpOpening::on_2ds(NEAR_BY), [&](MadeUpOpening& game){
+                game.searches = false;
+                game.word(MadeUpOpening::LOWER + 0x90, 0x30700000);
+                game.word(0x30700000, 0x7e0000 + 0xbfe4);
+                game.word(0x30700000 + 0x1c, NEAR_BY);
+            });
+        }
+        play("from the question", Step::PHOTO_QUESTION, 3, MadeUpOpening::on_2ds(NEAR_BY));
+        //  Where a version before this one left the game: a keyboard full of signs.
+        for (const char16_t* const text : {u"", u"!!!!", u"!!!!!!!!!!!", u"!!!!!!!!!!!!"}){
+            for (const uint32_t address : {NEAR_BY, FAR_AWAY}){
+                Setup setup = MadeUpOpening::on_2ds(address);
+                setup.text = text;
+                const auto [ms, mistakes] = play("from the keyboard", Step::KEYBOARD, 2, setup);
+                check(mistakes == 0, "from the keyboard: " + std::to_string(mistakes) + " letters too many");
+            }
+        }
+        Setup wrong = MadeUpOpening::on_2ds(NEAR_BY);
+        wrong.text = u"!!!!!!!!!!!!";
+        play("from the question about the name", Step::NAME_QUESTION, 2, wrong);
+
+        //  The keyboard cannot be found: no name of twelve signs, but a word to the player.
+        MadeUpOpening game(Step::LIST, MadeUpOpening::on_2ds(0x100), 0);
+        World world(game);
+        FirstScreens screens(game, world);
+        check(screens.look() == Screen::PHOTO && !screens.choose_photo(1) && screens.left_to_the_user(), "no keyboard to be found\n" + game.said);
+        check(game.step == Step::KEYBOARD && game.done.empty() && game.said.find("type the name yourself") != std::string::npos, "the player types the name\n" + game.said);
+        return check.result();
+    }
+};
+
+
 }   //  namespace
 
 
@@ -986,6 +1216,7 @@ void add_tests_FirstScreens(UnitTestDatabase& database){
     database.add<Test_Photo>();
     database.add<Test_Name>();
     database.add<Test_Name_Careful>();
+    database.add<Test_Opening>();
 }
 
 

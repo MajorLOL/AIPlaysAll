@@ -97,7 +97,7 @@ You may reset the game, or close it and open it again: the program waits until i
 
 ## Test 5: Auto Story
 
-**Experimental, and played only in a made-up game.** The program plays the beginning of a new game: the language, the photo, your name, the film, the bedroom, the house, Route 1 and the choice of the first Pokémon, which gets no nickname. Then it saves and stops. The rest of the story is not in it yet. It needs no picture of the 3DS.
+**Experimental.** On a 2DS it chose the language and the photo (2 January 2027); everything after that was played only in a made-up game. The program plays the beginning of a new game: the language, the photo, your name, the film, the bedroom, the house, Route 1 and the choice of the first Pokémon, which gets no nickname. Then it saves and stops. The rest of the story is not in it yet. It needs no picture of the 3DS.
 
 **This needs a game without a save.** To erase one, press **UP + X + B** at the title screen: it cannot be brought back, so only do this when you wanted to begin again anyway. The program itself never begins a new game over a save: at the menu with *CONTINUE* it stops.
 

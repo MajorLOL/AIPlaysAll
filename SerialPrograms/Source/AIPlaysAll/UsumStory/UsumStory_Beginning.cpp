@@ -992,6 +992,13 @@ private:
             choose_the_starter();
             return;
         }
+        if (before_the_world && m_dones["photo"] < 2 && m_dones["name"] < 2){
+            //  Only A, which is Yes to the photo and to the name: B says No. To look for the
+            //  question itself took a minute on a real 2DS. (When the same screen comes back, it
+            //  may be that the first answer was not chosen.)
+            press_on("A");
+            return;
+        }
         if (const std::optional<FieldMenus::Question> question = m_parts->question()){
             //  (Perhaps the player has chosen one by hand, and this is about its nickname.)
             if (!has_one && !before_the_world){
@@ -1021,9 +1028,12 @@ private:
             return;
         }
         //  B goes on in a conversation as A does, and it says No: that is right for the
-        //  question about a nickname, also when the program does not see it.
+        //  question about a nickname, also when the program does not see it. And it does not
+        //  choose the first Pokemon, when that choice is up and the program has not seen it yet:
+        //  on a real 2DS a search for it takes 15 seconds, too long for before every press.
         const bool nickname = has_one && !m_named && m_console.now() - m_chosen_ms < 90000;
-        press_on(nickname ? "B" : "A");
+        const bool choice = !has_one && !before_the_world && (now.zone < 0 || outdoors(now.zone));
+        press_on(nickname || choice ? "B" : "A");
     }
 
     //  After a part did its work, or did not. "what": for the file and for the count.
@@ -1081,7 +1091,7 @@ private:
         case Screen::PHOTO:
             say("The photo of the player: number " + std::to_string(m_settings.photo + 1) + ".", Say::STEP);
             (void)did(
-                "photo", m_parts->choose_photo(m_settings.photo) || is_gone(screen), "The program cannot choose the photo. Choose it by hand, and say yes.", MOST_FAILS_FIRST
+                "photo", m_parts->choose_photo(m_settings.photo) || is_gone(screen), "The program cannot choose the photo. Choose it by hand, and say yes. Is the keyboard for the name up already? Then type your name, and touch the key for done.", MOST_FAILS_FIRST
             );
             return;
         case Screen::KEYBOARD:

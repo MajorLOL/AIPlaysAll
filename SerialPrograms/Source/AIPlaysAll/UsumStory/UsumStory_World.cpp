@@ -23,6 +23,8 @@ namespace{
 //  ---- Version 1.2. Where a name has an offset after "+", it is from the object before it.
 
 //  Three places next to each other: the manager of the scenes (+0) and of the game (+0x28).
+//  So long an object is looked for by following the pointers, when the 3DS can search too.
+constexpr double LONGEST_WALK_MS = 8000;
 constexpr uint32_t ROOTS = 0x6a599c;
 constexpr uint32_t ROOTS_GAME = 0x28;
 //  The manager of the game: that of the scenes again, the events, the data, the place.
@@ -308,9 +310,19 @@ std::optional<uint32_t> World::find_object(const char* module, uint32_t offset, 
     const uint32_t scenes = word(ROOTS);
     std::vector<uint32_t> now{scenes};
     std::set<uint32_t> seen;
+    const double began = m_console.real_ms();
     for (int step = 0; step <= steps + 1; step++){
         std::vector<uint32_t> next;
         for (const uint32_t address : now){
+            if (m_console.real_ms() - began > LONGEST_WALK_MS && can_search()){
+                //  Over Wi-Fi this can take longer than a search of the whole memory.
+                double took_ms = 0;
+                uint32_t vtable = *module == 0 ? offset : 0;
+                for (const Module& one : m_modules){
+                    vtable = *module != 0 && one.name == module ? one.address + offset : vtable;
+                }
+                return vtable != 0 ? find_class(vtable, took_ms) : std::nullopt;
+            }
             const auto all = in_heap(address) ? get(address, step == 0 ? 0x20 : OBJECT_BYTES) : std::nullopt;
             if (!all){
                 continue;
@@ -677,6 +689,21 @@ std::vector<Place> World::people(const Place& player){
 
 
 //  ---- Searching
+
+bool World::can_search(){
+    //  (What is at this place can just have become something else.)
+    for (int c = 0; c < 3 && m_can_search < 0; c++){
+        const auto what = get(ROOTS + ROOTS_GAME, 4);
+        uint32_t found = 0;
+        if (what && u32_at(*what, 0) != 0 && m_console.search(ROOTS, 0x100, *what, found)){
+            m_can_search = 1;
+        }else if (c == 2){
+            m_can_search = 0;
+            m_console.log("This 3DS does not search its memory itself: the program follows the pointers, which takes longer.", UsumRng::Console::Say::PLAIN);
+        }
+    }
+    return m_can_search > 0;
+}
 
 std::optional<uint32_t> World::find_class(uint32_t vtable, double& took_ms){
     const double started = m_console.real_ms();

@@ -4,17 +4,20 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  The language, the photo of the player and the name. Each is a part of the game with a
- *  name of its own ("LangSelect", "HeroSelect", "StrInput"), which tells which one is up.
+ *  name of its own ("LangSelect", "HeroSelect", "StrInput"). On a real 2DS the last two are
+ *  loaded together, and stay until the name is done: there the keyboard itself has to tell
+ *  which one is up.
  *
- *  Nobody has seen yet where the cursor of these screens is in the memory. So the program
- *  presses the D-pad there and back and looks which number goes along, says in the log
- *  which one it was, and only presses A when that number is where it should be. The
+ *  Where the cursor is in the memory comes from a run on a real 2DS (the language and the
+ *  photo). When it is not there the program presses the D-pad there and back and looks which
+ *  number goes along. It only presses A when that number is where it should be. The
  *  letters of the name are read back one by one: the keys can be at other places in
  *  another language. Where things are (version 1.2) is from Solstice (the classes),
  *  usum-onescreen (the keyboard, the language) and PKHeX (the save); where the key for
  *  "done" is also from 3DSRNGTool, which uses it for the name of the player on real 3DSes.
  *
- *  Experimental: not tried on a 3DS yet.
+ *  Experimental: on a real 2DS (Ultra Sun 1.2) it chose the language and the photo. The name
+ *  was not typed there yet.
  *
  */
 
@@ -24,6 +27,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 #include "UsumStory_World.h"
 
 namespace PokemonAutomation{
@@ -87,22 +91,35 @@ public:
 private:
     Screen which_screen();
     //  Presses A until this part of the game is gone. "wrong": asked before each A after the
-    //  first; true: B, and it is given up.
-    bool go_on_until_gone(const char* module, const std::function<bool()>& wrong);
-    //  "thoroughly": the 3DS searches its memory, which can take seconds.
+    //  first; true: B, and it is given up. "past": asked there too, with how often A was pressed;
+    //  true: the game is past this screen, also when this part of it is still loaded.
+    bool go_on_until_gone(
+        const char* module, const std::function<bool()>& wrong, const std::function<bool(int)>& past = nullptr, int most = 14
+    );
+    //  Is a keyboard open that was found before? Two readings each.
+    bool known_keyboard_is_open();
+    //  Looks for an open keyboard: the 3DS searches the part of its memory where it should be,
+    //  about a second on a real 2DS. "thoroughly": all of it, about 15 seconds.
     bool find_keyboard(bool thoroughly);
+    //  The photo was chosen: what comes now is the keyboard, or the question after it.
+    void photo_is_done();
 
 private:
     UsumRng::Console& m_console;
     World& m_world;
-    //  The object with the text of the keyboard. 0: not found.
+    //  The object with the text of the open keyboard. 0: not found.
     uint32_t m_keyboard = 0;
+    //  All of those that were seen, also closed ones, and where the last one was.
+    std::vector<uint32_t> m_keyboards;
+    uint32_t m_keyboard_near = 0;
     //  Since when the part of the game for the keyboard is loaded (-1: it is not), and when
     //  and how often it was looked for.
     double m_keyboard_since = -1;
     double m_keyboard_looked = -1;
     int m_keyboard_searches = 0;
     bool m_keyboard_done = false;
+    //  The part of the game with the photos is still loaded, but it is past them.
+    bool m_photo_done = false;
     Screen m_by_hand = Screen::NONE;
 };
 

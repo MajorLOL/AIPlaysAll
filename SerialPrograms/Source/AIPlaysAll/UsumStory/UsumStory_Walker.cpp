@@ -1810,9 +1810,7 @@ void Walker::Map::draw() const{
 //  ---- To keep
 
 Walker::Walker(UsumRng::Console& console, World& world)
-    : m_console(console)
-    , m_world(world)
-    , m_map(std::make_unique<Map>(console, world))
+    : m_map(std::make_unique<Map>(console, world))
 {}
 Walker::~Walker() = default;
 

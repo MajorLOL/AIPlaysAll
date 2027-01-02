@@ -137,10 +137,17 @@ private:
     //  ---- Windows with answers
     bool is_up(const Window& window);
     bool take(uint32_t address, const char* how);
-    std::optional<uint32_t> find_below(uint32_t address, const std::vector<uint32_t>& vtables, int steps);
-    std::vector<uint32_t> search_all(uint32_t vtable, size_t most);
-    //  The one that is up now, in m_window.
-    bool find_window(bool thorough = false);
+    //  (Without the last two: in the whole memory.)
+    std::vector<uint32_t> search_all(uint32_t vtable, size_t most, uint32_t start = 0, uint32_t end = 0);
+    //  Runs one of the ways, and says once how long it takes.
+    void timed(LongWay& way, const char* what, const std::function<void()>& run);
+    //  The one that is up now, in m_window. How much time that may take: on a real 2DS the
+    //  whole memory takes 15 seconds. NOW_AND_THEN: most of the time it does not look that far.
+    //  OFTEN: a third of the time. ALWAYS: it does not miss one.
+    enum class Effort{ NOW_AND_THEN, OFTEN, ALWAYS };
+    bool find_window(Effort effort = Effort::NOW_AND_THEN);
+    //  The same as find_window(), for when the 3DS searches its memory itself.
+    bool search_window(Effort effort);
     bool find_unknown_window();
     void remember_usual();
     Snapshot look_at(const Window& window, bool deep);
@@ -186,17 +193,16 @@ private:
     std::set<std::string> m_said;
     //  Where windows were before: often they come back at the same place.
     std::vector<uint32_t> m_places;
-    //  Which way found one: the stack of the scenes, what the scenes point to, or what the
-    //  manager of the windows points to. Else it searches the whole memory.
+    //  Which way found one: the stack of the scenes, or what the scenes point to. (That one only
+    //  when the 3DS cannot search its memory.)
     bool m_stack_works = false;
     bool m_walk_works = false;
-    bool m_manager_works = false;
     int m_calls = 0;
-    uint32_t m_manager = 0;
-    LongWay m_manager_search;
-    LongWay m_manager_way;
     LongWay m_walk_way;
     LongWay m_search_way;
+    //  The part of the memory where the last one was: a search of only that is fast.
+    LongWay m_near_way;
+    uint32_t m_near_by = 0;
     //  What is on the stack of the scenes while the player walks.
     std::set<uint32_t> m_usual;
     std::set<uint32_t> m_not_a_question;

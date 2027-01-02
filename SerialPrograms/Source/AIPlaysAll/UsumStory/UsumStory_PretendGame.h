@@ -207,12 +207,14 @@ public:
     }
     virtual bool search(uint32_t address, uint32_t length, const std::vector<uint8_t>& what, uint32_t& found) override{
         run_to(m_now + 100);
-        for (auto iter = m_words.lower_bound(address); iter != m_words.end() && iter->first < address + length; ++iter){
+        for (auto iter = m_words.lower_bound(address); searches && iter != m_words.end() && iter->first < address + length; ++iter){
             if (memory(iter->first, 4) == what){
                 found = iter->first;
+                run_to(m_now + (found - address) / 1048576. * search_mb_ms);
                 return true;
             }
         }
+        run_to(m_now + length / 1048576. * search_mb_ms);
         return false;
     }
     virtual void log(const std::string& text, Say) override{ said += text + "\n"; }
@@ -267,6 +269,9 @@ public:
     int readings = 0;
     //  How long one reading takes. (Over Wi-Fi from a real 2DS: almost 100.)
     double read_ms = 6;
+    //  And to search one MB. (On that 2DS: 230.) False: it cannot search.
+    double search_mb_ms = 0;
+    bool searches = true;
     bool gone = false;
 
     //  What a test adds to the game: what the buttons of the program do, where the walls

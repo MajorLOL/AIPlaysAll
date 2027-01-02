@@ -167,8 +167,9 @@ public:
 
     //  An object that the scene uses, by its class: at "offset" in a part of the game, or at
     //  that address when "module" is "". It follows the pointers of the scenes that are
-    //  open, and of what they point to, for so many steps: a few dozen readings. Keep the
-    //  address and ask is_class() the next time.
+    //  open, and of what they point to, for so many steps: a few dozen readings. When that
+    //  takes long the 3DS searches its memory instead. Keep the address and ask is_class()
+    //  the next time.
     std::optional<uint32_t> find_object(const char* module, uint32_t offset, int steps = 2);
     bool is_class(uint32_t address, const char* module, uint32_t offset);
     //  std::nullopt: nothing is there.
@@ -178,6 +179,10 @@ public:
     //  the memory. It lets the 3DS search, which can take seconds.
     std::optional<uint32_t> find_list(double& took_ms);
     std::optional<uint32_t> find_text(double& took_ms);
+    //  Can the 3DS search its memory itself? (Tried once, with something that is there.) On a
+    //  real 2DS that takes about a second for 4 MB, and following the pointers one by one over
+    //  Wi-Fi took 45 seconds.
+    bool can_search();
     //  The numbers of an object for a report: small ones as they are, "p" for a pointer and
     //  "-" for any other, so that no text can be in it.
     std::string numbers_of(uint32_t address, size_t size);
@@ -206,6 +211,8 @@ private:
     uint32_t m_player = 0;
     uint32_t m_map = 0;
     uint32_t m_map_stack = 0;
+    //  -1: not tried yet.
+    int m_can_search = -1;
 };
 
 
