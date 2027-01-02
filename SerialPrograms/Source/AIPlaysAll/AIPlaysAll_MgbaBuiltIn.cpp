@@ -1039,6 +1039,12 @@ bool is_color(uint32_t pixel, uint32_t color){
     return true;
 }
 
+//  How long the tests below wait for an answer or for a frame. Long: it is only
+//  there for what never comes. On Windows the threads of the pool have a low
+//  priority, so on a computer with work for every core an answer can take longer
+//  than the 5 seconds that a connection waits by itself.
+constexpr std::chrono::seconds TEST_PATIENCE(60);
+
 class Test_MgbaBuiltIn : public UnitTest{
 public:
     explicit Test_MgbaBuiltIn(TestGame game)
@@ -1054,7 +1060,7 @@ public:
             }
         };
         auto wait_for = [](auto&& condition){
-            const WallClock deadline = current_time() + std::chrono::seconds(10);
+            const WallClock deadline = current_time() + TEST_PATIENCE;
             while (!condition()){
                 if (current_time() > deadline){
                     return false;
@@ -1135,7 +1141,7 @@ public:
         }
 
         //  Through the socket, as the program's video source and controller do.
-        Connection connection(logger, GlobalThreadPools::unlimited_normal(), "127.0.0.1", emulator.port());
+        Connection connection(logger, GlobalThreadPools::unlimited_normal(), "127.0.0.1", emulator.port(), TEST_PATIENCE);
         try{
             HelloReply hello = connection.open();
             check(hello.game_code == m_game.code && hello.mode == "paced" && hello.bridge_version.starts_with("builtin-"), "HELLO over TCP");
@@ -1245,7 +1251,7 @@ public:
             options.speed = 0;
             const MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
             error = emulator.error();
-            const WallClock deadline = current_time() + std::chrono::seconds(10);
+            const WallClock deadline = current_time() + TEST_PATIENCE;
             while (error.empty() && emulator.frames_run() < 10 && current_time() < deadline){
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
             }
@@ -1297,7 +1303,7 @@ public:
             options.speed = 0;
             MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
             auto wait_for = [](auto&& condition){
-                const WallClock deadline = current_time() + std::chrono::seconds(10);
+                const WallClock deadline = current_time() + TEST_PATIENCE;
                 while (!condition()){
                     if (current_time() > deadline){
                         return false;
@@ -1322,7 +1328,7 @@ public:
 
             //  With a controller, whose grant holds both games still: what is
             //  read then does not depend on how busy the computer is.
-            MgbaLink::Connection connection(logger, GlobalThreadPools::unlimited_normal(), "127.0.0.1", emulator.port());
+            MgbaLink::Connection connection(logger, GlobalThreadPools::unlimited_normal(), "127.0.0.1", emulator.port(), TEST_PATIENCE);
             try{
                 connection.open();
                 connection.command("GRANT 0");
@@ -1391,7 +1397,7 @@ public:
             MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
             check(emulator.ok(), "starts: " + emulator.error());
             auto wait_for = [](auto&& condition){
-                const WallClock deadline = current_time() + std::chrono::seconds(10);
+                const WallClock deadline = current_time() + TEST_PATIENCE;
                 while (!condition()){
                     if (current_time() > deadline){
                         return false;
@@ -1462,7 +1468,7 @@ public:
         if (!emulator.ok()){
             return UnitTestResult("The built-in mGBA did not start: " + emulator.error());
         }
-        MgbaLink::Connection connection(logger, GlobalThreadPools::unlimited_normal(), "127.0.0.1", emulator.port());
+        MgbaLink::Connection connection(logger, GlobalThreadPools::unlimited_normal(), "127.0.0.1", emulator.port(), TEST_PATIENCE);
         try{
             connection.open();
             const uint64_t first = emulator.latest_frame().number;
@@ -1519,7 +1525,7 @@ public:
             }
             //  The controller has it again.
             connection.command(std::format("GRANT {}", last + 40));
-            const WallClock deadline = current_time() + std::chrono::seconds(10);
+            const WallClock deadline = current_time() + TEST_PATIENCE;
             while (emulator.latest_frame().number != last + 40 && current_time() < deadline){
                 std::this_thread::sleep_for(std::chrono::milliseconds(2));
             }
@@ -1712,7 +1718,7 @@ public:
             sender.run_on();
             check(!sender.is_standing_still(), "it runs on");
             const uint64_t from = emulator.frames_run();
-            const WallClock deadline = current_time() + std::chrono::seconds(10);
+            const WallClock deadline = current_time() + TEST_PATIENCE;
             while (emulator.frames_run() < from + 5 && current_time() < deadline){
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
             }
