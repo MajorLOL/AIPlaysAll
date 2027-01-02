@@ -768,7 +768,10 @@ UnitTestResult check_party_screen(CancellableScope&){
     if (rows.members.size() != 6 || rows.cursor != 0 || rows.levels() != 0){
         return "the party without its texts is read wrong";
     }
-    if (read_story_party(logger, ImageRGB32(1920, 1080), Language::English).shows){
+    //  A new image still has the pixels of the one that had its memory before.
+    ImageRGB32 empty(1920, 1080);
+    empty.fill(0xff000000);
+    if (read_story_party(logger, empty, Language::English).shows){
         return "a party in an empty picture";
     }
     return true;
