@@ -521,6 +521,14 @@ struct StoryRuntime{
     std::set<std::string> legendary_left;
     std::string legendary_can_wait;
     bool legendary_left_now = false;
+    //  ZAPDOS has changed places with the team's lead, for its THUNDER WAVE in
+    //  the legendary battle that comes: the party place it came from, 0: no. (A
+    //  reset to the save puts them back by itself.) "no_paralyzer": it is not in
+    //  its place, or has no THUNDER WAVE (any more): not looked at again.
+    int paralyzer_from = 0;
+    std::string paralyzer_seen_for;     //  the last one it changed places for
+    int paralyzer_unread = 0;
+    bool no_paralyzer = false;
     //  For "What failed" (PokemonFRLG_AutoStoryParts.h): the legendary Pokemon
     //  of the last such battle, and since when the time is lost if a step
     //  fails now (the last save, reset, or visit that was counted).

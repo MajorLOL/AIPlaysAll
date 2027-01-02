@@ -222,6 +222,11 @@ struct StoryBattleSettings{
     //  with SONICBOOM or DRAGON RAGE (damage that never varies) comes in
     //  and takes it lower. Empty: not done.
     std::vector<StoryTeamMember> weaken_party;
+    //  Not 0: ZAPDOS leads into the battle with this legendary Pokemon, for its
+    //  THUNDER WAVE. Once the foe is paralyzed (every ball catches it half as
+    //  often again, and it loses one turn in four), the team's own lead, which
+    //  waits at this battle position (1-5), comes in for the weakening.
+    int paralyzer_back = 0;
 
     //  For the POKeDEX: a wild Pokemon of these species (slugs; not caught
     //  yet) is caught with the cheapest ball in the bag (POKe BALL first,
@@ -441,6 +446,9 @@ struct StoryBattleMemory{
     //  ULTRA BALLs thrown at it. With ten or more a try ends when they are
     //  gone (legendary_no_balls too): see throw_best_ball().
     static constexpr int LEGENDARY_ULTRA_TRY = 10;
+    //  The one that led for THUNDER WAVE (StoryBattleSettings::paralyzer_back)
+    //  does not have that move (any more).
+    bool no_thunder_wave = false;
     int legendary_ultra_balls = 0;
     //  The ball mark of the foe's box in the last (wild) battle: the game
     //  shows it for a species caught before. 1: there, 0: not there, -1:
@@ -663,6 +671,10 @@ bool both_hp_boxes(const ImageViewRGB32& frame);
 //  The ball mark in the foe's box (the species is caught already): 1 the mark,
 //  0 the box without it, -1 no box to be read.
 int read_caught_mark(const ImageViewRGB32& frame);
+//  The foe is paralyzed (the yellow "PAR" in its box): 1 yes, 0 no, -1 its HP
+//  bar was not read. For a battle menu, where the box stands: a backdrop of sand
+//  without it is as yellow.
+int read_foe_paralyzed(const ImageViewRGB32& frame);
 //  The move name in the FIGHT menu's slot "slot" (0 top left, 1 top right,
 //  2 bottom left, 3 bottom right), as the battle loop reads it; empty if
 //  none is read. (The tester pictures pin it: GROWL read as FLAIL, #259.)
