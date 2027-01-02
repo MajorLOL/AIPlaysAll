@@ -9,7 +9,9 @@
 
 #include <memory>
 #include <deque>
+#include <vector>
 #include <atomic>
+#include <thread>
 #include "Common/Cpp/EventRateTracker.h"
 #include "Common/Cpp/Concurrency/SpinLock.h"
 #include "Common/Cpp/Concurrency/Watchdog.h"
@@ -230,6 +232,7 @@ private:
         size_t fps,
         bool setup_page
     );
+    void enqueue_command(Command command);
     void run_commands();
 
     void internal_reset();
@@ -247,7 +250,6 @@ private:
 private:
     mutable SpinLock m_reset_lock;
     mutable SpinLock m_state_lock;
-//    bool m_shutting_down = false;
 
     //  Watchdog timeouts in a row without a frame. Resets back off while it
     //  grows (see on_watchdog_timeout()). Cleared by the next frame.
@@ -271,6 +273,10 @@ private:
     //  This is needed to prevent re-entrant calls from event processing.
     SpinLock m_queue_lock;
     std::deque<Command> m_queued_commands;
+    //  AIPlaysAll: the threads that are in enqueue_command() now, and that no
+    //  command is taken anymore. Both behind "m_queue_lock".
+    std::vector<std::thread::id> m_callers;
+    bool m_shutting_down = false;
 
     ListenerSet<StateListener> m_state_listeners;
     ListenerSet<VideoFrameListener> m_frame_listeners;
