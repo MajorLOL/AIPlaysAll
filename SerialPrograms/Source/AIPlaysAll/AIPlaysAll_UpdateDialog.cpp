@@ -792,7 +792,7 @@ static void check_for_newer(
             g_logged_newer = result.latest.build;
             log_line(
                 "build " + latest.toStdString() + " is out (" + when + ")" +
-                (at_start ? "." : ": shown in the top bar, Update " + latest.toStdString() + ".")
+                (at_start ? "." : ": shown in the side bar, Update " + latest.toStdString() + ".")
             );
         }
         if (at_start && pointer != nullptr){

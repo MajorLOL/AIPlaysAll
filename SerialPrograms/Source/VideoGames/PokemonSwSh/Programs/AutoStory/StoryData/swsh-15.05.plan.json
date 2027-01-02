@@ -1,0 +1,50 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "15.05",
+    "title": "The match that does not start",
+    "metadata": {
+      "notes": "Starts in the locker room of Wyndon Stadium after the match against Raihan, where 15.04 saves. Through the north door to Leon, but Chairman Rose on the screen stops the match: no battle. Hop asks three questions, and Sonia, at home in Postwick, one more: every answer goes on. She gives three Max Revives. The scenes end at the entrance of the Slumbering Weald, with Hop there. Ends in control in the Slumbering Weald. Guessed: that nothing has to be walked in Postwick (one guide says that the player is brought straight to the forest).",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_the_weald",
+        "action": "go_on",
+        "why": "From the locker room straight up (north) through the door at the far end onto the pitch, where the match against Leon does not start. Press A through all the scenes after it, in the stadium and at home in Postwick; the first answer to every question is right. Done when you can walk again in the forest Slumbering Weald, next to Postwick.",
+        "args": {
+          "toward": 0,
+          "until": "place",
+          "places": ["Slumbering Weald"],
+          "limit_s": 600
+        }
+      },
+      {
+        "id": "at_the_weald",
+        "action": "mash_until_overworld",
+        "why": "Until you can walk, also when one more scene starts at the entrance of the forest.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is the Slumbering Weald.",
+        "args": {
+          "place": "Slumbering Weald"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

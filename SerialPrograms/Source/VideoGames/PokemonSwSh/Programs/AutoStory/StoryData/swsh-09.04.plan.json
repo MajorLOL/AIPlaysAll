@@ -1,0 +1,45 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "09.04",
+    "title": "Route 7: Hop at the end of the bridge",
+    "metadata": {
+      "notes": "Starts at the west end of Route 7, where 09.03 saves. East over the long bridge above the Wild Area; at its end, before the signpost, Hop battles with five Pokémon (Trevenant 34, Heatmor 34, Snorlax 35, Boltund 35, Cinderace 37) and heals the party afterwards. Ends in control there, healed.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_hop",
+        "action": "explore",
+        "why": "East over the long bridge to its end, where Hop waits. His scene and his battle start by themselves.",
+        "args": {
+          "id": "route_7_bridge",
+          "hints": [
+              {"toward": 90, "until": "wall"}
+          ],
+          "end": "battle",
+          "limit_s": 1500
+        }
+      },
+      {
+        "id": "hop_heals",
+        "action": "mash_until_overworld",
+        "why": "A through what Hop says after the battle, while he heals the party, until control returns.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

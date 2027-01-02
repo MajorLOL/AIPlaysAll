@@ -1,0 +1,95 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "12.04",
+    "title": "Hammerlocke: Leon and Professor Magnolia, and into the gym",
+    "metadata": {
+      "notes": "Starts at the counter of Hammerlocke's Pokémon Center, healed. A little to the right of the stadium's gate Hop, Sonia, Leon and Professor Magnolia talk; then in through the gate to the desk, and through the registration. Ends where the gym mission starts, in the Hammerlocke Vault. All in one checkpoint: the goal in the menu only surely changes with the registration, whenever the scene comes. Guessed: how far the scene is from the gate, and that the game takes the player to the vault.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "The goal in the menu before it, to see afterwards that the story went on."
+      },
+      {
+        "id": "out_of_center",
+        "action": "walk",
+        "why": "South along the carpet of the Pokémon Center and out of its door.",
+        "args": {
+          "legs": [[180, 5000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "outside",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk on Hammerlocke's street.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "hammerlocke_to_stadium",
+        "action": "explore",
+        "why": "Down from the Pokémon Center's door and right (east), past the stadium's big gate, until Hop calls and the scene with Sonia, Leon and Professor Magnolia starts. After it back left to the gate and north through it into Hammerlocke Stadium, whose name shows.",
+        "args": {
+          "id": "hammerlocke_to_stadium",
+          "hints": [
+            {"toward": 135, "ms": 800},
+            {"toward": 90, "ms": 3500},
+            {"toward": 0, "ms": 1000},
+            {"toward": 270, "ms": 2500},
+            {"toward": 0, "until": "wall"}
+          ],
+          "end": "area",
+          "area": "Hammerlocke Stadium"
+        }
+      },
+      {
+        "id": "in_stadium",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk in the stadium's lobby.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_desk",
+        "action": "walk",
+        "why": "North to the far end of the lobby, where the staff member of the gym stands.",
+        "args": {
+          "legs": [[0, 7000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "talk_at_desk",
+        "action": "talk",
+        "why": "A at the staff member at the far end of the lobby to register for the gym. Yes is the first answer."
+      },
+      {
+        "id": "register",
+        "action": "mash_until_overworld",
+        "why": "Through the registration, the change into the uniform and Raihan's rules, until the player can walk in the vault.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 300000
+        }
+      },
+      {
+        "id": "next_goal",
+        "action": "expect_new_goal",
+        "why": "The menu gives the next goal: the trainers in the vault.",
+        "args": {
+          "what": "Registration for Raihan's gym"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

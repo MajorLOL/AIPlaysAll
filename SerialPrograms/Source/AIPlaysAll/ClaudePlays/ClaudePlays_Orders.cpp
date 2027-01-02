@@ -624,7 +624,7 @@ PlayerSession::PlayerSession(
             external
                 ? std::string("another AI program plays, and what viewers write does not go to that one.")
             : !twitch.CHAT_DETOURS
-                ? std::string("\"Let the chat deviate\" is off in the panel Twitch (the logo in the top bar).")
+                ? std::string("\"Let the chat deviate\" is off in the panel Twitch (Together, All settings of the stream).")
             : trimmed(twitch.CHANNEL).empty()
                 ? std::string("no channel is set in the panel Twitch.")
             : PlaySession::why_unavailable(scope, true, true);

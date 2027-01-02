@@ -1,0 +1,50 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "12.06",
+    "title": "Raihan's gym mission: Camilla's double battle",
+    "metadata": {
+      "notes": "Starts in the vault where Sebastian was beaten; Camilla stepped forward. A double battle against Ninetales and Turtonator in the sun. Ends in the vault, where the player can walk between the battles. Guessed: that the trainer stands straight ahead of the player.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "A double battle: the program presses A for the first move of both Pokémon, turn after turn.",
+        "args": {
+          "style": "press"
+        }
+      },
+      {
+        "id": "to_trainer",
+        "action": "walk_clearing_battles",
+        "why": "A few steps north, up to Camilla.",
+        "args": {
+          "legs": [[0, 1000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "talk_to_trainer",
+        "action": "talk_until_battle",
+        "why": "Talk to Camilla, the trainer who stepped forward, with A. Raihan stands further to the left; to his question the answer is \"Never mind\", the first one.",
+        "args": {
+          "faces": [0, 30, 330, 60, 300, 90]
+        }
+      },
+      {
+        "id": "battle",
+        "action": "mash_until_overworld",
+        "why": "Through the double battle against Ninetales and Turtonator in the sun and what comes after it, until the player can walk.",
+        "args": {
+          "b_after_a": true,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

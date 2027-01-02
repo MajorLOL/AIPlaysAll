@@ -44,7 +44,7 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         "PokemonSwSh:AutoStory",
         STRING_POKEMON + " SwSh", "Auto Story",
         "Programs/PokemonSwSh/AutoStory.html",
-        "Play the story of Pokemon Sword or Shield, from a new game through the fifth badge (checkpoints 00.00 through 08.04), with Sobble. "
+        "Play the story of Pokemon Sword or Shield, from a new game to the Champion (checkpoints 00.00 through 16.05), with Sobble. "
         "From 01.20 on, after the first trip to the Wild Area, it needs the expansion The Crown Tundra. "
         "Where nobody has a route it looks for the way itself, so a first run takes long. "
         "The program saves after every checkpoint and sets the start below to the next one, and a failure goes back to that save. "
@@ -207,6 +207,9 @@ std::string failure_for_people(const CheckpointFailure& failure, const StoryChec
 std::string advice_after(const CheckpointFailure& failure){
     const std::string& id = failure.checkpoint_id;
     const std::string& code = failure.failure.code;
+    if (id == "08.04" && code == "battle_not_started"){
+        return " If you have Opal's badge already (older versions of this program ended here), set the start checkpoint to 09.01 and press Start.";
+    }
     if ((id == "06.11" || id == "06.12" || id == "06.13") && code == "ball_menu_not_open"){
         return
             " If there is no Poke Ball left: leave the Gym mission, buy at least 15 Poke Balls, save at the door of Motostoke Stadium, "
@@ -298,7 +301,7 @@ AutoStory::AutoStory()
     )
     , RESTART_AFTER_ERROR(
         "<b>Start again by itself after an error:</b><br>When the program stops because something in the game "
-        "went wrong, the programs page presses Start again after a minute and the story goes on from the save. "
+        "went wrong, AIPlaysAll presses Start again after a minute and the story goes on from the save. "
         "At most 3 times an hour. Never after Stop, or in a new game before its first save. When the board comes "
         "loose from this computer in the middle of a run, it starts again once the board is back.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -471,7 +474,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 RANGE.START_CHECKPOINT.set_by_index(listed[index + 1]);
                 request_panel_settings_save();
             }else{
-                env.log("This was the last checkpoint there is. Choose another start before you press Start again.", COLOR_ORANGE);
+                env.log("This was the last checkpoint of the story. Choose another start before you press Start again.", COLOR_ORANGE);
             }
             AIPlaysAll::story_progress_saved(std::format("{} {}", checkpoints[index].id, checkpoints[index].title));
             AIPlaysAll::story_progress_note("");
@@ -652,7 +655,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     auto add_to_message = [&](const std::string& text){
         message += (message.empty() ? "" : " ") + text;
     };
-    if (last + 1 < checkpoints.size()){
+    if (last + 1 == checkpoints.size()){
+        if (not_saved.empty()){
+            add_to_message("That was the end of the story: the player is the Champion of Galar, at home in Postwick.");
+        }
+    }else{
         const std::string& next = checkpoints[last + 1].id;
         if (!own_part.empty()){
             add_to_message(own_part);

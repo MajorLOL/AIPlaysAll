@@ -1,0 +1,50 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "15.02",
+    "title": "Finals: Nessa",
+    "metadata": {
+      "notes": "Starts in the locker room of Wyndon Stadium, where the checkpoint before it saves; the party is healed. Through the north door onto the pitch, and the match against Nessa (Golisopod 51, Pelipper 51, Barraskewda 52, Seaking 52, Drednaw 53, which Gigantamaxes). Ends in control in the locker room. Guessed: that the locker room heals after every match, and that the game can be saved in it. If it cannot, the story goes on all the same, and a failure later starts again from the last save.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_the_pitch",
+        "action": "go_on",
+        "why": "From the locker room straight up (north) through the door at the far end and the tunnel onto the pitch. The first answer to every question is right.",
+        "args": {
+          "toward": 0,
+          "until": "battle",
+          "limit_s": 600
+        }
+      },
+      {
+        "id": "beat_nessa",
+        "action": "mash_until_overworld",
+        "why": "Win the match against Nessa, and press A until you can walk again in the locker room.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 2400000
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon Stadium: whoever loses is brought to a Pokemon Center.",
+        "args": {
+          "place": "Wyndon Stadium"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

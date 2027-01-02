@@ -1,0 +1,46 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "14.05",
+    "title": "The second League staff member",
+    "metadata": {
+      "notes": "Starts in the top right corner of Wyndon's square after the first battle there, where 14.04 saves. The second one (Mawile 47, Excadrill 47) stands on the left side of the square, west of the fountain with the statue and below the Pokemon Center, as one of three people who talk to each other. He has to be talked to. Ends in control there after the battle. Guessed: the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "second_staff_member",
+        "action": "explore",
+        "why": "Down (south) from the corner and then left (west) across the square, past the fountain with the statue, to its left side below the Pokemon Center. Three people stand there and talk: one of them wears sunglasses. Press A in front of him and win his battle.",
+        "args": {
+          "id": "wyndon_chase_2",
+          "hints": [
+            {"toward": 180, "ms": 2500},
+            {"toward": 270, "ms": 6000},
+            {"toward": 0, "ms": 1000}
+          ],
+          "end": "battle",
+          "limit_s": 1800
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon: a search that goes too far south comes to the trainers of Route 10.",
+        "args": {
+          "place": "Wyndon"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

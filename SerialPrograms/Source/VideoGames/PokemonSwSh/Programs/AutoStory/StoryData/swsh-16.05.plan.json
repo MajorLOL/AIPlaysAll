@@ -1,0 +1,73 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "16.05",
+    "title": "Champion Leon and the credits",
+    "metadata": {
+      "notes": "Starts healed in the lobby of Wyndon Stadium, where 16.04 saves. The desk (yes, the first answer) and the locker room, through its north door onto the pitch (the first answer: ready), and the match against Leon (Aegislash 62, Dragapult 62, Haxorus 63, Rhyperior 64, Rillaboom 64, Charizard 65, which Gigantamaxes; with another first Pokemon of the player two of them differ). He heals with Full Restores. Then the scenes and the credits, which nobody can skip, and the title screen: A there goes into the save that the game made by itself. The player stands at home in Postwick as the Champion, and the story is over. There is no place to walk between the match and that house, so all of it is one step with an hour of time. The first step is for a try after the game saved itself: nothing is left to do then. Guessed: how long the credits are, and that the save screen says Postwick in the house.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "champion_already",
+        "action": "skip_if_in",
+        "why": "When the game starts at home in Postwick, the match against Leon is won already and the credits are over: nothing is left to do.",
+        "args": {
+          "place": "Postwick",
+          "to": "expect_place"
+        }
+      },
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battle against Leon is read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "Look at the goal at the bottom of the X menu, to see later that the game gives the next one."
+      },
+      {
+        "id": "to_leon",
+        "action": "go_on",
+        "why": "Straight up (north) through the lobby to the desk, and press A in front of the staff member: yes, and you are in the locker room. There go straight up through the door at the far end onto the pitch; the first answer says that you are ready. A through Leon's scene until the battle starts.",
+        "args": {
+          "toward": 0,
+          "until": "battle",
+          "limit_s": 600
+        }
+      },
+      {
+        "id": "beat_leon",
+        "action": "mash_until_overworld",
+        "why": "Win the match against Leon. Then press A now and then through the scenes, the credits and the title screen, until you can walk in your own house in Postwick. The credits take many minutes.",
+        "args": {
+          "b_after_a": false,
+          "may_lose": true,
+          "timeout_ms": 3600000
+        }
+      },
+      {
+        "id": "new_goal",
+        "action": "expect_new_goal",
+        "why": "After the credits the menu does not give the match against Leon as the goal any more. The same goal means that the match was lost.",
+        "args": {
+          "what": "The match against Leon"
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Postwick, where the game goes on after the credits.",
+        "args": {
+          "place": "Postwick"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

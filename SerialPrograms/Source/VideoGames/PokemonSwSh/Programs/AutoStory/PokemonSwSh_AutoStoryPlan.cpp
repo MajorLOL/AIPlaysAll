@@ -21,6 +21,7 @@
 #include "PokemonSwSh_AutoStoryMenus.h"
 #include "PokemonSwSh_AutoStoryPlaces.h"
 #include "PokemonSwSh_AutoStoryPlan.h"
+#include "PokemonSwSh_AutoStoryTraining.h"
 #include "PokemonSwSh_AutoStoryTravel.h"
 #include "PokemonSwSh_AutoStoryWild.h"
 #include "PokemonSwSh_AutoStoryWooloo.h"
@@ -462,6 +463,32 @@ void add_wild(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
     actions["grass_battles"] = with_args(hooks, [](const JsonObject& args) -> Play{
         return [grass = read_grass(args)](SwShStoryBackend& backend){ return battle_in_grass(backend, grass); };
     });
+    actions["train_in_grass"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"level", "enter", "sweep", "max_battles", "or_skip_to"});
+        StoryTraining training;
+        training.level = read_size(args, "level", 2, 100);
+        training.max_battles = read_size(args, "max_battles", 1, 200);
+        training.grass.enter = read_leg(args.get_value_throw("enter"));
+        if (has(args, "sweep")){
+            training.grass.sweep = read_headings(args, "sweep");
+        }
+        return [training, to = read_or_skip_to(args)](SwShStoryBackend& backend){
+            return or_skip_story(train_in_story_grass(backend, training), to);
+        };
+    });
+    actions["skip_if_level"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"level", "to"});
+        const size_t level = read_size(args, "level", 2, 100);
+        return [level, to = args.get_string_throw("to")](SwShStoryBackend& backend){
+            return skip_if_story_level(backend, level, to);
+        };
+    });
+    actions["skip_if_hp_full"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"to"});
+        return [to = args.get_string_throw("to")](SwShStoryBackend& backend){
+            return skip_if_story_hp_full(backend, to);
+        };
+    });
     actions["walk_at_onix"] = plain(hooks, [](SwShStoryBackend& backend){
         return walk_at_onix(backend, [&]{ return backend.look(find_story_onix); });
     });
@@ -589,7 +616,9 @@ void start_with_battle_plan(Pokemon::StoryCheckpoint& checkpoint, const SwShStor
                 game.unsure_doors = 0;
                 if (game.last_checkpoint != id){
                     game.last_checkpoint = id;
-                    game.last_taxi.clear();
+                    if (!game.last_taxi_bad){
+                        game.last_taxi.clear();
+                    }
                 }
             }
             const std::string door_before = game.last_door.id;
@@ -724,8 +753,8 @@ std::string own_part_after(const std::string& checkpoint_id, StoryStrongThree th
     return "";
 }
 
-//  The checkpoints that win the first badges.
-const char* const GYM_LEADERS[] = {"04.11", "05.14", "06.14", "07.17", "08.04"};
+//  The checkpoints that win the badges.
+const char* const GYM_LEADERS[] = {"04.11", "05.14", "06.14", "07.17", "08.04", "10.06", "11.12", "12.08"};
 
 const std::vector<std::string>& swsh_story_badges(){
     //  Bea and Gordie are in Sword, Allister and Melony in Shield.

@@ -1,0 +1,55 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "09.03",
+    "title": "Hammerlocke: Sonia and the quake, and out of the east gate to Route 7",
+    "metadata": {
+      "notes": "Starts at the counter of Hammerlocke's Pokémon Center by the entrance, where 09.02 saves. East along the street and up the steps to the station, where Sonia talks to the player, the ground shakes, and Leon and Hop come: no question and no battle. Then on east through the exit of the city, which is open since the quake. Ends just inside Route 7, on its long bridge. One checkpoint, because only Route 7 shows for sure that the quake was seen: Opal and Bede can still talk on this way before it. Guessed: the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "leave_center",
+        "action": "walk",
+        "why": "South from the counter along the carpet and out of the Pokémon Center's door, to its black fade.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade back to the street, in front of the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_route_7",
+        "action": "explore",
+        "why": "A step away from the door, then east along the main street, past the houses and up the steps toward Hammerlocke Station, where Sonia starts to talk and the ground shakes: read all of it. Then on east, past the station on the right-hand side and out of the city, until the name of Route 7 shows.",
+        "args": {
+          "id": "hammerlocke_to_route_7",
+          "hints": [
+              {"toward": 135, "ms": 800},
+              {"toward": 90, "until": "wall"}
+          ],
+          "end": "area",
+          "area": "Route 7",
+          "limit_s": 1200
+        }
+      },
+      {
+        "id": "settle_route_7",
+        "action": "mash_until_overworld",
+        "why": "Until control returns on Route 7.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

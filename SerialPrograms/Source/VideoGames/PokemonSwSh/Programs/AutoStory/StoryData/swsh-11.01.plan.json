@@ -1,0 +1,72 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "11.01",
+    "title": "Circhester: out of the town to Route 9",
+    "metadata": {
+      "notes": "Starts at the counter of Circhester's Pokémon Center, healed. Out of the door, along the street and out of the town in its south-east corner. Ends on Route 9, north of its bridge. Guessed: how far each stretch of the street is. The walk of another program that ran on a console went down, right and down from the Pokémon Center.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "out_of_center",
+        "action": "walk",
+        "why": "South along the carpet of the Pokémon Center and out of its door.",
+        "args": {
+          "legs": [[180, 5000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "outside",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk on Circhester's street.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "circhester_to_route_9",
+        "action": "explore",
+        "why": "Out of the town to Route 9: from the Pokémon Center down the street, then right past the boutique and the houses, then down past the hair salon, which stays on the right. The way out is in the south-east corner of Circhester. The name Route 9 shows at the bottom right when the player is there.",
+        "args": {
+          "id": "circhester_to_route_9",
+          "hints": [
+            {"toward": 180, "ms": 1800},
+            {"toward": 90, "ms": 2800},
+            {"toward": 180, "ms": 6000}
+          ],
+          "end": "area",
+          "area": "Route 9"
+        }
+      },
+      {
+        "id": "on_route",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk on Route 9.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "at_route_9",
+        "action": "expect_place",
+        "why": "The game says that this is Route 9.",
+        "args": {
+          "place": "Route 9"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -441,7 +441,7 @@ public:
             //  The game does not say which of the town's taxi places this is. The
             //  same flight again so soon in the same checkpoint is a new try after a
             //  failure, so it goes to the next one.
-            if (backend.last_taxi == m_name && backend.now() - backend.last_taxi_at < 1h){
+            if (backend.last_taxi == m_name && (backend.last_taxi_bad || backend.now() - backend.last_taxi_at < 1h)){
                 m_probe = (m_probe + 1) % PROBES;
             }
         }
@@ -614,6 +614,7 @@ private:
             m_backend.learn(m_probe_key, m_probe);
             m_backend.last_taxi = m_name;
             m_backend.last_taxi_at = m_backend.now();
+            m_backend.last_taxi_bad = false;
         }
         m_backend.log(std::format(
             "Flying Taxi: landed in {}{}.", m_name, sure ? "" : " (as far as the program can tell)"

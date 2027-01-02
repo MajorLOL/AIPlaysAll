@@ -1,0 +1,47 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "14.09",
+    "title": "Oleana on top of Rose Tower",
+    "metadata": {
+      "notes": "Starts at the top of Rose Tower's lift, healed by Hop, where 14.08 saves. North to Oleana (Froslass 50, Tsareena 50, Salazzle 50, Milotic 51, Garbodor 52, which Gigantamaxes). Then Chairman Rose and Leon on the roof, and the next evening in the hotel, where somebody of the staff offers to bring the player to Wyndon Stadium: yes, the first answer, puts the player in front of its stairs. Ends in control outside Rose Tower: in front of the stadium, or in the hotel if the game stops there. Guessed: that the scenes go through to the stadium. 15.01 can start at both.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "Look at the goal at the bottom of the X menu, to see later that the game gives the next one."
+      },
+      {
+        "id": "beat_oleana",
+        "action": "go_on",
+        "why": "Straight up (north) from the lift to Oleana, whose scene starts by itself. Win her battle, then press A through the scenes on the roof and at the hotel. Say yes (the first answer) to being brought to Wyndon Stadium. Done when you can walk again outside Rose Tower.",
+        "args": {
+          "toward": 0,
+          "until": "place",
+          "places": ["Wyndon", "Wyndon Stadium", "Pokemon League HQ", "Locker Room"],
+          "limit_s": 600
+        }
+      },
+      {
+        "id": "new_goal",
+        "action": "expect_new_goal",
+        "why": "After Oleana the menu gives the finals of the Champion Cup as the next goal. The same goal means that the battle was lost.",
+        "args": {
+          "what": "Oleana's battle"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

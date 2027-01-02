@@ -1,0 +1,72 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "10.07",
+    "title": "Circhester: Sonia in front of the stadium",
+    "metadata": {
+      "notes": "Starts in the lobby of Circhester Stadium after the sixth badge, where 10.06 saves. South out of the stadium, where Sonia waits and asks the player to the restaurant Bob's Your Uncle. No question. Ends in control in front of the stadium.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "Look at the goal at the bottom of the X menu, to see later that the game gives the next one."
+      },
+      {
+        "id": "leave_stadium",
+        "action": "walk",
+        "why": "South along the lobby's carpet and out of the stadium's doors, to the black fade.",
+        "args": {
+          "legs": [[180, 9000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade to the front of the stadium; A past the Town Map and through Sonia's words if she starts at once.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_sonia",
+        "action": "walk_clearing_battles",
+        "why": "A few steps south from the stadium's doors, in case Sonia waits for that. Her scene starts by itself.",
+        "args": {
+          "legs": [[180, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "sonia",
+        "action": "mash_until_overworld",
+        "why": "A through what Sonia says, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "new_goal",
+        "action": "expect_new_goal",
+        "why": "After Sonia's words the menu gives the steak restaurant as the next goal.",
+        "args": {
+          "what": "Sonia in front of the stadium"
+        }
+      },
+      {
+        "id": "back_in_town",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Circhester, and not the stadium any more. The goal alone is not enough: it cannot always be read.",
+        "args": {
+          "place": "Circhester"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -217,7 +217,7 @@ GlobalSettings::GlobalSettings()
     )
     , LET_GO_AFTER_STOP(
         "<b>Let go of the console after Stop:</b><br>"
-        "After Stop, and after \"Play with the keyboard\", the board is no longer a controller of the console, "
+        "After Stop, and after \"Play yourself\", the board is no longer a controller of the console, "
         "so that you can use your own: press L + R on it. The next Start makes the board the controller again; "
         "turn your own controller off before it. When this is off, the board stays controller 1 until you unplug it. "
         "A board that is a wireless controller always stays connected.",

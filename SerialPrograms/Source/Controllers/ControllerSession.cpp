@@ -301,7 +301,7 @@ std::string ControllerSession::why_no_controller() const{
     if (!opened){
         return
             "No board is chosen:\n\n"
-            "Plug the board into this computer, choose it in the setup or in the box below the program, "
+            "Plug the board into this computer, choose it in the setup or under \"Everything on one page\", "
             "and press Start again.";
     }
     if (status == ControllerConnection::Status::READY){
@@ -311,13 +311,13 @@ std::string ControllerSession::why_no_controller() const{
         return
             "There is no virtual controller (" + descriptor->display_name() + "):\n\n" +
             without_markup(status_text) + "\n\n"
-            "Press Start again when the line of the controller, below the picture, says that it is connected.";
+            "Open \"Everything on one page\", and press Start again when the line of the controller says that it is connected.";
     }
     if (descriptor->interface_type == ControllerInterface::RaspberryPi){
         return
             "The Raspberry Pi cannot play yet (" + descriptor->display_name() + "):\n\n" +
             without_markup(status_text) + "\n\n"
-            "Press Start again when the line of the controller, below the picture, says that it is connected to the Switch.";
+            "Open \"Everything on one page\", and press Start again when the line of the controller says that it is connected to the Switch.";
     }
     if (port_refused){
         //  The board was not asked anything: its reset button and its firmware

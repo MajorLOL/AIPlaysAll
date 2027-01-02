@@ -1,0 +1,92 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "11.12",
+    "title": "Beat Gym Leader Piers for the Dark Badge",
+    "metadata": {
+      "notes": "Starts after the double battle in or behind the building. Out by the doorway on the right and east; Marnie talks to Team Yell on the way, and at the crowd Piers starts his battle: Scrafty, Malamar, Skuntank and Obstagoon, one against one and without Dynamax. Afterwards he gives the Dark Badge, and there is noise on Route 9. Ends most likely outside Spikemuth's main gate, after a scene with Leon. The counts of 11.07 to 11.11 can be a battle behind, so a battle that leaves the player in Spikemuth is followed by another search, twice at most; the goal in the menu has the last word. Guessed: that nothing has to be pressed to start Piers's battle, and where the player stands at the end.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "The goal in the menu before it, to see afterwards that the story went on."
+      },
+      {
+        "id": "spikemuth_piers",
+        "action": "explore",
+        "why": "Out of the building by its doorway on the right and on east. Marnie comes and talks to Team Yell. Go on to the crowd at the east end of the street, where Piers sings, and win the battle against him, the Gym Leader. If he only stands there, talk to him with A. Do not turn back to the west.",
+        "args": {
+          "id": "spikemuth_piers",
+          "hints": [
+            {"toward": 90, "until": "wall"},
+            {"toward": 0, "ms": 1000},
+            {"toward": 90, "until": "wall"}
+          ],
+          "end": "battle",
+          "no_going_back": true,
+          "talk": true
+        }
+      },
+      {
+        "id": "dark_badge",
+        "action": "mash_until_overworld",
+        "why": "Through the badge and all the scenes after it (Marnie, a Team Yell member who asks for help on Route 9, Leon), until the player can walk.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 600000
+        }
+      },
+      {
+        "id": "still_in_spikemuth",
+        "action": "skip_unless_in",
+        "why": "Behind Piers's battle the way goes on outside Spikemuth. Who is still in its street can have met one more Grunt instead.",
+        "args": {
+          "place": "Spikemuth",
+          "to": "expect_new_goal"
+        }
+      },
+      {
+        "id": "on_to_piers",
+        "action": "explore_to_place",
+        "why": "On to the east to Piers and the crowd around him, and win the battle against him, the Gym Leader, and then through the scenes behind it until the player is outside Spikemuth. One more Team Yell Grunt can come before him. If Piers only stands there, talk to him with A. Do not turn back to the west.",
+        "args": {
+          "explore": {
+            "id": "spikemuth_piers_after_grunt",
+            "hints": [
+              {"toward": 90, "until": "wall"},
+              {"toward": 0, "ms": 1000},
+              {"toward": 90, "until": "wall"}
+            ],
+            "end": "battle",
+            "no_going_back": true,
+            "talk": true,
+            "limit_s": 300
+          },
+          "places": ["Route 9", "Outer Spikemuth", "Route 9 Tunnel"],
+          "searches": 2,
+          "or_skip_to": "expect_new_goal"
+        }
+      },
+      {
+        "id": "next_goal",
+        "action": "expect_new_goal",
+        "why": "Piers was beaten: the menu gives the next goal, back to Hammerlocke.",
+        "args": {
+          "what": "Piers"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

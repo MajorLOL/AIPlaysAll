@@ -265,10 +265,12 @@ public:
     }
 
     //  The last flight to one of several taxi places of a town, in the checkpoint that
-    //  started last.
+    //  started last. "last_taxi_bad": that place was not good for what came after it,
+    //  so the next flight goes to another one, also in the next checkpoint.
     std::string last_checkpoint = {};
     std::string last_taxi = {};
     WallClock last_taxi_at = WallClock::min();
+    bool last_taxi_bad = false;
 
 private:
     std::string m_learned_ways;

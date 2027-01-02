@@ -19,7 +19,7 @@ namespace PokemonAutomation{
 std::string no_audio_message(){
     return
         "This program listens to the game, but no sound comes in. "
-        "On the program's page, choose the sound of the capture card as \"Audio Input\" "
+        "Under \"Everything on one page\", choose the sound of the capture card as \"Audio Input\" "
         "(if it is already chosen, press \"Reset Audio\"), "
         "and check that the console sends its sound over HDMI. "
         "If all of that is right, check that Windows or macOS lets this program use the microphone "
@@ -89,7 +89,7 @@ void warn_if_no_audio_input(
     }
     logger.log(
         "No sound comes in: " + consequence + " The program goes on without it. "
-        "To let it hear the game, choose the sound of the capture card as \"Audio Input\" on the program's page.",
+        "To let it hear the game, choose the sound of the capture card as \"Audio Input\" under \"Everything on one page\".",
         COLOR_RED
     );
 }

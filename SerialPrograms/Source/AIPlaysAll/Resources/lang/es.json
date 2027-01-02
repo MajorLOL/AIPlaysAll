@@ -2738,7 +2738,7 @@
  "<b>Port of the WebSocket server:</b>": "<b>Puerto del servidor WebSocket:</b>",
  "<b>Open OBS for Start stream:</b><br>When OBS is closed, Start stream opens it and starts the stream once it is ready.": "<b>Abrir OBS con Start stream:</b><br>Si OBS está cerrado, Start stream lo abre e inicia el stream en cuanto esté listo.",
  "<b>Where OBS is:</b><br>obs64.exe.": "<b>Dónde está OBS:</b><br>obs64.exe.",
- "<b>Ask before the stream stops:</b><br>A click on the live button in the top bar asks first.": "<b>Preguntar antes de detener el stream:</b><br>Un clic en el botón en directo de la barra superior pregunta primero.",
+ "<b>Ask before the stream stops:</b><br>A click on the live button in the side bar asks first.": "<b>Preguntar antes de detener el stream:</b><br>Un clic en el botón en directo de la barra lateral pregunta primero.",
  "Not connected to OBS": "No conectado a OBS",
  "OBS does not answer": "OBS no responde",
  "Connecting to OBS...": "Conectando con OBS...",

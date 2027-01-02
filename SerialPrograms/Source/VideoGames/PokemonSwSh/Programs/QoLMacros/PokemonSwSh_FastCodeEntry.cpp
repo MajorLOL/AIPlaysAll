@@ -43,7 +43,7 @@ FastCodeEntry::FastCodeEntry()
         "0 ms"
     )
     , KEYBOARD_AFTERWARDS(
-        "<b>Keyboard Afterwards:</b><br>When the code is in, the keyboard plays the console right away, as after \"Play with the keyboard\". "
+        "<b>Keyboard Afterwards:</b><br>When the code is in, the keyboard plays the console right away, as after \"Play yourself\". "
         "Escape gives it back to this page. Off: click the picture first.",
         LockMode::LOCK_WHILE_RUNNING,
         false
