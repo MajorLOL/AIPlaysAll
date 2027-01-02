@@ -98,8 +98,14 @@ float MadeUpLetsGo::Ground::at(double x, double y) const{
     }
     return cells[(size_t)(row * width + column)];
 }
+const WalkData* MadeUpLetsGo::walk_now() const{
+    const size_t step = std::min(m_step, m_steps.size() - 1);
+    //  The walk after TRAIN begins with that one, and goes on.
+    return m_steps[step]->type == StepType::TRAIN && step + 1 < m_steps.size()
+        ? m_steps[step + 1]->walk : m_steps[step]->walk;
+}
 const MadeUpLetsGo::Ground& MadeUpLetsGo::ground() const{
-    const WalkData* walk = m_steps[std::min(m_step, m_steps.size() - 1)]->walk;
+    const WalkData* walk = walk_now();
     constexpr double PART = 5;
     const int part = (int)(std::min(m_along, route_of(*walk).length()) / PART);
     std::unique_ptr<Ground>& ret = m_grounds[{walk, part}];
@@ -153,7 +159,7 @@ const MadeUpLetsGo::Ground& MadeUpLetsGo::ground() const{
 }
 
 const Route& MadeUpLetsGo::route() const{
-    return route_of(*m_steps[std::min(m_step, m_steps.size() - 1)]->walk);
+    return route_of(*walk_now());
 }
 void MadeUpLetsGo::place_player(const GroundPoint& at){
     m_at = at;
@@ -233,9 +239,26 @@ void MadeUpLetsGo::enter_step(bool keep_place){
                 show(pause(StoryShows::OTHER, 300 + 2500 * chance()));
             }
         }
-        if (label.find("battle") != std::string::npos){
+        if (label.find("Takes") != std::string::npos){
+            show(question([](bool){}));
+            show(text());
+        }
+        if (label.find("double battle") != std::string::npos){
+            m_battles++;
+            m_battles_of_two++;
+            m_fight = Fight{.opponents = 2};
+            show(pause(StoryShows::WHITE, 300));
+            show(pause(StoryShows::OTHER, 900));
+            Card starts = text(true);
+            starts.then = [this]{
+                show_first({pause(StoryShows::OTHER, 1200), two_menu(false)});
+            };
+            show(starts);
+            show(text());
+        }else if (label.find("battle") != std::string::npos){
             const bool brock = label.find("Brock") != std::string::npos;
-            for (Card& card : battle_cards(brock ? 2 : 1, brock)){
+            const bool two = label.find("Miguel") != std::string::npos || label.find("Misty") != std::string::npos;
+            for (Card& card : battle_cards(brock || two ? 2 : 1, brock)){
                 show(std::move(card));
             }
             show(text());
@@ -260,7 +283,11 @@ void MadeUpLetsGo::enter_step(bool keep_place){
         //  Just inside the door.
         m_at = {(chance() - 0.5) * 0.4, 0.2};
         break;
+    case StepType::LESSON:
+        place_player(keep_place ? m_at : GroundPoint{(chance() - 0.5) * 0.3, (chance() - 0.5) * 0.3});
+        break;
     case StepType::CATCH:
+    case StepType::TRAIN:
         m_to_catch = step.count;
         m_walked = 0;
         place_player(keep_place ? m_at : GroundPoint());
@@ -283,9 +310,9 @@ void MadeUpLetsGo::start_at(const std::string& checkpoint_id){
     enter_step(true);
     m_save = {m_step, m_at};
 }
-void MadeUpLetsGo::start_inside(const std::string& checkpoint_id){
+void MadeUpLetsGo::start_at_step(const std::string& checkpoint_id, StepType type){
     start_at(checkpoint_id);
-    while (!checkpoint().empty() && !inside()){
+    while (!checkpoint().empty() && m_steps[m_step]->type != type){
         m_step++;
     }
     m_cards.clear();
@@ -379,8 +406,67 @@ void MadeUpLetsGo::ask_nurse(){
     }));
     show(text());
 }
+void MadeUpLetsGo::ask_teacher(){
+    if (m_at.length() > 1.2 || m_settings.no_lesson){
+        return;
+    }
+    show(text());
+    show(question([this](bool yes){
+        if (!yes){
+            return;
+        }
+        show_first({Card{
+            .shows = StoryShows::LESSON, .rows = m_settings.eevee ? 3u : 1u,
+            .a = [this](size_t row){
+                const bool electric = !m_settings.eevee || row == 1;
+                std::vector<Card> cards;
+                cards.emplace_back(text(true));
+                cards.emplace_back(question([this, electric](bool forget){
+                    if (!forget){
+                        return;
+                    }
+                    show_first({Card{
+                        .shows = StoryShows::LEARN, .rows = 5,
+                        .a = [this, electric](size_t old){
+                            if (old == 4){
+                                return false;
+                            }
+                            m_lesson = electric && old == 1;
+                            show_first({text(true), text(true)});
+                            return true;
+                        },
+                        .b = [this]{
+                            show_first({question([](bool){}, true)});
+                            return true;
+                        },
+                        .type = electric ? Color(240, 220, 90) : Color(70, 140, 220),
+                    }});
+                }));
+                show_first(std::move(cards));
+                return true;
+            },
+            .b = []{ return true; },
+        }});
+    }));
+    show(text());
+}
 void MadeUpLetsGo::check_place(){
     const StepData& step = *m_steps[m_step];
+    if (step.type == StepType::LESSON){
+        if (m_at.length() > 1.5){
+            next_step(true);
+        }
+        return;
+    }
+    if (step.type == StepType::TRAIN){
+        if (m_along > route_of(*step.walk).length() + 1.5){
+            next_step(true);
+        }else if (m_walked > 9){
+            m_walked = 9 * chance() - 5;
+            meet_wild(false);
+        }
+        return;
+    }
     if (step.type == StepType::CATCH){
         if (m_walked > 14){
             m_walked = 14 * chance() - 6;
@@ -472,7 +558,10 @@ void MadeUpLetsGo::button(Button button){
             open_menu();
         }else if (button == BUTTON_A && inside()){
             ask_nurse();
-        }else if (button == BUTTON_A && step.type == StepType::WALK && step.end == WalkEnd::SCENE
+        }else if (button == BUTTON_A && step.type == StepType::LESSON){
+            ask_teacher();
+        }else if (button == BUTTON_A && step.type == StepType::WALK
+            && (step.end == WalkEnd::SCENE || step.end == WalkEnd::TALK)
             && (route().end() - m_at).length() < 1.4
         ){
             next_step();
@@ -528,7 +617,8 @@ void MadeUpLetsGo::flick(double degrees){
     if (card.flick && card.flick(card.cursor, degrees)){
         return;
     }
-    const bool sideways = card.shows == StoryShows::MAIN_MENU;
+    const bool sideways = card.shows == StoryShows::MAIN_MENU || card.shows == StoryShows::TARGETS
+        || (card.shows == StoryShows::BATTLE_MENU && card.second);
     const int way = sideways
         ? (degrees == 90 ? 1 : degrees == 270 ? -1 : 0)
         : (degrees == 180 ? 1 : degrees == 0 ? -1 : 0);
@@ -582,7 +672,9 @@ void MadeUpLetsGo::use_move(size_t slot){
     //  Thunder Shock or Tackle, Growl, Tail Whip or Double Kick, Quick Attack.
     double took = 0;
     if (slot == 0){
-        took = m_fight.rock ? 0 : 0.4;
+        took = m_fight.rock ? 0 : m_settings.eevee ? 0.3 : 0.4;
+    }else if (slot == 1){
+        took = m_lesson && !m_fight.rock ? 0.6 : 0;
     }else if (slot == 2){
         took = m_double_kick ? (m_fight.rock ? 0.6 : 0.3) : 0;
     }else if (slot == 3){
@@ -642,6 +734,73 @@ void MadeUpLetsGo::use_move(size_t slot){
         cards.emplace_back(says);
         cards.emplace_back(pause(StoryShows::OTHER, 700));
         cards.emplace_back(battle_menu());
+    }
+    show_first(std::move(cards));
+}
+Color MadeUpLetsGo::type_of(size_t slot) const{
+    return slot == 2 && m_double_kick ? Color(222, 95, 135)
+        : (slot == 0 && !m_settings.eevee) || (slot == 1 && m_lesson) ? Color(240, 220, 90)
+        : Color(180, 185, 182);
+}
+MadeUpLetsGo::Card MadeUpLetsGo::two_menu(bool second){
+    constexpr size_t BACK = 3;
+    return Card{
+        .shows = StoryShows::BATTLE_MENU, .battle = true,
+        .rows = second ? 4u : 3u, .cursor = second && m_settings.starts_on_back ? BACK : 0,
+        .a = [this, second](size_t row){
+            if (row != 0 && row != BACK){
+                return false;
+            }
+            show_first({row == BACK ? two_menu(false) : two_moves(second)});
+            return true;
+        },
+        .second = second,
+    };
+}
+MadeUpLetsGo::Card MadeUpLetsGo::two_moves(bool second){
+    return Card{
+        .shows = StoryShows::MOVES, .battle = true, .rows = 4,
+        .a = [this, second](size_t slot){
+            m_fight.plans[second ? 1 : 0].slot = slot;
+            show_first({pause(StoryShows::OTHER, 400), two_targets(second)});
+            return true;
+        },
+        .second = second,
+    };
+}
+MadeUpLetsGo::Card MadeUpLetsGo::two_targets(bool second){
+    return Card{
+        .shows = StoryShows::TARGETS, .battle = true, .rows = 2,
+        .a = [this, second](size_t row){
+            m_fight.plans[second ? 1 : 0].target = row;
+            if (second){
+                use_two();
+            }else{
+                show_first({pause(StoryShows::OTHER, 500), two_menu(true)});
+            }
+            return true;
+        },
+    };
+}
+void MadeUpLetsGo::use_two(){
+    std::vector<Card> cards;
+    Card says = pause(StoryShows::TEXT, 700);
+    says.battle = true;
+    for (size_t mine = 0; mine < 2; mine++){
+        const Fight::Plan& plan = m_fight.plans[mine];
+        const bool electric = mine == 0 && ((plan.slot == 0 && !m_settings.eevee) || (plan.slot == 1 && m_lesson));
+        const double took = (electric ? 0.45 : plan.slot == 0 || plan.slot == 3 ? 0.25 : 0) * (0.8 + 0.4 * chance());
+        //  One that is gone already: it hits the other.
+        double& hp = m_fight.both[m_fight.both[plan.target] > 0 ? plan.target : 1 - plan.target];
+        hp = hp - took < 0.01 ? 0 : hp - took;
+        cards.emplace_back(says);
+        cards.emplace_back(pause(StoryShows::OTHER, 900));
+    }
+    if (m_fight.both[0] <= 0 && m_fight.both[1] <= 0){
+        cards.emplace_back(text(true));
+        cards.emplace_back(text(true));
+    }else{
+        cards.emplace_back(two_menu(false));
     }
     show_first(std::move(cards));
 }
@@ -752,7 +911,7 @@ void MadeUpLetsGo::ball_hits(bool scripted){
             return;
         }
         const StepData& step = *m_steps[m_step];
-        if (step.type != StepType::CATCH){
+        if (step.type != StepType::CATCH && step.type != StepType::TRAIN){
             return;
         }
         if (step.text[0] == 0 || std::string(step.text).find(m_wild) != std::string::npos){
@@ -849,6 +1008,13 @@ void MadeUpLetsGo::steer(double degrees, double tilt){
 }
 void MadeUpLetsGo::let_go(){
     m_tilt = 0;
+    if (!m_cards.empty() || m_step >= m_steps.size()){
+        return;
+    }
+    const StepData& step = *m_steps[m_step];
+    if (step.type == StepType::WALK && step.end == WalkEnd::STAND && (route().end() - m_at).length() < 0.9){
+        next_step();
+    }
 }
 void MadeUpLetsGo::press(Button pressed, Milliseconds hold, Milliseconds release){
     m_tilt = 0;
@@ -970,6 +1136,13 @@ ImageRGB32 MadeUpLetsGo::draw() const{
         }
         break;
     case StoryShows::BATTLE_MENU:
+        if (card->second){
+            paint(ret, 0.590, 0.830, 0.090, 0.135, Color(230, 70, 130));
+            paint(ret, 0.690, 0.830, 0.090, 0.135, Color(40, 220, 90));
+            paint(ret, 0.790, 0.830, 0.090, 0.135, Color(230, 220, 50));
+            paint(ret, 0.889, 0.830, 0.090, 0.135, Color(190, 50, 220));
+            break;
+        }
         paint(ret, 0.690, 0.830, 0.090, 0.135, Color(230, 70, 130));
         paint(ret, 0.796, 0.830, 0.090, 0.135, Color(40, 220, 90));
         paint(ret, 0.902, 0.830, 0.090, 0.135, Color(230, 220, 50));
@@ -977,12 +1150,32 @@ ImageRGB32 MadeUpLetsGo::draw() const{
     case StoryShows::MOVES:
         for (size_t c = 0; c < card->rows; c++){
             const double y = 0.743 + 0.0705 * (double)c;
-            const Color type = c == 2 && m_double_kick ? Color(222, 95, 135) : c == 0 ? Color(240, 220, 90) : Color(180, 185, 182);
+            const Color type = card->second ? Color(180, 185, 182) : type_of(c);
             paint(ret, 0.715, y - 0.030, 0.205, 0.060, type);
             paint(ret, 0.920, y - 0.030, 0.070, 0.060, Color(90, 95, 92));
             paint_words(ret, 0.930, y - 0.015, 0.040, Color(240, 240, 240));
             if (c == card->cursor){
                 paint(ret, 0.697, y - 0.020, 0.016, 0.040, Color(250, 250, 250));
+            }
+        }
+        break;
+    case StoryShows::TARGETS:
+        for (size_t c = 0; c < 2; c++){
+            const double x = c == 0 ? 0.826 : 0.939;
+            paint(ret, x - 0.050, 0.740, 0.100, 0.115, Color(244, 155, 113));
+            paint(ret, x - 0.015, 0.765, 0.030, 0.050, Color(90, 60, 110));
+            if (c == card->cursor){
+                paint(ret, x - 0.066, 0.780, 0.014, 0.035, Color(250, 250, 250));
+            }
+        }
+        break;
+    case StoryShows::LESSON:
+        paint(ret, 0, 0.955, 1, 0.045, Color(252, 252, 252));
+        for (size_t c = 0; c < card->rows; c++){
+            const double y = 0.098 + 0.080 * (double)c;
+            paint(ret, 0.637, y - 0.025, 0.308, 0.050, c == card->cursor ? Color(246, 246, 124) : PAPER);
+            if (c == card->cursor){
+                paint(ret, 0.604, y - 0.020, 0.018, 0.040, Color(235, 238, 232));
             }
         }
         break;
@@ -994,8 +1187,7 @@ ImageRGB32 MadeUpLetsGo::draw() const{
         break;
     case StoryShows::LEARN:
         for (double y : {0.092, 0.189, 0.286, 0.383, 0.539}){
-            const bool fighting = y > 0.5;
-            paint(ret, 0.040, y - 0.035, 0.310, 0.070, fighting ? Color(222, 95, 135) : Color(180, 185, 182));
+            paint(ret, 0.040, y - 0.035, 0.310, 0.070, y > 0.5 ? card->type : Color(180, 185, 182));
             paint(ret, 0.345, y - 0.035, 0.080, 0.070, Color(90, 95, 92));
             paint_words(ret, 0.357, y - 0.015, 0.050, Color(240, 240, 240));
         }

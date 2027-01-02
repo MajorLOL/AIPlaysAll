@@ -9,6 +9,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include "PokemonLGPE_AutoStoryData.h"
 #include "PokemonLGPE_AutoStoryPlan.h"
@@ -63,6 +64,8 @@ const char* action_of(StepType type){
     case StepType::SCENE_CATCH: return "scene_catch";
     case StepType::OPTIONS:     return "options";
     case StepType::CATCH:       return "catch";
+    case StepType::TRAIN:       return "train";
+    case StepType::LESSON:      return "lesson";
     case StepType::HEAL:        return "heal";
     }
     return "?";
@@ -74,6 +77,7 @@ StoryResult play_step(const LgpeStoryHooks& hooks, const StepData& step, const S
         return StoryFailure{.code = "no_player", .detail = "", .repeats = true};
     }
     StoryPlayer& player = *hooks.player;
+    player.fighting_first(std::string_view(step.text) == "fighting");
     switch (step.type){
     case StepType::NEW_GAME:
         if (hooks.start_game){
@@ -99,6 +103,10 @@ StoryResult play_step(const LgpeStoryHooks& hooks, const StepData& step, const S
         return player.set_options();
     case StepType::CATCH:
         return player.catch_wild(route_of(*step.walk), names_of(step.text), step.count);
+    case StepType::TRAIN:
+        return player.train(route_of(*step.walk), step.count);
+    case StepType::LESSON:
+        return player.lesson(step.degrees);
     case StepType::HEAL:
         return player.heal(route_of(*step.walk));
     }

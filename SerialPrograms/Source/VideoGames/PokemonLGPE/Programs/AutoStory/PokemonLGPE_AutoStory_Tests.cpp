@@ -230,13 +230,19 @@ constexpr Part PARTS[] = {
     {"through Viridian Forest",     "01.03", "01.03", "01.04", 3},
     {"the catches of Route 2",      "01.04", "01.04", "01.05", 4},
     {"Brock",                       "01.05", "01.06", "02.01", 5},
-    {"over Route 3",                "02.01", "02.01", "",      6},
+    {"over Route 3",                "02.01", "02.01", "02.02", 6},
+    {"into Mt. Moon",               "02.02", "02.03", "02.04", 7},
+    {"two against two",             "02.04", "02.05", "03.01", 8},
+    {"to Cerulean City",            "03.01", "03.01", "03.02", 9},
+    {"Misty",                       "03.02", "03.02", "",      10},
 };
 UnitTestResult check_part(const Part& part, CancellableScope& scope){
     MadeUpLetsGo::Settings settings;
     settings.seed = part.seed;
     settings.throw_way = part.seed % LgpeStoryBackend::THROW_WAYS;
-    settings.speed = 3.2 + 0.3 * part.seed;
+    settings.speed = 3.2 + 0.3 * (part.seed % 7);
+    settings.eevee = part.seed % 2 == 0;
+    settings.starts_on_back = part.seed % 4 == 0;
     MadeUpLetsGo game(scope, settings);
     const std::string from = part.from;
     if (from != "00.01"){
@@ -258,10 +264,21 @@ UnitTestResult check_part(const Part& part, CancellableScope& scope){
         }
     }
     size_t nurses = 0;
+    bool lesson = false;
+    size_t battles_of_two = 0;
     for (const SegmentData& segment : AutoStoryData::SEGMENTS){
         for (size_t c = 0; c < segment.count && from <= segment.id && std::string(part.to) >= segment.id; c++){
-            nurses += segment.steps[c].type == StepType::HEAL ? 1 : 0;
+            const StepData& step = segment.steps[c];
+            nurses += step.type == StepType::HEAL ? 1 : 0;
+            lesson |= step.type == StepType::LESSON;
+            battles_of_two += std::string(step.label).find("double battle") != std::string::npos ? 1 : 0;
         }
+    }
+    if (game.knows_lesson() != lesson){
+        return lesson ? "the partner did not learn the move of the teacher" : "the partner learnt a move without a teacher";
+    }
+    if (game.battles_of_two() != battles_of_two){
+        return std::format("{} battles of two against two, not {}", game.battles_of_two(), battles_of_two);
     }
     if (game.healed() != nurses){
         return std::format("healed {} times, not {}", game.healed(), nurses);
@@ -276,13 +293,37 @@ UnitTestResult check_nurse(CancellableScope& scope){
         MadeUpLetsGo::Settings settings;
         settings.nurse = nurse;
         MadeUpLetsGo game(scope, settings);
-        game.start_inside("02.01");
+        game.start_at_step("02.01", StepType::HEAL);
         StoryPlayer player(game);
         if (const StoryResult failure = player.heal(outside)){
             return std::format("{:.1f} to the right: {}: {}", nurse, failure->code, failure->detail);
         }
         if (game.healed() != 1){
             return std::format("{:.1f} to the right: healed {} times", nurse, game.healed());
+        }
+    }
+    return true;
+}
+
+//  The teacher in Cerulean City: one move for Pikachu, three for Eevee, or none.
+UnitTestResult check_lesson(CancellableScope& scope){
+    struct Case{
+        const char* name;
+        bool eevee;
+        bool no_lesson;
+    };
+    for (const Case& c : {Case{"Pikachu", false, false}, Case{"Eevee", true, false}, Case{"nothing to learn", false, true}}){
+        MadeUpLetsGo::Settings settings;
+        settings.eevee = c.eevee;
+        settings.no_lesson = c.no_lesson;
+        MadeUpLetsGo game(scope, settings);
+        game.start_at_step("03.01", StepType::LESSON);
+        StoryPlayer player(game);
+        if (const StoryResult failure = player.lesson(70)){
+            return std::format("{}: {}: {}", c.name, failure->code, failure->detail);
+        }
+        if (game.knows_lesson() == c.no_lesson){
+            return std::format("{}: the partner {} the move", c.name, c.no_lesson ? "knows" : "does not know");
         }
     }
     return true;
@@ -340,6 +381,11 @@ public:
     LightScreen& talk(){
         return box(0.195, 0.800, 0.610, 0.160, Color(244, 246, 243)).words(0.215, 0.840);
     }
+    //  Its thin dark line, where the floor has the brightness of the box.
+    LightScreen& talk_with_line(){
+        return box(0.193, 0.792, 0.614, 0.192, Color(150, 155, 125)).box(0.196, 0.797, 0.608, 0.182, Color(246, 247, 244))
+            .words(0.215, 0.840);
+    }
     LightScreen& answers(){
         return box(0.840, 0.600, 0.110, 0.190, Color(244, 246, 243)).box(0.845, 0.625, 0.100, 0.060, Color(255, 245, 130));
     }
@@ -374,6 +420,7 @@ UnitTestResult check_light_floor(CancellableScope&){
             .box(0.605, 0.800, 0.200, 0.160, Color(246, 246, 246)).read(), StoryShows::OTHER, false},
         {"a text", LightScreen(206, 206).talk().read(), StoryShows::TEXT, false},
         {"a text at a counter", LightScreen(222, 120).talk().read(), StoryShows::TEXT, false},
+        {"a text on a white floor", LightScreen(240, 175).talk_with_line().read(), StoryShows::TEXT, false},
         {"a question", LightScreen(206, 206).talk().answers().read(), StoryShows::CHOICE, false},
         {"a present", LightScreen(224, 224).present().read(), StoryShows::TEXT, false},
         {"a battle", LightScreen(206, 206).battle().read(), StoryShows::TEXT, true},
@@ -424,6 +471,7 @@ void add_tests_AutoStory(UnitTestDatabase& database){
         );
     }
     database.add<Test>("made-up game: a nurse to one side", check_nurse);
+    database.add<Test>("made-up game: the teacher", check_lesson);
     database.add<Test>("made-up game: a user with a save", check_has_save);
     database.add<Test>("made-up game: a player that does not move", check_frozen);
 }
