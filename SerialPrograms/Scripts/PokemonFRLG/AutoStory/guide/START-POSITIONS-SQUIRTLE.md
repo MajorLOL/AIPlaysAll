@@ -1584,15 +1584,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **1** | One Island Pokemon Center 1F | (5, 4) | up | Start of the segment (the segment before saves here) | WALK: FerryToThreeIsland |
 | **13** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_DEX: Enough species? |
 | **21** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_DEX: Enough species? |
-| **42** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
+| **40** | Three Island Pokemon Center 1F | (7, 4) | up | After a save | WALK: FerryToVermilion |
 
 **Step 1:** One Island Pokemon Center 1F (5, 4), facing up
 
 ![C14_11_BOND_BRIDGE step 1](images/OneIsland_PokemonCenter_1F_5_4_up.png)
 
-**Step 13, 21, 42:** Three Island Pokemon Center 1F (7, 4), facing up
+**Step 13, 21, 40:** Three Island Pokemon Center 1F (7, 4), facing up
 
-![C14_11_BOND_BRIDGE step 13, 21, 42](images/ThreeIsland_PokemonCenter_1F_7_4_up.png)
+![C14_11_BOND_BRIDGE step 13, 21, 40](images/ThreeIsland_PokemonCenter_1F_7_4_up.png)
 
 ## C15_01_ENOUGH
 
@@ -1908,18 +1908,18 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **30** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectRoute4_Visit2? |
 | **38** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCaveB1F? |
 | **66** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCaveB1F_Visit2? |
-| **93** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCaveB1F_Visit3? |
-| **118** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCave1F? |
-| **131** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCave1F_Visit2? |
-| **144** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_02_CERULEAN_Out |
+| **94** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCaveB1F_Visit3? |
+| **121** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCave1F? |
+| **134** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_COLLECTED: CollectCeruleanCave1F_Visit2? |
+| **147** | Cerulean City Pokemon Center 1F | (7, 4) | up | After a save | WALK: C20_02_CERULEAN_Out |
 
 **Step 1:** Vermilion City (15, 7), facing down
 
 ![C20_02_CERULEAN step 1](images/VermilionCity_15_7_down.png)
 
-**Step 6, 14, 22, 30, 38, 66, 93, 118, 131, 144:** Cerulean City Pokemon Center 1F (7, 4), facing up
+**Step 6, 14, 22, 30, 38, 66, 94, 121, 134, 147:** Cerulean City Pokemon Center 1F (7, 4), facing up
 
-![C20_02_CERULEAN step 6, 14, 22, 30, 38, 66, 93, 118, 131, 144](images/CeruleanCity_PokemonCenter_1F_7_4_up.png)
+![C20_02_CERULEAN step 6, 14, 22, 30, 38, 66, 94, 121, 134, 147](images/CeruleanCity_PokemonCenter_1F_7_4_up.png)
 
 ## C20_03_MT_MOON
 

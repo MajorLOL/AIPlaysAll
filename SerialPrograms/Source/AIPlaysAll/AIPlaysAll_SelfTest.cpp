@@ -9381,14 +9381,16 @@ int check_next_steps(Logger& logger){
     check(woken == 1, "the SNORLAX that may be left asleep");
 
     //  The towns before the next steps: as many steps as in build 31 (a
-    //  save in one of them is at the same step).
+    //  save in one of them is at the same step). C20_02_CERULEAN had 144: out of
+    //  its cave by the ESCAPE ROPE since 2 January 2027, and a save of the builds
+    //  before is carried over (story_step_from_rope_data()).
     {
         struct Town{
             const char* id;
             size_t steps;
         };
         const Town towns[] = {
-            {"C20_01_START", 1}, {"C20_01B_MONEY", 85}, {"C20_02_CERULEAN", 144}, {"C20_03_MT_MOON", 50},
+            {"C20_01_START", 1}, {"C20_01B_MONEY", 85}, {"C20_02_CERULEAN", 147}, {"C20_03_MT_MOON", 50},
             {"C20_04_VIRIDIAN", 84}, {"C20_05_VICTORY_ROAD", 26}, {"C20_06_ROUTE10", 66}, {"C20_07_LAVENDER", 136},
             {"C20_08_CELADON", 28}, {"C20_09_FUCHSIA", 296}, {"C20_10_CINNABAR", 74}, {"C20_11_VERMILION_SEVII", 628},
         };
@@ -9409,7 +9411,7 @@ int check_next_steps(Logger& logger){
         for (size_t s = last_town + 1; s < script.segment_count; s++){
             next_steps += std::string(script.segments[s].id).rfind("C20_", 0) == 0 ? 1 : 0;
         }
-        check(found == std::size(towns) && same, "the towns of the collection have the steps they had in build 31");
+        check(found == std::size(towns) && same, "the towns of the collection have the steps that a save in one of them counts on");
         check(next_steps == 116 && last_town + 1 + next_steps == script.segment_count, "the next steps come after the towns");
     }
 
@@ -10360,6 +10362,46 @@ int check_leave_out(Logger& logger){
             from_mansion("f313115905", "Charmander", "C8_04_BLAINE", 7) == "= C8_04_BLAINE 7",
             "a save of another starter, of this story data or elsewhere stays where it is"
         );
+        //  The saves behind the ESCAPE ROPE of the Berry Forest, and the step a
+        //  save goes on with: always the one after a save.
+        {
+            auto after_save = [&](const char* id, int step){
+                for (size_t s = 0; s < script.segment_count; s++){
+                    const StorySegment& segment = script.segments[s];
+                    if (std::string(segment.id) == id){
+                        return step >= 2 && (size_t)step <= segment.step_count + 1 &&
+                            script.step(segment, (size_t)step - 2).type == StepType::SAVE;
+                    }
+                }
+                return false;
+            };
+            bool all_after_a_save = true;
+            for (int step : {13, 21, 42, 55}){
+                all_after_a_save &= after_save(
+                    "C14_11_BOND_BRIDGE", story_step_from_rope_data("dc98d29d79", "C14_11_BOND_BRIDGE", step)
+                );
+            }
+            for (int step : {66, 93, 118, 131, 144}){
+                all_after_a_save &= after_save(
+                    "C20_02_CERULEAN", story_step_from_rope_data("aafc2b0b98", "C20_02_CERULEAN", step)
+                );
+            }
+            bool rope_in_the_forest = false;
+            for (size_t s = 0; s < script.segment_count; s++){
+                const StorySegment& segment = script.segments[s];
+                for (size_t i = 0; i < segment.step_count; i++){
+                    rope_in_the_forest |= script.step(segment, i).type == StepType::ESCAPE_ROPE &&
+                        std::string(segment.id) == "C14_11_BOND_BRIDGE";
+                }
+            }
+            check(
+                all_after_a_save && !rope_in_the_forest &&
+                story_step_from_rope_data(AutoStoryData::DATA_ID, "C14_11_BOND_BRIDGE", 42) == 42 &&
+                story_step_from_rope_data("dc98d29d79", "C14_10_BERRY_FOREST", 42) == 42,
+                "no ESCAPE ROPE in the Berry Forest (it goes to the Bond Bridge), and a save of the builds before "
+                "goes on with the step after its save"
+            );
+        }
         check(
             lugia_talks == 0 && lugia_battles == 1 && lugia_press_before,
             "LUGIA has no text before its battle (build 59): no talk waits for a text box, the step before the "
@@ -10607,6 +10649,77 @@ int check_leave_out(Logger& logger){
             says(next(story_end, true, "krabby (2)"), "C20_02_CERULEAN with step 1") &&
             says(next(story_end, true, ""), "ends here again"),
             "nothing open for a new start but places of the route, or nothing at all"
+        );
+        //  What evolves by a level in the PC's boxes: a start goes on with the
+        //  trainings, also from behind the last segment.
+        auto next_trained = [&](size_t save, const std::string& still){
+            return story_next_start(script, save, true, have, StoryFossil::DOME, still, towns, std::string("DRAGONAIR, SLUGMA"));
+        };
+        check(
+            says(next_trained(story_end, ""), "go on: it goes on with the trainings") &&
+            says(next_trained(story_end, ""), "(DRAGONAIR, SLUGMA).") &&
+            says(next_trained(story_end, "krabby (2)"), "towns once more") &&
+            says(next_trained(story_end, "krabby (2)"), "(krabby (2)), and on with the trainings") &&
+            !says(next_trained(story_end, "krabby (2)"), "nothing to play"),
+            "the end of a run with Pokemon left to train says that a new start goes on with them"
+        );
+    }
+    //  Where a jump to another segment can start from: every segment of the
+    //  collection but the first one is saved outdoors, and so is the end.
+    {
+        std::string indoors;
+        for (size_t s = 0; s < script.segment_count; s++){
+            if (script.segments[s].chapter >= 20 && !story_starts_outdoors(script, s)){
+                indoors += (indoors.empty() ? "" : ", ") + std::string(script.segments[s].id);
+            }
+        }
+        const size_t boxes_at = story_boxes_segment(script);
+        check(
+            indoors == "C20_01_START" && story_starts_outdoors(script, script.segment_count) &&
+            !story_starts_outdoors(script, 0) && boxes_at < script.segment_count &&
+            std::string(script.segments[boxes_at].id) == "C20_24_PC_BOXES",
+            "only the first segment of the collection is saved at a nurse (" + indoors + ")"
+        );
+    }
+    //  A walk that ends where wild Pokemon are, with nobody to talk to there: a
+    //  battle from its last tile comes up in the next step. That one walks, or
+    //  looks for battles, or opens a menu (story_battle_before_menu()).
+    {
+        std::string unseen;
+        int menus = 0;
+        for (const StoryScript* story : {
+            &AutoStoryData::story_CHARMANDER(), &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE()
+        }){
+            for (size_t s = 0; s < story->segment_count; s++){
+                const StorySegment& segment = story->segments[s];
+                for (size_t k = 0; k + 1 < segment.step_count; k++){
+                    const StoryStep& walk = story->step(segment, k);
+                    if (walk.type != StepType::WALK || walk.leg < 0){
+                        continue;
+                    }
+                    const StoryLeg& leg = story->leg(walk.leg);
+                    if (leg.end != LegEnd::STOP || leg.run_count == 0){
+                        continue;
+                    }
+                    const RunKind kind = story->runs[leg.first_run + leg.run_count - 1].kind;
+                    if (kind != RunKind::CHECKED && kind != RunKind::SURF_CHECKED){
+                        continue;
+                    }
+                    const StepType next = story->step(segment, k + 1).type;
+                    if (story_opens_menu(next)){
+                        menus++;
+                    }else if (next != StepType::WALK && next != StepType::DEX && next != StepType::CATCH &&
+                        next != StepType::ROAM
+                    ){
+                        unseen += (unseen.empty() ? "" : ", ") + std::string(segment.id) + " step " + std::to_string(k + 2);
+                    }
+                }
+            }
+        }
+        check(
+            unseen.empty() && menus > 0,
+            "the steps after a walk in the wild that open a menu look for its battle first (" + std::to_string(menus) +
+            " of them; not seen to: " + (unseen.empty() ? std::string("none") : unseen) + ")"
         );
     }
 

@@ -147,6 +147,9 @@ struct StoryRuntime{
     bool wild_before_talk = false;
     //  The same, but it can also be a trainer who saw the player there.
     bool trainer_before_talk = false;
+    //  The last leg walked ended on such a tile with nobody to talk to there:
+    //  the start menu comes next (story_battle_before_menu()).
+    bool wild_at_stop = false;
 
     //  The last walked leg ended early: the trainer it went to talk to saw
     //  the player and came, and the battle is over.
@@ -737,10 +740,20 @@ StoryBattleResult story_battle(
 //  (StoryRuntime::wild_before_talk).
 constexpr int STORY_MAX_BATTLES_AFTER_WALK = 5;
 
+//  Before a step that opens the start menu: the wild battle that the last tile
+//  of the walk before it may have started (StoryRuntime::wild_at_stop).
+void story_battle_before_menu(StoryRuntime& rt, const std::string& what);
+
 
 //  The species of a catch step ("a,b,c"; of a place, "a:20:5,b:10:10": the
 //  names).
 std::set<std::string> story_species_list(const char* text);
+
+//  The species that a SKIP_IF_DEX step takes as caught: the team and the
+//  legendary Pokemon, without the ones of "left" (see below).
+std::set<std::string> story_dex_step_species(
+    const StoryStep& step, const std::set<std::string>& left, bool short_team
+);
 
 //  What a story that starts at step "step" of segment "segment" has caught for
 //  sure on the way there. "left": the legendary Pokemon that were left for later
