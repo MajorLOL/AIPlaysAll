@@ -40,12 +40,19 @@ enum class StoryShows{
     TARGETS,
     //  A wild Pokemon: Get ready, Bag, Help and Run away.
     CATCH_MENU,
+    //  After "Get ready": the ball is in the hand, and waits for a throw.
+    BALL,
     //  A Pokemon that knows four moves wants to learn another: which one goes?
     LEARN,
-    //  The moves that somebody in a Pokemon Center teaches the partner.
+    //  The moves that somebody in a Pokemon Center teaches the partner, or the
+    //  floors of a lift.
     LESSON,
     //  The menu of X: the row of Pokedex, bag, party and so on.
     MAIN_MENU,
+    //  "Save your progress" or "Back to your adventure".
+    SAVE_PAGE,
+    //  The options of the game.
+    OPTIONS,
     //  Another page with the bar of button hints at the bottom.
     PAGE,
     //  The keyboard of the console, for a name.
@@ -57,7 +64,8 @@ const char* name_of(StoryShows shows);
 
 struct StoryScreen{
     StoryShows shows = StoryShows::OTHER;
-    //  MOVES, CATCH_MENU, LANGUAGES: the row of the cursor, from the top.
+    //  MOVES, CATCH_MENU, LESSON, SAVE_PAGE, OPTIONS, LANGUAGES: the row of the
+    //  cursor, from the top.
     //  TARGETS: the opponent from the left.
     //  MAIN_MENU: the icon from the left. None: not seen.
     std::optional<size_t> cursor;

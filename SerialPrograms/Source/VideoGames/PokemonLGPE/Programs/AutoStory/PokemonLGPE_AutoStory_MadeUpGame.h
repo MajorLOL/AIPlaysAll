@@ -23,6 +23,7 @@
 #include <memory>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -51,6 +52,8 @@ public:
         size_t throw_way = 2;
         //  How often a ball that hits catches.
         double catch_chance = 0.6;
+        //  How often a ball does not hit.
+        double miss_chance = 0.2;
         //  Trainers and wild Pokemon on the way, for each 100 tiles.
         double meets = 5;
         //  How far the nurse stands to the right of the door, in tiles.
@@ -64,8 +67,12 @@ public:
         bool starts_on_back = false;
         //  The teacher has nothing to teach.
         bool no_lesson = false;
+        //  The doors of a lift open for an A, and not for who walks against them.
+        bool lift_wants_a = false;
         //  The first battles against Lt. Surge are lost.
         size_t loses = 0;
+        //  The kinds of Pokemon that are caught already where start_at() starts.
+        size_t kinds = 10;
     };
     MadeUpLetsGo(CancellableScope& scope, Settings settings);
 
@@ -82,8 +89,15 @@ public:
     std::string checkpoint() const;
     size_t saves() const{ return m_saves; }
     size_t caught() const{ return m_caught; }
+    size_t kinds() const{ return m_kinds.size(); }
     size_t battles() const{ return m_battles; }
     size_t wild_met() const{ return m_wild_met; }
+    //  How often the player stepped beside the walk where arrows on the floor are.
+    size_t wrong_tiles() const{ return m_wrong_tiles; }
+    size_t wrong_floors() const{ return m_wrong_floors; }
+    //  Puts the player elsewhere on the walk, this far along it, and nobody is in
+    //  the way anymore.
+    void carry_player(double along);
     //  Visits to a nurse.
     size_t healed() const{ return m_healed; }
     bool options_set() const{ return m_options == std::vector<int>{0, 0, 1, 1, 1, 0, 0, 0}; }
@@ -101,7 +115,7 @@ public:
     virtual StoryLook look() override;
     virtual void steer(double degrees, double tilt) override;
     virtual void let_go() override;
-    virtual bool wild_is_one_of(const std::vector<std::string>& slugs) override;
+    virtual std::string wild_name() override;
     virtual StoryResult type_name(const std::string& name) override;
     virtual void swing(size_t way) override;
 
@@ -119,6 +133,8 @@ private:
         StoryShows shows = StoryShows::OTHER;
         bool battle = false;
         bool experience = false;
+        //  The card before those: how much experience a catch gives.
+        bool bonus = false;
         //  How long it stays by itself. 0: until a button.
         double ms = 0;
         size_t rows = 0;
@@ -132,8 +148,10 @@ private:
         std::function<void()> then = {};
         //  The opponent's HP on the screen.
         std::optional<double> hp = {};
-        //  A swing of the Joy-Con throws here.
-        bool ball_in_hand = false;
+        //  CATCH_MENU: the first one of the game. Only "Get ready" can be chosen.
+        bool first = false;
+        //  PAGE: the partner at play.
+        bool partner = false;
         //  BATTLE_MENU, MOVES: of the second Pokemon, two against two.
         bool second = false;
         //  LEARN: the new move.
@@ -166,9 +184,13 @@ private:
 
     void advance(double ms);
     void move(double ms);
+    //  An arrow on the floor moves the player. False: none does.
+    bool slide(double ms);
     void move_inside(const GroundPoint& way);
     void ask_nurse();
     void ask_teacher();
+    //  The doors of a lift open.
+    void enter_lift();
     //  In a Pokemon Center: m_at is seen from its door.
     bool inside() const;
     //  The whole party fainted: into a Pokemon Center, far from the story.
@@ -196,6 +218,7 @@ private:
     std::vector<Card> learn_cards();
     void meet_wild(bool scripted);
     Card catch_menu(bool scripted);
+    Card ball_in_hand(bool scripted);
     void ball_hits(bool scripted);
 
     void open_menu();
@@ -217,6 +240,11 @@ private:
     double m_tilt = 0;
     double m_frozen_until = -1;
     std::vector<Meet> m_meets;
+    std::optional<size_t> m_slide;  //  Of Route::slides().
+    size_t m_next_slide = 0;
+    double m_slide_ends = -1e9;
+    size_t m_wrong_tiles = 0;
+    size_t m_wrong_floors = 0;
     double m_walked = 0;            //  In the grass.
     size_t m_to_catch = 0;
 
@@ -243,11 +271,20 @@ private:
     bool m_lost = false;
     size_t m_times_lost = 0;
 
+    //  The kinds that are caught, with the partner.
+    std::set<std::string> m_kinds;
+
+    struct Save{
+        size_t step;
+        GroundPoint at;
+        std::set<std::string> kinds;
+    };
     size_t m_saves = 0;
-    std::optional<std::pair<size_t, GroundPoint>> m_save;
+    std::optional<Save> m_save;
     size_t m_caught = 0;
     size_t m_battles = 0;
     size_t m_wild_met = 0;
+    bool m_told_to_throw = false;
     size_t m_healed = 0;
     bool m_double_kick = false;
     bool m_lesson = false;

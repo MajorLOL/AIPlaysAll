@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <numeric>
 #include <vector>
 #include "Common/Cpp/Color.h"
@@ -27,22 +28,31 @@ struct Shade{
 };
 
 //  How much of a box passes the test, 0 to 1. It looks at a dot every four
-//  pixels of a picture 1920 wide.
+//  pixels of a picture 1920 wide. With "least" it stops as soon as the share
+//  can't be that much anymore, and says 0.
 template <typename Test>
-double share(const ImageViewRGB32& frame, const ImageFloatBox& box, Test test){
+double share(const ImageViewRGB32& frame, const ImageFloatBox& box, Test test, double least = 0){
     constexpr double STEP_X = 1 / 480.;
     constexpr double STEP_Y = 1 / 270.;
     const size_t columns = std::max<size_t>(1, (size_t)(box.width / STEP_X));
     const size_t rows = std::max<size_t>(1, (size_t)(box.height / STEP_Y));
+    //  Where the dots of a row are: the same for each row.
+    std::array<size_t, 481> dots;
+    for (size_t c = 0; c < std::min(columns, dots.size()); c++){
+        const double x = box.x + box.width * ((double)c + 0.5) / (double)columns;
+        dots[c] = std::min((size_t)(x * (double)frame.width()), frame.width() - 1);
+    }
     size_t passed = 0;
     for (size_t r = 0; r < rows; r++){
         const double y = box.y + box.height * ((double)r + 0.5) / (double)rows;
         const size_t py = std::min((size_t)(y * (double)frame.height()), frame.height() - 1);
-        for (size_t c = 0; c < columns; c++){
-            const double x = box.x + box.width * ((double)c + 0.5) / (double)columns;
-            const size_t px = std::min((size_t)(x * (double)frame.width()), frame.width() - 1);
-            const Color pixel(frame.pixel(px, py));
+        for (size_t c = 0; c < std::min(columns, dots.size()); c++){
+            const Color pixel(frame.pixel(dots[c], py));
             passed += test(Shade{pixel.red(), pixel.green(), pixel.blue()}) ? 1 : 0;
+        }
+        if ((double)(passed + (rows - r - 1) * columns) < least * (double)(rows * columns)){
+            //  Too few of them, whatever the rest is.
+            return 0;
         }
     }
     return (double)passed / (double)(rows * columns);
@@ -213,9 +223,17 @@ bool battle_bar(const ImageViewRGB32& frame){
 //  The small box of the answers, above the right end of the text. The answer
 //  under the cursor is yellow.
 bool choice_box(const ImageViewRGB32& frame){
-    const ImageFloatBox answer{0.868, 0.715, 0.070, 0.045};
-    return share(frame, answer, is_white) >= 0.60
-        && is_edge(frame, answer, {0.965, 0.690, 0.020, 0.070}, 12)
+    //  The second answer. With the cursor on it, it is yellow and the first is white.
+    const ImageFloatBox second{0.868, 0.715, 0.070, 0.045};
+    const ImageFloatBox first{0.868, 0.665, 0.070, 0.035};
+    auto yellow = [](const Shade& p){
+        return p.r >= 200 && p.g >= 190 && p.r - p.b >= 60 && p.g - p.b >= 50;
+    };
+    const bool on_second = share(frame, second, yellow) >= 0.60
+        && share(frame, {0.965, 0.715, 0.020, 0.045}, yellow) < 0.40;
+    const ImageFloatBox& other = on_second ? first : second;
+    return share(frame, other, is_white) >= 0.60
+        && is_edge(frame, other, {0.965, 0.690, 0.020, 0.070}, 12)
         && share(frame, {0.840, 0.600, 0.110, 0.170}, [](const Shade& p){
             return p.r >= 200 && p.g >= 190 && p.r - p.b >= 30 && p.g - p.b >= 20;
         }) >= 0.05;
@@ -282,17 +300,45 @@ std::optional<size_t> target_cursor(const ImageViewRGB32& frame){
     return ret;
 }
 
+//  The darkest dot of a small box.
+int darkest(const ImageViewRGB32& frame, const ImageFloatBox& box){
+    int ret = 255;
+    share(frame, box, [&](const Shade& p){
+        ret = std::min(ret, p.least());
+        return true;
+    });
+    return ret;
+}
+
 //  The cursor of the moves is a white arrow left of its row.
 constexpr double MOVE_TOP = 0.743;
 constexpr double MOVE_STEP = 0.0705;
 std::optional<size_t> move_cursor(const ImageViewRGB32& frame){
-    std::optional<size_t> ret;
+    std::vector<size_t> white;
     for (size_t c = 0; c < 4; c++){
         const double y = MOVE_TOP + MOVE_STEP * (double)c;
-        const bool arrow = share(frame, {0.7015, y - 0.013, 0.010, 0.026}, [](const Shade& p){
-            return p.least() >= 185;
-        }) >= 0.60;
-        if (!arrow){
+        if (share(frame, {0.7015, y - 0.013, 0.010, 0.026}, [](const Shade& p){
+                return p.least() >= 185;
+            }) >= 0.60
+        ){
+            white.emplace_back(c);
+        }
+    }
+    if (white.size() <= 1){
+        return white.empty() ? std::nullopt : std::optional<size_t>(white[0]);
+    }
+    if (middle_box_in_colors(frame) || has_outline(frame)){
+        return std::nullopt;
+    }
+    //  A light floor, such as that of the lab. The arrow has a dark line around it.
+    auto line = [&](double from, double to){
+        return darkest(frame, {0.7005, from, 0.0015, to - from}) <= 155
+            && darkest(frame, {0.7050, from, 0.0015, to - from}) <= 155;
+    };
+    std::optional<size_t> ret;
+    for (size_t c : white){
+        const double y = MOVE_TOP + MOVE_STEP * (double)c;
+        if (!line(y - 0.032, y - 0.008) || !line(y + 0.008, y + 0.032)){
             continue;
         }
         if (ret){
@@ -378,42 +424,75 @@ bool learns_electric(const ImageViewRGB32& frame){
 }
 //  Bars at the top right, the one under the cursor yellow with a white arrow
 //  before it.
-bool lesson(const ImageViewRGB32& frame){
+std::optional<size_t> lesson_cursor(const ImageViewRGB32& frame){
+    constexpr double TOP = 0.099;
+    constexpr double STEP = 0.084;
     //  Over the bar with the hints, which hint_bar() does not see on a light floor.
-    if (share(frame, {0.120, 0.970, 0.440, 0.022}, [](const Shade& p){
+    //  Its words reach to 0.26 ("Which floor would you like to go to?").
+    if (share(frame, {0.300, 0.970, 0.440, 0.022}, [](const Shade& p){
             return p.least() >= 222;
         }) < 0.85
     ){
-        return false;
+        return std::nullopt;
     }
+    //  The arrow moves to and fro.
+    auto arrow = [&](double y){
+        for (double x = 0.602; x < 0.640; x += 0.006){
+            if (share(frame, {x, y - 0.006, 0.012, 0.012}, [](const Shade& p){
+                    return p.least() >= 185;
+                }) >= 0.60
+            ){
+                return true;
+            }
+        }
+        return false;
+    };
     for (double y = 0.098; y < 0.45; y += 0.008){
         if (share(frame, {0.680, y - 0.012, 0.230, 0.024}, [](const Shade& p){
                 return p.r >= 190 && p.g >= 185 && p.r - p.b >= 80 && p.g - p.b >= 80;
             }) >= 0.85
-            && share(frame, {0.608, y - 0.006, 0.012, 0.012}, [](const Shade& p){
-                return p.least() >= 185;
-            }) >= 0.60
+            && arrow(y)
         ){
-            return true;
+            return (size_t)std::max(0., std::round((y - TOP) / STEP));
         }
     }
-    return false;
+    return std::nullopt;
 }
 
 constexpr double CATCH_ROWS[] = {0.697, 0.780, 0.864, 0.947};
+//  The very first one: only "Get ready" is there to choose, and the others are
+//  gray. It is always on the grass of Route 1.
+bool first_catch(const ImageViewRGB32& frame){
+    for (size_t c = 1; c < 4; c++){
+        const double y = CATCH_ROWS[c] - 0.024;
+        if (share(frame, {0.035, y, 0.150, 0.048}, [](const Shade& p){
+                return p.least() >= 100 && p.least() <= 175 && p.most() - p.least() <= 55;
+            }) < 0.50
+            || share(frame, {0.215, y, 0.020, 0.048}, [](const Shade& p){
+                return p.g >= 150 && p.g - p.b >= 70;
+            }) < 0.60
+        ){
+            return false;
+        }
+    }
+    return true;
+}
 std::optional<size_t> catch_cursor(const ImageViewRGB32& frame){
     std::optional<size_t> ret;
     size_t ends = 0;
     for (size_t c = 0; c < 4; c++){
         const ImageFloatBox row{0.035, CATCH_ROWS[c] - 0.024, 0.150, 0.048};
         const double orange = share(frame, row, [](const Shade& p){
-            return p.r >= 200 && p.r - p.b >= 60 && p.r - p.g >= 15 && p.g >= 120;
+            return p.r >= 200 && p.r - p.b >= 90 && p.r - p.g >= 25 && p.g >= 120;
         });
         const double gray = share(frame, row, [](const Shade& p){
             return p.least() >= 130 && p.most() - p.least() <= 50;
         });
         if (orange >= 0.50 && !ret){
             ret = c;
+            if (c == 0 && first_catch(frame)){
+                return ret;
+            }
         }else if (gray < 0.60){
             return std::nullopt;
         }else{
@@ -423,6 +502,21 @@ std::optional<size_t> catch_cursor(const ImageViewRGB32& frame){
     //  The floor of a Pokemon Center has these colors too, but goes on to the
     //  right.
     return ends >= 2 ? ret : std::nullopt;
+}
+
+//  In the corner at the bottom left is a blue sign then, with a white arrow to the
+//  left: the way back to the menu.
+bool ball_in_hand(const ImageViewRGB32& frame){
+    auto blue = [](const Shade& p){
+        return p.b >= 160 && p.b - p.r >= 75 && p.b - p.g >= 45;
+    };
+    return share(frame, {0.002, 0.921, 0.044, 0.008}, blue) >= 0.75
+        && share(frame, {0.002, 0.961, 0.044, 0.008}, blue) >= 0.75
+        && share(frame, {0.027, 0.930, 0.003, 0.008}, blue) >= 0.50
+        && share(frame, {0.014, 0.938, 0.007, 0.014}, [](const Shade& p){
+            return p.b >= 220 && p.g >= 185 && p.r >= 150;
+        }) >= 0.60
+        && share(frame, {0.088, 0.915, 0.030, 0.060}, blue) < 0.20;
 }
 
 //  Nine white bars on the right, the one of the cursor red.
@@ -450,26 +544,166 @@ std::optional<size_t> language_cursor(const ImageViewRGB32& frame){
 
 //  A band across the picture with a card for each Pokemon of the party.
 bool experience_cards(const ImageViewRGB32& frame){
-    return share(frame, {0.010, 0.332, 0.980, 0.012}, is_white) >= 0.90
-        && share(frame, {0.010, 0.655, 0.980, 0.010}, is_white) >= 0.70
-        && share(frame, {0.010, 0.200, 0.980, 0.020}, is_white) < 0.50;
+    //  A band over the whole width, with a lighter strip at its top.
+    auto light = [](const Shade& p){
+        return p.least() >= 165;
+    };
+    return share(frame, {0.010, 0.328, 0.980, 0.018}, [](const Shade& p){
+            return p.least() >= 208;
+        }) >= 0.90
+        && share(frame, {0.010, 0.690, 0.980, 0.014}, light) >= 0.90
+        && share(frame, {0.010, 0.200, 0.980, 0.020}, light) < 0.50
+        && share(frame, {0.010, 0.760, 0.980, 0.014}, light) < 0.50;
+}
+//  Before that, how much experience a catch gives: a teal card in the middle.
+bool experience_of_catch(const ImageViewRGB32& frame){
+    auto teal = [](const Shade& p){
+        return p.r <= 100 && p.g >= 185 && p.b >= 145 && p.b <= 225;
+    };
+    return share(frame, {0.2610, 0.450, 0.0045, 0.150}, teal) >= 0.80
+        && share(frame, {0.7390, 0.450, 0.0045, 0.150}, teal) >= 0.80
+        && share(frame, {0.300, 0.450, 0.400, 0.150}, [](const Shade& p){
+            return p.r >= 115 && p.g >= 190 && p.b >= 170;
+        }) >= 0.60;
+}
+//  The partner at play: a berry on a light plate at the bottom right, and no bar
+//  with hints.
+bool partner_play(const ImageViewRGB32& frame){
+    return share(frame, {0.932, 0.870, 0.018, 0.034}, [](const Shade& p){
+            return p.r >= 190 && p.r - p.g >= 70 && p.b - p.g >= 10;
+        }) >= 0.60
+        && share(frame, {0.912, 0.868, 0.006, 0.030}, [](const Shade& p){
+            return p.least() >= 185;
+        }) >= 0.60
+        && share(frame, {0.932, 0.839, 0.018, 0.008}, [](const Shade& p){
+            return p.least() >= 185;
+        }) >= 0.60;
 }
 
 constexpr double MENU_ICONS[] = {0.170, 0.334, 0.497, 0.661, 0.825};
 bool main_menu(const ImageViewRGB32& frame){
-    //  The purple tile to save is never gray.
-    return share(frame, {0.795, 0.605, 0.060, 0.110}, [](const Shade& p){
+    //  The purple tile to save is never gray. (On a light floor nothing tells the bar
+    //  at the bottom from the floor.)
+    return share(frame, {0.020, 0.965, 0.560, 0.029}, [](const Shade& p){
+            return p.least() >= 222;
+        }) >= 0.70
+        && share(frame, {0.795, 0.605, 0.060, 0.110}, [](const Shade& p){
             return p.b > 110 && p.b - p.g > 45;
         }) >= 0.35;
 }
+//  The mean color of a small box.
+Shade mean_color(const ImageViewRGB32& frame, const ImageFloatBox& box){
+    Shade sum{0, 0, 0};
+    int dots = 0;
+    share(frame, box, [&](const Shade& p){
+        sum = Shade{sum.r + p.r, sum.g + p.g, sum.b + p.b};
+        dots++;
+        return true;
+    });
+    return Shade{sum.r / dots, sum.g / dots, sum.b / dots};
+}
+//  An icon is a white drawing on its color. That of the cursor is a drawing in its
+//  color on a light tile, so there the drawing is darker than the tile. What a new
+//  game has not yet is a white drawing without a color. (Not the line under the
+//  icon: that fades in and out.)
 std::optional<size_t> menu_cursor(const ImageViewRGB32& frame){
+    struct Icon{
+        //  From the middle of the icon.
+        double drawing_x, drawing_y;
+        double tile_x, tile_y;
+        //  Is the drawing red, orange, green, blue or purple?
+        bool (*color)(const Shade& p);
+    };
+    static constexpr Icon ICONS[] = {
+        {-0.024, 0.666, -0.040, 0.606, [](const Shade& p){ return p.r - std::max(p.g, p.b) >= 50; }},
+        { 0.016, 0.684, -0.040, 0.606, [](const Shade& p){ return p.r >= p.g && p.g - p.b >= 30; }},
+        { 0.028, 0.696, -0.040, 0.606, [](const Shade& p){ return p.g - std::max(p.r, p.b) >= 30; }},
+        { 0.008, 0.696, -0.020, 0.672, [](const Shade& p){ return p.b >= p.g && p.g - p.r >= 50; }},
+        {-0.024, 0.666, -0.032, 0.618, [](const Shade& p){ return p.b - std::max(p.r, p.g) >= 40; }},
+    };
     std::optional<size_t> ret;
     for (size_t c = 0; c < 5; c++){
-        const double orange = share(frame, {MENU_ICONS[c] - 0.045, 0.797, 0.090, 0.024}, [](const Shade& p){
-            return p.r >= 170 && p.r - p.b >= 80 && p.r - p.g >= 20;
-        });
-        if (orange >= 0.15){
-            if (ret){
+        const Icon& icon = ICONS[c];
+        const Shade drawing = mean_color(frame, {MENU_ICONS[c] + icon.drawing_x, icon.drawing_y, 0.010, 0.016});
+        const Shade tile = mean_color(frame, {MENU_ICONS[c] + icon.tile_x, icon.tile_y, 0.010, 0.016});
+        if (tile.most() < 195 || tile.least() - drawing.least() < 40 || !icon.color(drawing)){
+            continue;
+        }
+        if (ret){
+            return std::nullopt;
+        }
+        ret = c;
+    }
+    return ret;
+}
+
+//  The box at the top of the options, and of the page to choose a controller. It
+//  goes over from green into lilac. (The gears around it turn.)
+bool top_box(const ImageViewRGB32& frame){
+    return share(frame, {0.300, 0.040, 0.250, 0.015}, [](const Shade& p){
+            return p.g >= 200 && p.g - p.b >= 15 && p.g - p.r >= 10;
+        }) >= 0.80
+        && share(frame, {0.720, 0.150, 0.060, 0.020}, [](const Shade& p){
+            return p.b >= 200 && p.b - p.g >= 12 && p.b - p.r >= 12;
+        }) >= 0.80;
+}
+//  The options: eight white rows on a green page. That of the cursor is yellow.
+struct OptionsPage{
+    std::optional<size_t> cursor;
+    //  "Would you like to make these changes?"
+    bool asks = false;
+};
+std::optional<OptionsPage> options_page(const ImageViewRGB32& frame){
+    auto yellow = [](const Shade& p){
+        return p.r >= 200 && p.g >= 200 && p.g - p.b >= 60;
+    };
+    if (!top_box(frame)){
+        return std::nullopt;
+    }
+    OptionsPage ret;
+    size_t cursors = 0;
+    for (size_t c = 0; c < 8; c++){
+        //  Right of the words.
+        const ImageFloatBox row{0.690, 0.252 + 0.0833 * (double)c, 0.050, 0.024};
+        const double of_cursor = share(frame, row, yellow);
+        if (of_cursor >= 0.90){
+            ret.cursor = c;
+            cursors++;
+        }else if (of_cursor + share(frame, row, is_white) < 0.90){
+            return std::nullopt;
+        }
+    }
+    if (cursors != 1){
+        ret.cursor = std::nullopt;
+    }
+    ret.asks = share(frame, {0.900, 0.325, 0.030, 0.020}, is_white) >= 0.90
+        && share(frame, {0.900, 0.260, 0.030, 0.020}, [&](const Shade& p){ return is_white(p) || yellow(p); }) >= 0.90;
+    return ret;
+}
+
+//  "Save your progress" and "Back to your adventure", below the card of the
+//  player. The row of the cursor is yellow.
+std::optional<size_t> save_cursor(const ImageViewRGB32& frame){
+    if (share(frame, {0.340, 0.635, 0.350, 0.040}, is_white) < 0.90
+        || share(frame, {0.400, 0.965, 0.450, 0.024}, is_white) < 0.90
+        || share(frame, {0.300, 0.815, 0.400, 0.012}, is_white) >= 0.50
+    ){
+        return std::nullopt;
+    }
+    std::optional<size_t> ret;
+    for (size_t c = 0; c < 2; c++){
+        const double y = c == 0 ? 0.768 : 0.850;
+        //  Beside the words.
+        for (double x : {0.260, 0.620}){
+            const ImageFloatBox row{x, y, 0.120, 0.026};
+            if (share(frame, row, is_white) >= 0.90){
+                continue;
+            }
+            if (share(frame, row, [](const Shade& p){
+                    return p.r >= 200 && p.g >= 190 && p.r - p.b >= 60 && p.g - p.b >= 50;
+                }) < 0.90
+                || (ret && *ret != c)
+            ){
                 return std::nullopt;
             }
             ret = c;
@@ -516,9 +750,12 @@ const char* name_of(StoryShows shows){
     case StoryShows::MOVES:         return "the list of moves";
     case StoryShows::TARGETS:       return "the opponents to choose from";
     case StoryShows::CATCH_MENU:    return "a wild Pokemon";
+    case StoryShows::BALL:          return "a ball in the hand";
     case StoryShows::LEARN:         return "a move to learn";
     case StoryShows::LESSON:        return "the moves of a teacher";
     case StoryShows::MAIN_MENU:     return "the menu";
+    case StoryShows::SAVE_PAGE:     return "the page to save";
+    case StoryShows::OPTIONS:       return "the options";
     case StoryShows::PAGE:          return "a page of the menu";
     case StoryShows::KEYBOARD:      return "the keyboard";
     case StoryShows::LANGUAGES:     return "the languages of a new game";
@@ -532,18 +769,31 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
         return ret;
     }
     const ImageFloatBox all{0.01, 0.01, 0.98, 0.98};
-    if (share(frame, all, is_black) >= 0.985){
+    if (share(frame, all, is_black, 0.985) >= 0.985){
         ret.shows = StoryShows::BLACK;
-    }else if (share(frame, all, [](const Shade& p){ return p.least() >= 215; }) >= 0.95){
+    }else if (share(frame, all, [](const Shade& p){ return p.least() >= 215; }, 0.95) >= 0.95){
         ret.shows = StoryShows::WHITE;
     }else if (keyboard(frame) || white_keyboard(frame)){
         ret.shows = StoryShows::KEYBOARD;
     }else if (const std::optional<size_t> language = language_cursor(frame)){
         ret.shows = StoryShows::LANGUAGES;
         ret.cursor = language;
+    }else if (const std::optional<OptionsPage> options = options_page(frame)){
+        ret.shows = options->asks ? StoryShows::CHOICE : StoryShows::OPTIONS;
+        ret.cursor = options->asks ? std::nullopt : options->cursor;
+        ret.rows = 8;
+    }else if (top_box(frame)){
+        //  "Press a button on the controller you want to use."
+        ret.shows = StoryShows::TEXT;
+    }else if (const std::optional<size_t> answer = save_cursor(frame)){
+        ret.shows = StoryShows::SAVE_PAGE;
+        ret.cursor = answer;
+        ret.rows = 2;
     }else if (const std::optional<size_t> action = catch_cursor(frame); action && !battle_bar(frame)){
         ret.shows = StoryShows::CATCH_MENU;
         ret.cursor = action;
+    }else if (ball_in_hand(frame)){
+        ret.shows = StoryShows::BALL;
     }else if (battle_menu(frame)){
         ret.shows = StoryShows::BATTLE_MENU;
     }else if (second_battle_menu(frame)){
@@ -560,8 +810,9 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
         ret.rows = move_rows(frame, *move);
         ret.fighting = fighting_row(frame, ret.rows);
         ret.electric = electric_row(frame, ret.rows);
-    }else if (lesson(frame)){
+    }else if (const std::optional<size_t> row = lesson_cursor(frame)){
         ret.shows = StoryShows::LESSON;
+        ret.cursor = row;
     }else if (learn_page(frame)){
         ret.shows = StoryShows::LEARN;
         ret.rows = 5;
@@ -571,9 +822,16 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
         ret.shows = choice_box(frame) ? StoryShows::CHOICE : StoryShows::TEXT;
         ret.battle = bar;
         ret.experience = !bar && experience_cards(frame);
+    }else if (experience_of_catch(frame)){
+        ret.shows = StoryShows::TEXT;
+        ret.experience = true;
+    }else if (const std::optional<size_t> icon = main_menu(frame) ? menu_cursor(frame) : std::nullopt){
+        ret.shows = StoryShows::MAIN_MENU;
+        ret.cursor = icon;
     }else if (hint_bar(frame)){
         ret.shows = main_menu(frame) ? StoryShows::MAIN_MENU : StoryShows::PAGE;
-        ret.cursor = ret.shows == StoryShows::MAIN_MENU ? menu_cursor(frame) : std::nullopt;
+    }else if (partner_play(frame)){
+        ret.shows = StoryShows::PAGE;
     }
     return ret;
 }
@@ -592,7 +850,9 @@ std::optional<double> read_opponent_hp(const ImageViewRGB32& frame){
         return p.g >= 165 && p.b >= 80 && p.g - p.r >= 60;
     };
     if (share(frame, {0.8060, 0.070, 0.0045, 0.030}, teal) < 0.60
-        || share(frame, {0.9905, 0.060, 0.0045, 0.040}, teal) < 0.60
+        || std::max(
+            share(frame, {0.9868, 0.070, 0.0035, 0.030}, teal), share(frame, {0.9905, 0.060, 0.0045, 0.040}, teal)
+        ) < 0.60
         || share(frame, {0.8200, 0.1005, 0.1600, 0.0050}, teal) < 0.60
     ){
         return std::nullopt;
@@ -630,14 +890,17 @@ GroundPicture make_ground_picture(const ImageViewRGB32& frame){
     if (!frame){
         return ret;
     }
+    std::array<size_t, GroundPicture::WIDTH * DOTS> columns;
+    for (size_t c = 0; c < columns.size(); c++){
+        columns[c] = c * frame.width() / columns.size();
+    }
     for (size_t r = 0; r < GroundPicture::HEIGHT; r++){
         for (size_t c = 0; c < GroundPicture::WIDTH; c++){
             int sum = 0;
             for (size_t i = 0; i < DOTS; i++){
                 const size_t y = (r * DOTS + i) * frame.height() / (GroundPicture::HEIGHT * DOTS);
                 for (size_t j = 0; j < DOTS; j++){
-                    const size_t x = (c * DOTS + j) * frame.width() / (GroundPicture::WIDTH * DOTS);
-                    const Color pixel(frame.pixel(x, y));
+                    const Color pixel(frame.pixel(columns[c * DOTS + j], y));
                     sum += pixel.red() * 77 + pixel.green() * 150 + pixel.blue() * 29;
                 }
             }

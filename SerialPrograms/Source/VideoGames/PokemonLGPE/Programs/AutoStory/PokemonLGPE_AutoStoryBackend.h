@@ -50,9 +50,9 @@ public:
     virtual void steer(double degrees, double tilt) = 0;
     virtual void let_go() = 0;
 
-    //  Whether the wild Pokemon of the catch menu is one of these ("oddish").
-    //  It reads the name at the top right.
-    virtual bool wild_is_one_of(const std::vector<std::string>& slugs) = 0;
+    //  The wild Pokemon of the catch menu ("oddish"), by the name at the top
+    //  right. "": it could not be read.
+    virtual std::string wild_name() = 0;
 
     //  Types on the keyboard of the console, which is open, and closes it.
     virtual StoryResult type_name(const std::string& name) = 0;

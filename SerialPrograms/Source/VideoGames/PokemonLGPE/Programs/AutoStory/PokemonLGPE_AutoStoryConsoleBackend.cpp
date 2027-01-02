@@ -198,7 +198,7 @@ const std::vector<OCR::TextColorRange> WILD_NAME_COLORS{
 
 }   //  namespace
 
-bool LgpeConsoleBackend::wild_is_one_of(const std::vector<std::string>& slugs){
+std::string LgpeConsoleBackend::wild_name(){
     for (size_t c = 0; c < 3; c++){
         const VideoSnapshot frame = read_frame();
         if (frame){
@@ -209,13 +209,13 @@ bool LgpeConsoleBackend::wild_is_one_of(const std::vector<std::string>& slugs){
             if (!result.results.empty()){
                 const std::string& name = result.results.begin()->second.token;
                 log_detail("Auto Story: a wild " + name);
-                return std::find(slugs.begin(), slugs.end(), name) != slugs.end();
+                return name;
             }
         }
         m_context.wait_for(300ms);
     }
     log_detail("Auto Story: the name of the wild Pokemon could not be read");
-    return false;
+    return "";
 }
 
 

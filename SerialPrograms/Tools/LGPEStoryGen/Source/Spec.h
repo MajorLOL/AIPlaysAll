@@ -28,10 +28,20 @@ struct Stretch{
     //  and the places between the two are put together from both.
     double right = 0;
     double up = 0;
+
+    //  Without seconds (0, 0) it is the end of a walk that nobody went: so far
+    //  straight on, on ground that is seen from the places before it.
+    bool has_pictures() const{ return from > 0 || to > 0; }
+};
+//  The seconds in which an arrow on the floor moved the player.
+struct Slide{
+    double from;
+    double to;
 };
 struct WalkSource{
     const char* name;
     std::vector<Stretch> seconds;
+    std::vector<Slide> slides = {};
 };
 extern const std::vector<WalkSource> WALK_SOURCES;
 
@@ -51,7 +61,7 @@ struct Step{
     //  CATCH: the names. WALK and SCENE: "fighting" where a move of that type is
     //  the best start of a battle.
     std::string text = "";
-    //  CATCH and TRAIN.
+    //  CATCH and TRAIN. LIFT: the row of the floor, from 0.
     int count = 0;
 };
 struct Segment{

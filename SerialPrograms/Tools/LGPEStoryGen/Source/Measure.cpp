@@ -45,6 +45,13 @@ std::vector<MeasuredWalk> read_walks(const std::string& path){
         ){
             throw std::runtime_error("Not a place: " + line.substr(0, 40));
         }
+        std::string more;
+        if (fields >> more){
+            if (more != "slide"){
+                throw std::runtime_error("Not a place: " + line);
+            }
+            place.slide = true;
+        }
         ret.back().places.push_back(place);
     }
     return ret;
@@ -54,11 +61,12 @@ void write_walks(const std::string& path, const std::vector<MeasuredWalk>& walks
     out << "//  The walks of the Let's Go AutoStory, written by \"lgpe_storygen measure\": the\r\n"
            "//  places along each (hundredths of a tile to the right and up, seen from its\r\n"
            "//  first), and the brightness of the ground around them (GroundView). No picture\r\n"
-           "//  of the game. How they were made: ../README.md.\r\n";
+           "//  of the game. \"slide\": from there to the next place the floor moves the player.\r\n"
+           "//  How they were made: ../README.md.\r\n";
     for (const MeasuredWalk& walk : walks){
         out << "\r\nwalk " << walk.name << "\r\n";
         for (const Place& place : walk.places){
-            out << place.x << " " << place.y << " " << place.view << "\r\n";
+            out << place.x << " " << place.y << " " << place.view << (place.slide ? " slide" : "") << "\r\n";
         }
     }
     if (!out){
@@ -126,17 +134,22 @@ struct Speed{
 }
 
 MeasuredWalk measure(
-    const std::string& name, Frames& frames,
-    const std::vector<Stretch>& seconds,
+    const WalkSource& source, Frames& frames,
     std::vector<std::string>& report
 ){
+    const std::string name = source.name;
+    const std::vector<Stretch>& seconds = source.seconds;
     struct Picture{
         size_t index;
         size_t stretch;
         double second;
     };
     std::vector<Picture> pictures;
-    for (size_t s = 0; s < seconds.size(); s++){
+    size_t stretches = seconds.size();
+    while (stretches > 0 && !seconds[stretches - 1].has_pictures()){
+        stretches--;
+    }
+    for (size_t s = 0; s < stretches; s++){
         //  From a later second to an earlier one: the same way back.
         const double from = seconds[s].from;
         const double to = seconds[s].to;
@@ -325,6 +338,38 @@ MeasuredWalk measure(
         places.emplace_back(last);
     }
 
+    //  A place where each slide begins and ends, instead of those close to it.
+    std::vector<bool> slides(pictures.size(), false);
+    for (const Slide& slide : source.slides){
+        size_t from = 0;
+        size_t to = 0;
+        for (size_t k = 0; k < pictures.size(); k++){
+            const double real = frames.second(pictures[k].index);
+            if (at[k] && std::abs(real - slide.from) < std::abs(frames.second(pictures[from].index) - slide.from)){
+                from = k;
+            }
+            if (at[k] && std::abs(real - slide.to) < std::abs(frames.second(pictures[to].index) - slide.to)){
+                to = k;
+            }
+        }
+        if (from >= to){
+            throw std::runtime_error(name + ": no pictures of a slide.");
+        }
+        for (const size_t k : {from, to}){
+            std::erase_if(places, [&](size_t other){
+                return other != 0 && other != from && !slides[other] && (*at[other] - *at[k]).length() < APART * 0.5
+                    && std::abs(second(other) - second(k)) < 1;
+            });
+            if (std::find(places.begin(), places.end(), k) == places.end()){
+                places.emplace_back(k);
+            }
+        }
+        std::sort(places.begin(), places.end());
+        for (size_t k = from; k < to; k++){
+            slides[k] = true;
+        }
+    }
+
     MeasuredWalk ret;
     ret.name = name;
     for (size_t p = 0; p < places.size(); p++){
@@ -349,8 +394,26 @@ MeasuredWalk measure(
         }
         ret.places.push_back({
             (int)std::lround(at[k]->x * 100), (int)std::lround(at[k]->y * 100),
-            view(k).to_text()
+            view(k).to_text(), slides[k]
         });
+    }
+
+    //  The end of which there is no picture.
+    for (size_t s = stretches; s < seconds.size(); s++){
+        const GroundPoint from = {ret.places.back().x / 100., ret.places.back().y / 100.};
+        const GroundPoint way = {seconds[s].right, seconds[s].up};
+        const size_t parts = std::max<size_t>(1, (size_t)std::ceil(way.length() / APART));
+        for (size_t c = 1; c <= parts; c++){
+            const GroundPoint here = from + way * ((double)c / (double)parts);
+            std::vector<std::pair<GroundPoint, const GroundView*>> near_places;
+            for (size_t i = places.size() < 8 ? 0 : places.size() - 8; i < places.size(); i++){
+                near_places.emplace_back(*at[places[i]] - here, &view(places[i]));
+            }
+            ret.places.push_back({
+                (int)std::lround(here.x * 100), (int)std::lround(here.y * 100),
+                GroundView::put_together(std::move(near_places)).to_text()
+            });
+        }
     }
 
     //  Where the player went somewhere and came back (to an item, or the wrong
