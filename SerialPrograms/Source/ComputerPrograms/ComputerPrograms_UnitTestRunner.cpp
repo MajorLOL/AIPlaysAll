@@ -75,6 +75,7 @@
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
+#include "AIPlaysAll/AIPlaysAll_ErrorHelp.h"
 #include "AIPlaysAll/AIPlaysAll_GraphicsWatch.h"
 #include "AIPlaysAll/AIPlaysAll_WiredFallback.h"
 #include "AIPlaysAll/AIPlaysAll_LetGo.h"
@@ -325,6 +326,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::LegendsArceus::add_tests_LASeedFinder(ret);
     AIPlaysAll::SwitchBoxes::add_tests_SwitchBoxes(ret);
     AIPlaysAll::add_tests_ButtonWatch(ret);
+    AIPlaysAll::add_tests_ErrorHelp(ret);
     AIPlaysAll::add_tests_GraphicsWatch(ret);
     AIPlaysAll::add_tests_WiredFallback(ret);
     AIPlaysAll::add_tests_LetGo(ret);

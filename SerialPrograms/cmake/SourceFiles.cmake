@@ -2039,6 +2039,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_FastJpeg_x64_AVX2.h
     Source/AIPlaysAll/AIPlaysAll_Embed.cpp
     Source/AIPlaysAll/AIPlaysAll_Embed.h
+    Source/AIPlaysAll/AIPlaysAll_ErrorHelp.cpp
+    Source/AIPlaysAll/AIPlaysAll_ErrorHelp.h
+    Source/AIPlaysAll/AIPlaysAll_ErrorPictures.cpp
+    Source/AIPlaysAll/AIPlaysAll_ErrorPictures.h
     Source/AIPlaysAll/AIPlaysAll_HardwareOverview.cpp
     Source/AIPlaysAll/AIPlaysAll_HardwareOverview.h
     Source/AIPlaysAll/AIPlaysAll_Host.cpp

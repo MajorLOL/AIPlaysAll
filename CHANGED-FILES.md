@@ -1141,6 +1141,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::GraphicsWatch`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Help after an error, in plain words (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ErrorHelp.cpp`, `AIPlaysAll_ErrorHelp.h`, `AIPlaysAll_ErrorPictures.cpp`, `AIPlaysAll_ErrorPictures.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_PcAlert.cpp`, `AIPlaysAll_Discord.cpp`, `AIPlaysAll_TestLog.cpp`
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::note_failure()`), `SerialPrograms/Source/CommonFramework/Notifications/ProgramNotifications.cpp` (*What you can do*)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/error-help.json`; D `console-refuses-board.json`, `error-card-emulator.json`, `error-card-sound-port.json`, `frlg-rng-dec26.json` and `graphics-card.json` there (their texts are in the help now)
+- M `.github/scripts/check_translations.py` (`tr_later()`), `docs/QUICKSTART.md`, `docs/HARDWARE-TESTS.md`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A board that comes loose from the computer in the middle of a run (26 December 2026)
 
 - M `SerialPrograms/Source/Controllers/ControllerConnection.h`, `PABotBase2/PABotBase2_Connection.cpp` (`button_progress()`), `PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`
