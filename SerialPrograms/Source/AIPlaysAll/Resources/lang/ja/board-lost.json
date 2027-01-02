@@ -1,5 +1,4 @@
 {
  "Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.": "マイコンボード（%1）がこのPCにもう一度接続されると、最後のセーブから自動で再開します。再開させたくないときは、このメッセージを閉じてください。",
- "The USB cable between the board and this computer came loose, or the board restarted. Check that cable: straight into the computer is better than into a hub.": "マイコンボードとこのPCをつなぐUSBケーブルが外れたか、マイコンボードが再起動しました。ケーブルを確認してください。ハブを使わず、PCに直接接続するほうが安定します。",
  "Press Start when the light Board is green again.": "「ボード」のランプがまた緑になったら、「開始」を押してください。"
 }

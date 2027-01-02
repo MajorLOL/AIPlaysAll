@@ -54,8 +54,18 @@ int wrap(int pos){
     return (pos % REEL_LENGTH + REEL_LENGTH) % REEL_LENGTH;
 }
 
+//  One color of a cell. FireRed has three icons of its own.
+float signature(bool firered, int row, int icon, int third, int column, int channel){
+    for (int i = 0; firered && i < 3; i++){
+        if (icon == FIRERED_ICONS[i]){
+            return FIRERED_SIGNATURES[row][i][third][column][channel];
+        }
+    }
+    return SIGNATURES[row][icon][third][column][channel];
+}
+
 //  The reels in GBA pixels, drawn with a color gain and some noise as of a capture card.
-void draw_reels(ImageRGB32& image, const std::array<int, 3>& states, std::minstd_rand& rng){
+void draw_reels(ImageRGB32& image, const std::array<int, 3>& states, std::minstd_rand& rng, bool firered){
     const double gain[3] = {0.94, 1.0, 0.9};
     for (int reel = 0; reel < 3; reel++){
         const int pos = slot_state_pos(states[reel]);
@@ -67,7 +77,7 @@ void draw_reels(ImageRGB32& image, const std::array<int, 3>& states, std::minstd
                 uint32_t pixel = 0xff;
                 for (int channel = 0; channel < 3; channel++){
                     const double noise = (double)(rng() % 7) - 3;
-                    const double value = SIGNATURES[row][icon][q % 3][column][channel] * gain[channel] + noise;
+                    const double value = signature(firered, row, icon, q % 3, column, channel) * gain[channel] + noise;
                     pixel = (pixel << 8) | (uint32_t)std::clamp(value, 0., 255.);
                 }
                 const size_t left = (size_t)(64 + 40 * reel + CELL * column);
@@ -293,12 +303,13 @@ public:
     static constexpr double GAME_FPS = 60.0059;
     static constexpr double VIDEO_FPS = 59.94;
 
-    SimulatedIO(Logger& logger, double video_delay, double input_delay, bool game_rng = false)
+    SimulatedIO(Logger& logger, double video_delay, double input_delay, bool firered = false, bool game_rng = false)
         : m_logger(logger)
         , m_machine(12345, game_rng)
         , m_noise(1)
         , m_video_delay(video_delay)
         , m_input_delay(input_delay)
+        , m_firered(firered)
         , m_image(240, 160)
         , m_view(m_image)
     {
@@ -313,7 +324,7 @@ public:
         const double t = (double)m_video_frame / VIDEO_FPS;
         m_now = std::max(m_now, t);
         run_game(t - m_video_delay);
-        draw_reels(m_image, m_machine.states(), m_noise);
+        draw_reels(m_image, m_machine.states(), m_noise, m_firered);
         return t;
     }
     virtual const ImageViewRGB32& game() const override{ return m_view; }
@@ -373,6 +384,7 @@ private:
     std::minstd_rand m_noise;
     const double m_video_delay;
     const double m_input_delay;
+    const bool m_firered;
     ImageRGB32 m_image;
     ImageViewRGB32 m_view;
     std::vector<Press> m_presses;
@@ -388,15 +400,16 @@ private:
 
 class Test_SlotReelReader : public UnitTest{
 public:
-    Test_SlotReelReader()
-        : UnitTest("PokemonFRLG::SlotReelReader - every reel state")
+    Test_SlotReelReader(std::string name, bool firered)
+        : UnitTest("PokemonFRLG::SlotReelReader - every reel state, " + std::move(name))
+        , m_firered(firered)
     {}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         SlotReelReader reader;
         ImageRGB32 image(240, 160);
         std::minstd_rand rng(1);
         for (int state = 0; state < NUM_STATES; state++){
-            draw_reels(image, {state, state, state}, rng);
+            draw_reels(image, {state, state, state}, rng, m_firered);
             for (int reel = 0; reel < 3; reel++){
                 const SlotReelReader::Scores scores = reader.scores(image, reel);
                 //  Reels 2 and 3 repeat short runs of icons: the state must be among the candidates.
@@ -411,20 +424,24 @@ public:
         }
         return true;
     }
+
+private:
+    const bool m_firered;
 };
 
 
 class Test_SlotSession : public UnitTest{
 public:
     //  Delays in seconds. offset_ms: the press offset to start with (right is minus the two delays).
-    Test_SlotSession(std::string name, double video_delay, double input_delay, int offset_ms)
+    Test_SlotSession(std::string name, double video_delay, double input_delay, int offset_ms, bool firered = false)
         : UnitTest("PokemonFRLG::SlotMachineSession - " + std::move(name))
         , m_video_delay(video_delay)
         , m_input_delay(input_delay)
         , m_offset_ms(offset_ms)
+        , m_firered(firered)
     {}
     virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
-        SimulatedIO io(logger, m_video_delay, m_input_delay);
+        SimulatedIO io(logger, m_video_delay, m_input_delay, m_firered);
         SlotReelReader reader;
         SlotConfig config;
         config.num_spins = 150;
@@ -465,6 +482,7 @@ private:
     const double m_video_delay;
     const double m_input_delay;
     const int m_offset_ms;
+    const bool m_firered;
 };
 
 
@@ -517,8 +535,10 @@ public:
 
 
 void add_tests_SlotMachine(UnitTestDatabase& database){
-    database.add<Test_SlotReelReader>();
+    database.add<Test_SlotReelReader>("LeafGreen", false);
+    database.add<Test_SlotReelReader>("FireRed", true);
     database.add<Test_SlotSession>("150 spins, the default offset right", 0.070, 0.030, -100);
+    database.add<Test_SlotSession>("150 spins, FireRed", 0.070, 0.030, -100, true);
     database.add<Test_SlotSession>("150 spins, a slow capture card", 0.150, 0.040, -100);
     database.add<Test_SlotSession>("150 spins, an offset a turn of the reels too high", 0.070, 0.030, 950);
     database.add<Test_SlotPressOffset>();

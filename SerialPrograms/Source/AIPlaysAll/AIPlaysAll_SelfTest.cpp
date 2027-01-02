@@ -10,6 +10,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <future>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -53,6 +54,7 @@
 #include <QTcpSocket>
 #include <QTextEdit>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QTimer>
 #include <QToolTip>
 #include <QUrl>
@@ -72,7 +74,9 @@
 #include "Common/Cpp/Options/BatchOption.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/GroupOption.h"
+#include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Qt/Options/ConfigWidget.h"
+#include "Common/Qt/Redispatch.h"
 #include "CommonFramework/AudioPipeline/AudioOption.h"
 #include "CommonFramework/AudioPipeline/Sources/AudioSource_Device.h"
 #include "CommonFramework/Options/DeviceDropdownAliases.h"
@@ -92,6 +96,7 @@
 #include "CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayOption.h"
 #include "CommonFramework/VideoPipeline/VideoOverlaySession.h"
+#include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonFramework/VideoPipeline/VideoSession.h"
 #include "CommonFramework/VideoPipeline/VideoSource.h"
 #include "CommonFramework/VideoPipeline/VideoSourceDescriptor.h"
@@ -4318,6 +4323,116 @@ int check_video_display(Logger& logger){
 
     logger.log(
         "Video display test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  A program that is closed while its video is being opened again. The watchdog
+//  does that on a thread of its own when no picture comes in, and a capture card
+//  is closed and opened on the thread of the interface (the CameraWidgetQt6 files),
+//  which is busy closing the program. Until 2 January 2027 the one waited for the
+//  other, and the window stood still for good. This card waits 10 seconds at most,
+//  and tells when nobody came.
+struct ClosingCard{
+    std::atomic<bool> waiting{false};
+    std::atomic<bool> nobody_came{false};
+    std::atomic<int> opened{0};
+    std::atomic<int> closed{0};
+
+    void ask_interface(){
+        if (QThread::currentThread() == QCoreApplication::instance()->thread()){
+            return;
+        }
+        //  (On a thread of its own, so that this one can give up.)
+        std::shared_ptr<std::promise<void>> came = std::make_shared<std::promise<void>>();
+        std::future<void> wait = came->get_future();
+        std::thread([came]{
+            run_on_main_thread_and_wait([came]{ came->set_value(); });
+        }).detach();
+        waiting.store(true);
+        if (wait.wait_for(std::chrono::seconds(10)) != std::future_status::ready){
+            nobody_came.store(true);
+        }
+    }
+};
+class ClosingVideoSource : public VideoSource{
+public:
+    ClosingVideoSource(Logger& logger, ClosingCard& card)
+        : VideoSource(logger, true)
+        , m_card(card)
+    {
+        m_card.ask_interface();
+        m_card.opened++;
+    }
+    virtual ~ClosingVideoSource(){
+        m_card.ask_interface();
+        m_card.closed++;
+    }
+    virtual Resolution current_resolution() const override{ return Resolution(1280, 720); }
+    virtual VideoFormat current_format() const override{ return VideoFormat::OTHER; }
+    virtual FramesPerSecond current_fps() const override{ return 60; }
+    virtual const VideoFormatSet& supported_formats() const override{ return m_formats; }
+    virtual VideoSnapshot snapshot_latest_blocking() override{ return VideoSnapshot(); }
+    virtual VideoSnapshot snapshot_recent_nonblocking(WallClock) override{ return VideoSnapshot(); }
+    virtual QWidget* make_display_QtWidget(QWidget* parent) override{ return new QWidget(parent); }
+private:
+    ClosingCard& m_card;
+    VideoFormatSet m_formats;
+};
+class ClosingVideoDescriptor : public VideoSourceDescriptor{
+public:
+    ClosingVideoDescriptor(ClosingCard& card)
+        : VideoSourceDescriptor(VideoSourceType::VideoPlayback)
+        , m_card(card)
+    {}
+    virtual bool operator==(const VideoSourceDescriptor& x) const override{ return this == &x; }
+    virtual std::string display_name() const override{ return "Closing"; }
+    virtual JsonValue to_json() const override{ return JsonValue(); }
+    virtual std::unique_ptr<VideoSource> make_VideoSource(
+        Logger& logger, Resolution, VideoFormat, FramesPerSecond
+    ) const override{
+        return std::make_unique<ClosingVideoSource>(logger, m_card);
+    }
+private:
+    ClosingCard& m_card;
+};
+int check_video_close(Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const char* what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log(std::string("Video close test: FAILED: ") + what, COLOR_RED);
+        }
+    };
+
+    SimpleIntegerOption<uint8_t>& seconds = GlobalSettings::instance().VIDEO_PIPELINE->AUTO_RESET_SECONDS;
+    const uint8_t seconds_before = seconds;
+    seconds.set(1);
+
+    ClosingCard card;
+    {
+        VideoSourceOption option;
+        option.set_descriptor(std::make_shared<const ClosingVideoDescriptor>(card));
+        VideoSession session(logger, option);
+        check(card.opened == 1 && !card.waiting, "the video is opened at once");
+        //  No picture comes, so the watchdog opens it again after a second.
+        //  Nothing here handles events: the interface is busy.
+        for (int c = 0; c < 1000 && !card.waiting; c++){
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        check(card.waiting, "without a picture it is opened again");
+    }
+    check(!card.nobody_came, "closing the program meanwhile does not make the window stand still");
+    check(card.opened == 2 && card.closed == 2, "and no video stays open");
+
+    seconds.set(seconds_before);
+
+    logger.log(
+        "Video close test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;
@@ -12081,6 +12196,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_shiny_clip(logger);
         failed += check_known_video_colors(logger);
         failed += check_video_display(logger);
+        failed += check_video_close(logger);
         failed += check_history_frames(logger);
         failed += check_frame_conversion(logger);
         failed += check_periodic_runner(logger);

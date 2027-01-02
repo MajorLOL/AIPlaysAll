@@ -22,7 +22,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/PersistentSettings.h"
 #include "AIPlaysAll_3DS.h"
-#include "AIPlaysAll_3DSHzMod.h"
+#include "AIPlaysAll_3DSChiruno.h"
 #include "AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll_3DSMemory.h"
 #include "AIPlaysAll_Language.h"
@@ -142,31 +142,22 @@ bool check_vita(const QString& host, const QString& token, QString& message){
     return true;
 }
 
-//  HzMod or ChirunoMod, on the same port: which one it is shows in its pictures.
-bool check_hzmod(const QString& host, QString& message){
-    const std::unique_ptr<ThreeDS::Stream> stream = ThreeDS::make_wifi_stream(host, 50, true);
-    stream->start();
-    QElapsedTimer timer;
-    timer.start();
-    bool came = false;
-    while (!came && timer.elapsed() < 15000){
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        //  (Until it is known whether the lower screen comes too.)
-        came = stream->top_only() || !stream->latest().bottom.isNull();
-    }
-    const bool top_only = stream->top_only();
-    stream->stop();
-    if (!came){
+//  ChirunoMod, or another program for the picture on its port: which one it is shows
+//  in its pictures. False: nothing has that port.
+bool find_chiruno(const QString& host, bool& ok, QString& message){
+    const ThreeDS::ChirunoTest test = ThreeDS::test_chiruno(host, WAIT_MS, 20000);
+    ok = test == ThreeDS::ChirunoTest::PICTURES;
+    if (ok){
+        message = tr_ui("ChirunoMod answers on the 3DS, and its pictures come in. The program Connect the 3DS checks the buttons.");
+    }else{
         message = tr_ui("A program for the picture answers on the 3DS at %1, but no picture came.").arg(host) + lines({
+            "Is the Rosalina menu still open on the 3DS? Close it with B: no picture comes while it is open.",
             "Close other 3DS viewers: the 3DS sends its picture to one program only.",
-            "Start the program for the picture again (step 3), and keep the 3DS awake.",
+            "Does the light of the 3DS keep flashing yellow and purple? Then ChirunoMod hangs: turn the 3DS off and on, and start it again (step 3).",
+            "Is it another program than ChirunoMod? Start ChirunoMod instead (step 3), and keep the 3DS awake.",
         });
-        return false;
     }
-    message = top_only
-        ? tr_ui("HzMod answers on the 3DS, but it sends only the top screen. The shiny hunts need both: start ChirunoMod instead (step 3).")
-        : tr_ui("ChirunoMod answers on the 3DS, and its pictures come in. The program Connect the 3DS checks the buttons.");
-    return true;
+    return test != ThreeDS::ChirunoTest::NO_ANSWER;
 }
 
 bool check_3ds(const QString& host, QString& message){
@@ -191,8 +182,9 @@ bool check_3ds(const QString& host, QString& message){
         message = tr_ui("NTR-HR answers on the 3DS. The program Connect the 3DS checks the buttons and the pictures.");
         return true;
     }
-    if (answers(ThreeDS::HZMOD_PORT)){
-        return check_hzmod(host, message);
+    bool chiruno = false;
+    if (find_chiruno(host, chiruno, message)){
+        return chiruno;
     }
     //  The RNG programs of Ultra Sun and Ultra Moon need only Luma3DS itself.
     if (answers(ThreeDS::DEBUGGER_PORT)){
@@ -200,7 +192,7 @@ bool check_3ds(const QString& host, QString& message){
         return true;
     }
     message = tr_ui("No answer from the 3DS at %1.").arg(host) + lines({
-        "Start the program for the picture (step 3): after a restart of the 3DS it is off.",
+        "Start the program for the picture (step 3): after a restart of the 3DS it is off. Does the light of the 3DS keep flashing yellow and purple? Then turn the 3DS off and on first.",
         "Check the address: it is at the top right of the Rosalina menu while InputRedirection is on.",
         "Only for Shiny RNG and Trainer ID RNG? Those need no picture: go on, the address is kept.",
         "Keep the 3DS awake, with its Wi-Fi on, near the router.",
@@ -439,16 +431,16 @@ int net_consoles_self_test(QStringList& report){
             );
         }
     }
-    for (ThreeDS::HzKind kind : {ThreeDS::HzKind::HZMOD, ThreeDS::HzKind::CHIRUNOMOD}){
-        const ThreeDS::MadeUpHzMod console(kind);
+    {
+        const ThreeDS::MadeUpChiruno console;
         if (console.listening()){
-            const bool hzmod = kind == ThreeDS::HzKind::HZMOD;
-            //  (Asked first: the line below has its message. Only the one of HzMod names it, in every language.)
-            const bool answers = check_net_console("3ds", "127.0.0.1", "", message);
-            check(
-                answers && message.contains("ChirunoMod") && message.contains("HzMod") == hzmod,
-                "an older 3DS with " + QString(hzmod ? "HzMod" : "ChirunoMod") + " (" + message + ")"
-            );
+            //  (Asked first: the line below has its message.)
+            bool answers = check_net_console("3ds", "127.0.0.1", "", message);
+            check(answers && message.contains("ChirunoMod"), "an older 3DS with ChirunoMod (" + message + ")");
+            //  A connection that is over too soon makes it hang.
+            check(!console.hangs() && console.connections() == 1, "the test takes one connection (" + QString::number(console.connections()) + ")");
+            answers = check_net_console("3ds", "127.0.0.1", "", message);
+            check(answers && !console.hangs() && console.connections() == 2, "and it can be done again (" + message + ")");
         }
     }
     check(!check_net_console("vita", "192.168.1.80", "xyz", message) && message.contains("64"), "a token that is not one is refused before the Vita is asked");

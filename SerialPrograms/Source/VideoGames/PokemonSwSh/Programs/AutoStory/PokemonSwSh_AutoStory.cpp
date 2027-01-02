@@ -28,6 +28,7 @@
 #include "PokemonSwSh_AutoStory.h"
 #include "PokemonSwSh_AutoStoryConsoleBackend.h"
 #include "PokemonSwSh_AutoStoryMenus.h"
+#include "PokemonSwSh_AutoStoryPlaces.h"
 #include "PokemonSwSh_AutoStoryPlan.h"
 
 namespace PokemonAutomation{
@@ -43,7 +44,8 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         STRING_POKEMON + " SwSh", "Auto Story",
         "Programs/PokemonSwSh/AutoStory.html",
         "Play the story of Pokemon Sword or Shield, from a new game through the fifth badge (checkpoints 00.00 through 08.04), with Sobble. "
-        "From 01.20 on, after the first trip to the Wild Area, it needs the expansion The Crown Tundra, and at two places you play a part yourself. "
+        "From 01.20 on, after the first trip to the Wild Area, it needs the expansion The Crown Tundra, and after 01.25 you play a part yourself. "
+        "Where nobody has a route it looks for the way itself, so a first run takes long. "
         "The program saves after every checkpoint and sets the start below to the next one, and a failure goes back to that save. "
         "Checkpoint 00.00 starts a new game from the HOME screen: the game on the first tile, and a user without a save of it. "
         "A game that is running gets closed without saving. "
@@ -199,6 +201,19 @@ std::string failure_for_people(const CheckpointFailure& failure, const StoryChec
     return std::format("{}: {}", failure.checkpoint_id, failure.failure);
 }
 
+//  What the player can do about a failure that means the same each time. Empty:
+//  nothing is known.
+std::string advice_after(const CheckpointFailure& failure){
+    const std::string& id = failure.checkpoint_id;
+    const std::string& code = failure.failure.code;
+    if ((id == "06.11" || id == "06.12" || id == "06.13") && code == "ball_menu_not_open"){
+        return
+            " If there is no Poke Ball left: leave the Gym mission, buy at least 15 Poke Balls, save at the door of Motostoke Stadium, "
+            "set the start checkpoint to 06.10 and press Start.";
+    }
+    return "";
+}
+
 //  With a picture of where it went wrong, and then to HOME.
 [[noreturn]] void stop_with_error(ConsoleHandle& console, ProControllerContext& context, std::string message){
     context.wait_for_all_requests();
@@ -238,7 +253,6 @@ AutoStory::AutoStory()
     : RANGE("Checkpoints", checkpoint_database())
     , OWN_PARTS(
         "<b>What you play yourself:</b><br>After 01.25: Dynamax Adventures in the Max Lair, until you have three Pokemon of level 65. "
-        "After 07.09: from Hammerlocke's gate to the Pokemon Center of Stow-on-Side. "
         "The program stops there and says what to do. When that is done, press Start again. "
         "From 01.20 on the game needs the expansion The Crown Tundra."
     )
@@ -362,7 +376,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     if (const std::string missing = RANGE.missing_checkpoint(); !missing.empty()){
         throw UserSetupError(console, std::format("There is no checkpoint {}. Choose the start and end checkpoints again.", missing));
     }
-    const size_t first = RANGE.start_index();
+    size_t first = RANGE.start_index();
     if (RANGE.end_index() >= checkpoints.size() || first > RANGE.end_index()){
         throw UserSetupError(console, "The start checkpoint must not come after the end checkpoint.");
     }
@@ -493,6 +507,33 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             }
         }
 
+        //  The settings of an older version can start after a part that was the
+        //  player's then. Saving there would lose the good save.
+        std::string place;
+        const std::string chosen = checkpoints[first].id;
+        const std::string fits = story_start_by_place(chosen, [&]{
+            place = look_at_story_place(backend);
+            if (!is_story_place(place)){
+                env.log(std::format("It cannot be read where the player is, so it is not checked that {} starts here.", chosen), COLOR_ORANGE);
+            }
+            return place;
+        });
+        if (fits.empty()){
+            throw UserSetupError(console, std::format(
+                "The start checkpoint is {}, but the player is in {}. Choose the checkpoint that starts there, or go to where {} starts.",
+                chosen, place, chosen
+            ));
+        }
+        if (fits != chosen){
+            first = index_of(fits);
+            env.log(std::format("The player is in {}, so the run starts at {} instead of {}.", place, fits, chosen), COLOR_ORANGE);
+            if (save_at){
+                save_at = first;
+            }
+            RANGE.START_CHECKPOINT.set_by_index(first);
+            request_panel_settings_save();
+        }
+
         std::set<size_t> rescued;
         //  Runs the checkpoints from "from" through "to". Returns the failure.
         auto play = [&](size_t from, size_t to, StoryGame& with){
@@ -515,13 +556,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 what = failed_step + " (and there was no save to go back to)";
             }
             env.log("Auto Story: " + what, COLOR_RED);
+            const std::string advice = advice_after(*failure);
 
             //  Only from a save right before it, and a step that failed.
             const bool can_rescue =
                 ai_rescue && save_at == failed && failure->event_index && !failure->failure.repeats &&
                 rescued.size() < RESCUE_COUNT && !rescued.contains(failed);
             if (!can_rescue){
-                stop_with_error(console, context, "Auto Story stopped at " + what);
+                stop_with_error(console, context, "Auto Story stopped at " + what + advice);
             }
             rescued.insert(failed);
             stats.rescues++;
@@ -537,7 +579,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             );
             if (!rescue.reached || rescue.actions == 0 || confirm_story_control(backend)){
                 backend.log(std::format("The AI did not get past {}: {}", checkpoints[failed].id, rescue.note));
-                stop_with_error(console, context, "Auto Story stopped at " + what);
+                stop_with_error(console, context, "Auto Story stopped at " + what + advice);
             }
 
             //  The AI can be wrong, and a save in the wrong place would lose
@@ -585,6 +627,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             add_to_message(std::format("After that, choose a later end checkpoint and press Start to go on from {}.", next));
         }else if (!own_part.empty()){
             add_to_message(std::format("After that, press Start to go on from {}.", next));
+        }else{
+            //  Settings from before the story had this many checkpoints have an
+            //  end that nobody chose.
+            add_to_message(std::format("The story goes on after this: choose a later end checkpoint and press Start to go on from {}.", next));
         }
     }
     if (!message.empty()){

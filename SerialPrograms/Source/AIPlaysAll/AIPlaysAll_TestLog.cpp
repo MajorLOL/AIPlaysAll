@@ -30,6 +30,7 @@
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"
+#include "AIPlaysAll_ErrorHelp.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Usage.h"
@@ -518,6 +519,10 @@ TestLogResult make_test_log(const TestLogRequest& request){
     head << "Why it stopped: " + (!by_hand ? request.error
         : request.running.isEmpty() ? QString("no error (made with the button Copy for AI)")
         : "it did not: " + request.running + " was running (made with the button Copy for AI)");
+    if (!by_hand){
+        const ErrorHelp help = error_help_english(request.error);
+        head << "What the card said: " + help.title + " (" + help.id + ")";
+    }
     head << "Last save or checkpoint: " + (result.last_save.isEmpty() ? QString("none in the log") : result.last_save);
     head << "Files from: " + QDateTime::fromMSecsSinceEpoch(since).toString("yyyy-MM-dd HH:mm:ss") + " on";
     head << "";

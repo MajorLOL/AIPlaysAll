@@ -1,4 +1,0 @@
-{
- "@what": "AIPlaysAll: die Grafikkarte des Computers fiel während eines Laufs aus, in dieser Sprache.",
- "Windows does not find the graphics card of this computer any more: its driver stopped, or the card came loose or got too hot. Restart the computer and press Start again. If it happens more often, install the newest driver, and check the fan and the power cable of the card.": "Windows findet die Grafikkarte dieses Computers nicht mehr: Ihr Treiber ist ausgefallen, oder die Karte hat sich gelöst oder wurde zu heiß. Starte den Computer neu und drücke wieder Start. Passiert das öfter, installiere den neuesten Treiber und prüfe den Lüfter und das Stromkabel der Karte."
-}

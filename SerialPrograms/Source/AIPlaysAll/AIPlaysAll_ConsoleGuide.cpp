@@ -749,7 +749,7 @@ const std::vector<Guide>& guides(){
             "A 3DS with Luma3DS takes its buttons over the network (InputRedirection in the Rosalina menu), and a program on the 3DS sends both screens as pictures: NTR-HR on a New 3DS or New 2DS, ChirunoMod on an older one (both are separate projects). AIPlaysAll speaks all of them itself: there is no board and no capture card, and no other viewer is needed.",
             {
                 NEED_COMPUTER,
-                "A 3DS or 2DS with Luma3DS; a New 3DS or New 2DS is best (an older one sends only a few pictures a second).",
+                "A 3DS or 2DS with Luma3DS; a New 3DS or New 2DS is best (an older one sends only 1 to 2 pictures a second).",
                 "A program for the picture, both free: NTR-HR with BootNTR Selector for a New 3DS or New 2DS, ChirunoMod for an older 3DS or 2DS.",
                 "The 3DS and the computer on the same home network, and for NTR-HR UDP port 8001 open in the firewall of the computer.",
                 "Or everything over USB, also for games of the DS: a 3DS or DS that was opened, with a control board (3DS Controller or Qingpi) and a capture board that cc3dsfs shows built in.",
@@ -759,12 +759,12 @@ const std::vector<Guide>& guides(){
                 {"3DS with Luma3DS", "Wi-Fi (both screens)", "Computer"},
             },
             {
-                "On the 3DS, open the Rosalina menu (L, DOWN and SELECT), choose Miscellaneous options, \"Start InputRedirection\", and note the address at the top right of the menu.",
+                "On the 3DS, open the Rosalina menu (L, DOWN and SELECT), choose Miscellaneous options, \"Start InputRedirection\", and note the address at the top right of the menu. Then close the menu with B: no picture comes while it is open.",
                 "Start the program for the picture. On a New 3DS or New 2DS: NTR-HR with BootNTR Selector. On an older 3DS or 2DS: the loader of ChirunoMod, then the game, and then InputRedirection again.",
                 "Type the address under Nintendo 3DS, address in the settings.",
                 "Run Connect the 3DS: it saves a picture of both screens. Let Windows allow the program on the network when it asks.",
             },
-            "A press is one small message over Wi-Fi, a few milliseconds. The picture comes as a stream: on a New 3DS often 40 to 60 pictures a second with a little delay, on an older 3DS only a few.",
+            "A press is one small message over Wi-Fi, a few milliseconds, but it shows only in the next picture. An older 3DS or 2DS sends 1 to 2 pictures a second of each screen (measured on a 2DS with ChirunoMod), a New 3DS or New 2DS 40 to 60, says the maker of NTR-HR.",
             {
                 "The list Nintendo 2DS/3DS: Connect the 3DS, and AI Plays with the touch screen.",
                 "The list Pokémon DS games: the date and time for a shiny or strong gift, and beeps to press on the right moment. For every DS and 3DS, with nothing connected.",
@@ -774,7 +774,6 @@ const std::vector<Guide>& guides(){
                 "The AI sees both screens in one picture: the top one above, the lower one below it.",
                 "ZL, ZR and the C-stick are on a New 3DS only.",
                 "Only one program can take the picture of the 3DS: close other 3DS viewers first.",
-                "HzMod works on an older 3DS or 2DS too, but it sends only the top screen, and the shiny hunts need both.",
             },
             {
                 "No picture: start the program for the picture on the 3DS again, and check the address. For NTR-HR, let UDP port 8001 through the firewall of the computer.",

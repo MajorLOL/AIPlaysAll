@@ -1,0 +1,80 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09k",
+    "title": "Route 6: up two ladders and north to the stone arch",
+    "metadata": {
+      "notes": "Starts beside Beauty Anita, where 07.09i saves. West through the long strip of tall grass to its end; the ladder on the way, by a small pond, is the wrong one. At the end of the grass are two ladders with two doctors between them (Pawniard 31 and Togetic 31, a double battle); the right one passes them, and both lead to the same level. Up there the ladder on the right goes on; the one on the left only leads to the camp. Model Nicola walks about at the top of that second ladder (Skorupi 30, Pawniard 30). North of her a narrow passage leads through the rock to a stone arch, where Artist Duncan blocks the way (Koffing 29, Sudowoodo 31). Ends after the first battle up there: his, or hers if she sees the player first. The next checkpoint goes on the same way in both cases. One checkpoint, because nothing on the screen tells which ladder it was: only the battle behind them does, so nothing is saved before it. Going to the end of the grass first can start the doctors' battle, but it is the only fixed point there. The moves are the first ones up to the second ladder, since that battle is a double one. One search for each ladder, so that both have to be climbed. A picture of the route shows its ladders on walls that face the camera: up is climbed to the north. Another ladder on the right, behind the second one, leads down to a ledge with items, and is not needed. Guessed: the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "There can be a double battle here, so the first move is used turn after turn.",
+        "args": {
+          "style": "press"
+        }
+      },
+      {
+        "id": "up_first_ladder",
+        "action": "explore",
+        "why": "West through the tall grass to its very end, past the first ladder (it only leads to a small pond). There, up the right one of the two ladders, or the left one: both lead to the same level. Run from wild Pokémon; beat the trainers who see the player.",
+        "args": {
+          "id": "route_6_first_ladder",
+          "hints": [
+              {"toward": 270, "until": "wall", "ms": 8000},
+              {"toward": 0, "until": "ladder", "ms": 3000}
+          ],
+          "end": "hints",
+          "limit_s": 1200
+        }
+      },
+      {
+        "id": "up_second_ladder",
+        "action": "explore",
+        "why": "On this level, which has tall grass and a backpacker on the left, go right to the other ladder and up that one too. The ladder on the left is the way to a camp, and not needed. Run from wild Pokémon.",
+        "args": {
+          "id": "route_6_second_ladder",
+          "hints": [
+              {"toward": 90, "ms": 3000},
+              {"toward": 0, "until": "ladder", "ms": 3000}
+          ],
+          "end": "hints",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "battle_style_above",
+        "action": "battle_style",
+        "why": "Above the second ladder each trainer fights alone again: the battles are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_arch",
+        "action": "explore",
+        "why": "North, past the woman who walks about at the top of the ladder, into the narrow passage through the rock and on to the stone arch, where Artist Duncan stands in the way. Do not take the ladder down on the right. If the player is still below, in the long strip of tall grass: west to its end, up the ladder there, and then up the ladder on the right.",
+        "args": {
+          "id": "route_6_passage",
+          "hints": [
+              {"toward": 0, "until": "wall"}
+          ],
+          "end": "battle",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "after_battle",
+        "action": "mash_until_overworld",
+        "why": "A through what is left of the words after the battle, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

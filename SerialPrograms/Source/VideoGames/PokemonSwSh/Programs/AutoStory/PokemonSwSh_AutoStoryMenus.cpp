@@ -11,6 +11,7 @@
 #include <utility>
 #include "PokemonSwSh_AutoStoryBattle.h"
 #include "PokemonSwSh_AutoStoryMenus.h"
+#include "PokemonSwSh_AutoStoryWatch.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -24,13 +25,20 @@ using Pokemon::StoryFailure;
 //  The X menu
 //
 
-StoryResult open_story_menu(SwShStoryBackend& backend){
+StoryResult open_story_menu(SwShStoryBackend& backend, size_t presses){
     if (backend.read_screen().main_menu){
         return std::nullopt;
     }
-    backend.tap(BUTTON_X, 500ms);
-    if (backend.wait_for_screen(5s, [](const StoryScreen& screen){ return screen.main_menu; })){
-        return std::nullopt;
+    //  The menu is there within a second. The game does not take an X while it
+    //  still fades out of a save or a scene, so there is another one for a
+    //  player who seems to be free.
+    for (size_t c = 0; c < 3; c++){
+        if (c == 0 || (c < presses && seen_on(backend.read_screen()) == StorySeen::OVERWORLD)){
+            backend.tap(BUTTON_X, 500ms);
+        }
+        if (backend.wait_for_screen(1700ms, [](const StoryScreen& screen){ return screen.main_menu; })){
+            return std::nullopt;
+        }
     }
     return StoryFailure{.code = "menu_not_open", .detail = "X did not open the menu"};
 }
@@ -83,11 +91,11 @@ StoryResult go_to_story_menu_tile(SwShStoryBackend& backend, size_t tile){
     }
 }
 
-StoryResult confirm_story_control(SwShStoryBackend& backend){
+StoryResult confirm_story_control(SwShStoryBackend& backend, size_t presses){
     if (backend.read_screen().y_comm){
         return std::nullopt;
     }
-    if (StoryResult failure = open_story_menu(backend)){
+    if (StoryResult failure = open_story_menu(backend, presses)){
         return failure;
     }
     return close_story_menu(backend);
@@ -132,6 +140,8 @@ StoryResult expect_new_story_goal(SwShStoryBackend& backend, const StoryGoal& be
     switch (look_for_new_story_goal(backend, before)){
     case StoryGoalChange::NEW:
         backend.log_detail(std::format("{}: the game gives the next goal.", what));
+        //  So the way up to here was right.
+        backend.last_door = {};
         return std::nullopt;
     case StoryGoalChange::SAME:
         return StoryFailure{.code = "same_goal", .detail = std::format("{}: the menu still gives the same goal", what)};
@@ -146,6 +156,9 @@ StoryResult expect_new_story_goal(SwShStoryBackend& backend, const StoryGoal& be
 }
 
 namespace{
+
+//  After the save screen, the game takes no button for a moment.
+constexpr Milliseconds SAVE_FADES_OUT = 1000ms;
 
 //  "saves": the game took the A that starts a save.
 StoryResult try_to_save(SwShStoryBackend& backend, bool& saves){
@@ -172,6 +185,8 @@ StoryResult try_to_save(SwShStoryBackend& backend, bool& saves){
     if (!shows(StorySaveScreen::NOT_SHOWN, 12s)){
         return StoryFailure{.code = "save_not_finished", .detail = "the save screen did not close"};
     }
+    //  Back to the player.
+    backend.wait(SAVE_FADES_OUT);
     return std::nullopt;
 }
 
