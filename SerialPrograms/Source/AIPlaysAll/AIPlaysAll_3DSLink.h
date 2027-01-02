@@ -162,7 +162,8 @@ public:
     virtual std::string first_advice() const{ return advice(); }
 
 protected:
-    void begin();
+    //  "behind": the page shows it only while no program has a picture of its own.
+    void begin(bool behind = false);
     void set_error(const QString& error);
     void publish(bool top, const QImage& picture);
     //  A picture that took a while to come: from "first_ms" on, until now.
@@ -180,8 +181,13 @@ private:
 //  a 3DS in this window, when there is a newer picture than the last time. (These
 //  programs have no capture card.) "fps": the pictures a second of each screen, and
 //  -1 when no picture came yet: then the page has nothing to show. "width": as wide
-//  as the page draws it, "full": the size of the two screens.
+//  as the page draws it, "full": the size of the two screens. Without a picture of
+//  the program, the one of make_live_stream() when that comes.
 QImage page_picture(double& fps, int width, QSize& full);
+
+//  The newest pictures that come in at the moment, whoever asked for them: for a
+//  program that only looks along. It makes no connection. "count" 0: none come.
+Pictures pictures_now();
 
 //  What is said when the pictures stopped coming.
 std::string no_picture_text(const Stream& stream, const char* what);
@@ -203,8 +209,25 @@ std::unique_ptr<Pad> open_wifi_pad(Logger& logger);
 std::unique_ptr<Pad> open_control_board(Logger& logger, ControlBoard board, const std::string& port);
 
 //  The picture over Wi-Fi, from the 3DS at "host": from ChirunoMod or NTR-HR,
-//  whichever runs there.
+//  whichever runs there. All streams of one 3DS that are started at the same time
+//  share one connection: these programs take one only, and ChirunoMod can hang on
+//  one that is over too soon.
 std::unique_ptr<Stream> make_wifi_stream(QString host, int quality, bool top_first);
+
+//  The same for the page while no program asks for a picture (AIPlaysAll_3DSLive.h):
+//  it takes what the program that plays asked for, and the page shows the picture
+//  of that program first.
+std::unique_ptr<Stream> make_live_stream(QString host);
+
+//  The picture that a program takes at the moment (not the one of make_live_stream()):
+//  none, over Wi-Fi from the 3DS at "host" (it did not come yet, or it comes), or
+//  another way, such as the window of another program.
+enum class ProgramPicture{ NONE, LOOKS, COMES, OTHER_WAY };
+ProgramPicture program_picture_now(const QString& host);
+
+//  Stream::rest() for a program that has no stream of its own, before it resets the
+//  game: the page can show the picture all the same.
+void rest_wifi_picture(int msec);
 
 //  Tries ChirunoMod on the 3DS at "host", with one connection: whether anything
 //  takes it, and whether the lower screen comes. (Never only connect to see

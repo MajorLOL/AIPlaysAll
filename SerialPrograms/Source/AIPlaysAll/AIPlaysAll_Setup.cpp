@@ -6499,12 +6499,59 @@ public:
     //  For a console without a card: why there is no picture, and what it
     //  comes from.
     QString no_card_text() const{
+        if (m_console.step){
+            switch (m_console_state){
+            case ConsolePicture::State::WITHOUT_ADDRESS:
+                return T("The address of the 3DS is not known yet. Fill it in in the setup.");
+            case ConsolePicture::State::OFF:
+                return T("The picture is stopped. Click on \"Show the picture\".");
+            case ConsolePicture::State::WAITS:
+                return T("The picture comes by itself once the game is open and \"Enable debugger\" is on in the Rosalina menu.");
+            case ConsolePicture::State::LOOKS:
+            case ConsolePicture::State::COMES:
+            case ConsolePicture::State::PROGRAM:
+                return T("Looking for the picture of the 3DS...");
+            case ConsolePicture::State::NOTHING:
+                return T("No picture came. Does ChirunoMod or NTR-HR run on the 3DS, and is the Rosalina menu closed?");
+            }
+        }
         return m_network
             ? T("This console needs no capture card: a program takes its picture over the network.")
             : T("Choose your game file with the button in the options of AI Plays.");
     }
     QString no_card_source() const{
-        return m_network ? T("No capture card needed") : T("Built-in emulator");
+        return m_console.step ? T("Picture over Wi-Fi") : m_network ? T("No capture card needed") : T("Built-in emulator");
+    }
+    //  The console sends its picture to this page itself, also while no program
+    //  plays (a 3DS): it is shown all the time.
+    void watch_console(ConsolePicture console){
+        m_console = std::move(console);
+    }
+    //  The button for it: 1 stops it, 0 shows it, -1: there is nothing to stop or
+    //  to show (another console, or a program that needs the picture itself).
+    int console_button() const{
+        if (!m_console.step){
+            return -1;
+        }
+        switch (m_console_state){
+        case ConsolePicture::State::LOOKS:
+        case ConsolePicture::State::COMES:
+            return 1;
+        case ConsolePicture::State::OFF:
+        case ConsolePicture::State::WAITS:
+        case ConsolePicture::State::NOTHING:
+            return 0;
+        case ConsolePicture::State::WITHOUT_ADDRESS:
+        case ConsolePicture::State::PROGRAM:
+            break;
+        }
+        return -1;
+    }
+    void press_console_button(){
+        const int button = console_button();
+        if (button >= 0 && m_console.show){
+            m_console.show(button == 0);
+        }
     }
     void select_video(int index, bool remember = true){
         if (m_phone_mode){
@@ -6613,6 +6660,10 @@ public:
             return;
         }
         m_borrowed = nullptr;
+        if (m_console.step){
+            //  (Its picture goes on.)
+            return;
+        }
         if (m_no_card){
             m_picture = QImage();
             m_has_picture = false;
@@ -6765,7 +6816,7 @@ public:
             }
             return;
         }
-        if (m_borrowed){
+        if (m_borrowed || m_console.step){
             step_borrowed(dt);
             poll_audio(dt);
             return;
@@ -6865,13 +6916,18 @@ private:
         UsageScope usage(UsagePart::PAGE_PICTURE);
         double fps = 0;
         QSize full;
+        if (m_console.step){
+            m_console_state = m_console.step((bool)m_borrowed);
+        }
         //  Made as wide as the page draws it, in one step (before: a copy of
         //  the whole frame, 8 MB at 1080p, and then made smaller, 15 times
         //  a second on the window's thread).
-        const QImage image = m_borrowed(fps, seen ? m_preview_w : std::min(m_preview_w, 640), full);
+        const QImage image = (m_borrowed ? m_borrowed : m_console.picture)(fps, seen ? m_preview_w : std::min(m_preview_w, 640), full);
         m_fps = std::max(fps, 0.0);
         if (image.isNull()){
-            if (fps < 0 && m_has_picture){
+            //  (Or the picture of the console was stopped, or does not come any more.)
+            const bool over = m_console.step && m_console_state != ConsolePicture::State::COMES && m_console_state != ConsolePicture::State::PROGRAM;
+            if ((fps < 0 || over) && m_has_picture){
                 //  The program has a picture of its own, and none came yet: the
                 //  last one of a card would be that of another console.
                 m_picture = QImage();
@@ -7528,6 +7584,9 @@ private:
     bool m_has_advice = false;
     //  The picture of the program that runs (see borrow()).
     std::function<QImage(double& fps, int width, QSize& full)> m_borrowed;
+    //  The picture that the console sends to this page (see watch_console()).
+    ConsolePicture m_console;
+    ConsolePicture::State m_console_state = ConsolePicture::State::WAITS;
     double m_since_borrow = 0;
 
     std::unique_ptr<QAudioSource> m_audio_source;
@@ -7745,6 +7804,9 @@ public:
         , m_probe(canvas.app_folder(), canvas.scan_override())
         , m_test_probe(canvas.test_mode())
     {
+        if (canvas.app().console_picture){
+            m_input.watch_console(canvas.app().console_picture(canvas.console_code()));
+        }
         const SetupRequest& request = canvas.request();
         //  Only the programs for the console that is in use, and the one that
         //  was asked for. A game of another console (found in the list of all
@@ -8079,6 +8141,8 @@ public:
             m_input.select_video(id.mid(4).toInt());
             m_source_open = false;
             m_colors.stop();
+        }else if (id == "console-picture"){
+            m_input.press_console_button();
         }else if (id == "colors"){
             start_colors();
             canvas.set_focus_id("colors-close");
@@ -9695,7 +9759,10 @@ protected:
                 out << "Capture card: " + advice->en;
             }
         }else{
-            out << (m_input.video_names().isEmpty() ? "Video: no capture card found" : "Video: none of the capture cards is shown");
+            out << (
+                m_input.network() ? QString("Video: over the network, ") + (m_input.live() ? QString::number(m_input.fps(), 'f', 1) + " pictures a second" : QString("none now")) :
+                m_input.video_names().isEmpty() ? QString("Video: no capture card found") : QString("Video: none of the capture cards is shown")
+            );
         }
         if (!m_input.missing_card().isEmpty()){
             out << "Not connected: " + m_input.missing_card() + ", the capture card of this installation";
@@ -10972,6 +11039,18 @@ protected:
         if (list){
             draw_chevron(painter, QRectF(source_rect.left() + 46 + text_width(font, shown) + 8, source_rect.center().y() - 11, 26, 22), white(0.9 * a), 2.4);
             canvas.add_hit("source", source_rect, true, true);
+        }
+        if (const int press = m_input.console_button(); press >= 0){
+            const QString words = press == 1 ? T("Stop the picture") : T("Show the picture");
+            const QFont small = ui_font(21, 600);
+            const QRectF button(source_rect.left() + 62 + text_width(font, shown), source_rect.center().y() - 19, text_width(small, words) + 36, 38);
+            const bool over = canvas.hovered("console-picture");
+            panel(painter, button, 19, with_alpha(QColor(20, 20, 22), (over ? 0.95 : 0.85) * a), over ? white(0.7 * a) : white(0.3 * a), 1.6);
+            draw_text_cy(painter, words, button.center().x(), button.center().y() + 1, small, white(a), Qt::AlignHCenter);
+            canvas.add_hit("console-picture", button, true, true);
+            if (canvas.focused("console-picture")){
+                panel(painter, button.adjusted(-3, -3, 3, 3), 22, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+            }
         }
         if (info){
             const double after = list ? source_rect.right() : source_rect.left() + 46 + text_width(font, shown);
@@ -21806,6 +21885,184 @@ void test_network_page(Checker& checker, const QString& folder, const SetupReque
     preview_language(before);
 }
 
+//  A 3DS: its page shows both screens all the time, also while no program plays
+//  there, with a button to stop that; and it says why there is no picture.
+void test_console_picture(Checker& checker, const QString& folder, const SetupRequest& given, bool new_look){
+    const QString name = new_look ? "console-picture" : "setup-64l-console-picture";
+    using State = ConsolePicture::State;
+    State state = State::WAITS;
+    bool playing = false;
+    bool own = false;
+    int asked_to_show = 0;
+    int asked_to_stop = 0;
+    const auto screens = [&](double& fps, int, QSize& size) -> QImage{
+        const bool comes = own || state == State::COMES;
+        fps = comes ? 2.4 : 0;
+        if (!comes){
+            return QImage();
+        }
+        QImage top(400, 240, QImage::Format_ARGB32);
+        QImage bottom(320, 240, QImage::Format_ARGB32);
+        top.fill(QColor(20, 160, 60));
+        bottom.fill(QColor(30, 60, 200));
+        const QImage both = ThreeDS::both_screens(top, bottom);
+        size = both.size();
+        return both;
+    };
+    Canvas* screen = nullptr;
+    QPointer<QWidget> content;
+    AppActions actions;
+    actions.open_program = [&](int game, const QString& program){
+        QLabel* label = new QLabel("The page of " + program);
+        content = label;
+        screen->host(label, game, screen->request().games[(size_t)game].name, program);
+        return true;
+    };
+    actions.close_program = [&]{
+        if (content != nullptr){
+            QWidget* widget = content.data();
+            screen->unhost(widget);
+            delete widget;
+        }
+        return true;
+    };
+    actions.start_program = []{};
+    actions.stop_program = []{};
+    actions.program_picture = screens;
+    actions.console_picture = [&](const QString& console) -> ConsolePicture{
+        if (console != "3ds"){
+            return ConsolePicture();
+        }
+        return ConsolePicture{
+            [&](bool plays){ playing = plays; return plays && own ? State::PROGRAM : state; },
+            screens,
+            [&](bool on){ (on ? asked_to_show : asked_to_stop)++; state = on ? State::COMES : State::OFF; },
+        };
+    };
+    SetupRequest request = given;
+    request.console_code = "3ds";
+    int game = -1;
+    for (size_t c = 0; c < request.games.size(); c++){
+        if (request.games[c].consoles.contains("3ds") && request.games[c].name.contains("Ultra Sun")){
+            game = (int)c;
+        }
+    }
+    if (game < 0){
+        checker.check(false, "Ultra Sun and Ultra Moon is one of the games");
+        return;
+    }
+    const QString before = current_language_code();
+    Canvas canvas(request, true, nullptr, &actions);
+    screen = &canvas;
+    canvas.set_new_look(new_look);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(2.0);
+    canvas.pick_program(game, "Trainer ID RNG");
+    canvas.wait(1.5);
+    QImage picture;
+    const auto words = [&]{
+        Ink ink;
+        g_ink = &ink;
+        picture = canvas.picture();
+        g_ink = nullptr;
+        QString out;
+        for (const Ink::Item& item : ink.items){
+            out += item.words;
+        }
+        checker.check(ink.over.isEmpty(), name + ": texts over each other: " + ink.over.join("; "));
+        return out.remove(' ');
+    };
+    const auto shows = [&]{
+        int top = 0;
+        int bottom = 0;
+        for (int y = 0; y < picture.height(); y += 6){
+            for (int x = 0; x < picture.width(); x += 6){
+                top += picture.pixelColor(x, y) == QColor(20, 160, 60) ? 1 : 0;
+                bottom += picture.pixelColor(x, y) == QColor(30, 60, 200) ? 1 : 0;
+            }
+        }
+        return top > 100 && bottom > 100;
+    };
+    const auto has = [](const QString& all, const QString& text){
+        return all.contains(QString(text).remove(' '));
+    };
+
+    //  Why there is none, whole, in every language.
+    const std::vector<std::pair<State, const char*>> reasons{
+        {State::WAITS, "The picture comes by itself once the game is open and \"Enable debugger\" is on in the Rosalina menu."},
+        {State::NOTHING, "No picture came. Does ChirunoMod or NTR-HR run on the 3DS, and is the Rosalina menu closed?"},
+        {State::OFF, "The picture is stopped. Click on \"Show the picture\"."},
+        {State::LOOKS, "Looking for the picture of the 3DS..."},
+        {State::WITHOUT_ADDRESS, "The address of the 3DS is not known yet. Fill it in in the setup."},
+    };
+    for (const char* code : {"nl", "de", "fr", "es", "ja", "zh", "en"}){
+        preview_language(code);
+        for (const auto& reason : reasons){
+            state = reason.first;
+            canvas.wait(0.3);
+            const QString says = words();
+            checker.check(has(says, T(reason.second)), name + ": why there is no picture, in " + code + ": " + says.left(600));
+            const bool button = state != State::WITHOUT_ADDRESS;
+            checker.check(canvas.has_hit("console-picture") == button, name + ": a button for the picture, " + QString::number((int)state));
+            checker.check(
+                !button || has(says, state == State::LOOKS ? T("Stop the picture") : T("Show the picture")),
+                name + ": what the button does, in " + code
+            );
+            if (state == State::WAITS || state == State::NOTHING){
+                save(canvas, folder, name + (state == State::WAITS ? "-waits-" : "-nothing-") + code);
+            }
+        }
+    }
+    checker.check(!shows() && !playing, name + ": no picture yet, and no program plays");
+
+    //  The button, and the picture without a program.
+    state = State::WAITS;
+    canvas.wait(0.3);
+    canvas.click("console-picture");
+    canvas.wait(0.5);
+    const QString says = words();
+    checker.check(asked_to_show == 1 && asked_to_stop == 0 && shows(), name + ": both screens are there without a program");
+    checker.check(has(says, T("Stop the picture")), name + ": the button to stop it: " + says.left(400));
+    save(canvas, folder, name + "-without-a-program");
+    canvas.click("console-picture");
+    canvas.wait(0.5);
+    (void)words();
+    checker.check(asked_to_stop == 1 && !shows(), name + ": stopped, and the last picture is gone");
+    canvas.click("console-picture");
+    canvas.wait(0.5);
+
+    //  A program without a picture of its own: it stays.
+    canvas.click("start");
+    canvas.wait(0.5);
+    canvas.set_state(true, "Running Trainer ID RNG 0:00:04");
+    canvas.wait(1.0);
+    const QString plays = words();
+    checker.check(playing && shows(), name + ": and while a program plays that needs none");
+    checker.check(plays.contains("2.4"), name + ": with how many pictures come: " + plays.left(400));
+    checker.check(canvas.has_hit("console-picture"), name + ": it can be stopped then too");
+    save(canvas, folder, name + "-plays");
+    canvas.click("console-picture");
+    canvas.wait(0.5);
+    (void)words();
+    checker.check(asked_to_stop == 2 && !shows(), name + ": stopped while the program plays");
+
+    //  One that takes the picture itself: not to be stopped here.
+    own = true;
+    canvas.wait(0.5);
+    (void)words();
+    checker.check(shows() && !canvas.has_hit("console-picture"), name + ": the picture of the program itself");
+    own = false;
+    state = State::COMES;
+    canvas.set_state(false, "Ready");
+    canvas.wait(1.0);
+    (void)words();
+    checker.check(!playing && shows(), name + ": the picture goes on after the program");
+    preview_language(before);
+}
+
 //  The phone does not let this computer in (after a restart of the computer it
 //  asks for permission again): the page says to look at the phone, without an
 //  error and a test log. What started by itself goes on when the phone is there.
@@ -22196,6 +22453,7 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
     test_phone_permission(checker, folder, request, true);
     test_error_help(checker, folder, request, true);
     test_network_page(checker, folder, request, true);
+    test_console_picture(checker, folder, request, true);
     look(before);
     QFile report(QDir(folder).filePath("report.txt"));
     if (report.open(QIODevice::WriteOnly)){
@@ -24725,6 +24983,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         hunt.description = "Resets for a shiny.";
         n3ds_request.programs.push_back(hunt);
         test_network_page(checker, folder, n3ds_request, false);
+        test_console_picture(checker, folder, n3ds_request, false);
     }
 
     //  ---- the phone, picked again from the games

@@ -1,0 +1,12 @@
+{
+ "@what": "AIPlaysAll: プログラムのページに表示する3DSの映像（プログラムなしでも）、この言語の翻訳。",
+ "The address of the 3DS is not known yet. Fill it in in the setup.": "3DSのアドレスがまだわかりません。セットアップで入力してください。",
+ "The picture is stopped. Click on \"Show the picture\".": "映像は停止中です。「映像を表示」をクリックしてください。",
+ "The picture comes by itself once the game is open and \"Enable debugger\" is on in the Rosalina menu.": "ゲームが開いていて、Rosalinaメニューの「Enable debugger」がオンになると、映像が自動で表示されます。",
+ "Looking for the picture of the 3DS...": "3DSの映像を探しています...",
+ "No picture came. Does ChirunoMod or NTR-HR run on the 3DS, and is the Rosalina menu closed?": "映像が届きませんでした。3DSでChirunoModかNTR-HRが動いていますか？Rosalinaメニューは閉じていますか？",
+ "Picture over Wi-Fi": "Wi-Fiの映像",
+ "Show the picture": "映像を表示",
+ "Stop the picture": "映像を停止",
+ "<b>Nintendo 3DS, always show its picture:</b><br>On the page of its games, also when no program plays.": "<b>Nintendo 3DS、映像を常に表示：</b><br>そのゲームのページで、プログラムが動いていないときも表示します。"
+}

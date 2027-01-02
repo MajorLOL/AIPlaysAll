@@ -263,7 +263,7 @@ public:
     //  How alike the two are when "now" is (dx, dy) cells to the right of and up
     //  from this place.
     double score_at(const GroundView& now, int dx, int dy) const{
-        const std::array<bool, CELLS>& seen = cells_seen();
+        const std::array<RowSpans, HEIGHT>& seen = spans_seen();
         const int width = (int)WIDTH;
         const int height = (int)HEIGHT;
         double aa = 0, bb = 0, ab = 0;
@@ -273,18 +273,21 @@ public:
             const int row_here = r * width;
             const int row_now = (r + dy) * width - dx;
             float saa = 0, sbb = 0, sab = 0;
-            for (int c = std::max(0, dx); c < std::min(width, width + dx); c++){
-                const size_t here = (size_t)(row_here + c);
-                const size_t there = (size_t)(row_now + c);
-                if (!seen[here] || !seen[there]){
-                    continue;
+            //  This runs thousands of times a second: only over the cells that
+            //  are in both pictures, without a question at each.
+            for (const Span& here : seen[(size_t)r]){
+                for (const Span& there : seen[(size_t)(r + dy)]){
+                    const int first = std::max(here.first, there.first + dx);
+                    const int end = std::min(here.end, there.end + dx);
+                    for (int c = first; c < end; c++){
+                        const float a = m_cells[(size_t)(row_here + c)];
+                        const float b = now.m_cells[(size_t)(row_now + c)];
+                        saa += a * a;
+                        sbb += b * b;
+                        sab += a * b;
+                    }
+                    count += std::max(0, end - first);
                 }
-                const float a = m_cells[here];
-                const float b = now.m_cells[there];
-                saa += a * a;
-                sbb += b * b;
-                sab += a * b;
-                count++;
             }
             aa += saa;
             bb += sbb;
@@ -295,6 +298,34 @@ public:
 
 
 private:
+    //  The cells of a row that are in the picture: to the left and to the right
+    //  of the player, or all in the first one.
+    struct Span{
+        int first = 0;
+        int end = 0;
+    };
+    using RowSpans = std::array<Span, 2>;
+    static const std::array<RowSpans, HEIGHT>& spans_seen(){
+        static const std::array<RowSpans, HEIGHT> SPANS = []{
+            const std::array<bool, CELLS>& seen = cells_seen();
+            std::array<RowSpans, HEIGHT> ret{};
+            for (size_t r = 0; r < HEIGHT; r++){
+                size_t spans = 0;
+                for (size_t c = 0; c < WIDTH; c++){
+                    if (!seen[r * WIDTH + c]){
+                        continue;
+                    }
+                    if (c == 0 || !seen[r * WIDTH + c - 1]){
+                        ret[r].at(spans++).first = (int)c;
+                    }
+                    ret[r][spans - 1].end = (int)c + 1;
+                }
+            }
+            return ret;
+        }();
+        return SPANS;
+    }
+
     static constexpr float SHADE_STEP = 0.5f;
 
     static int shade_of(float cell){

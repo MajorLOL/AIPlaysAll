@@ -38,7 +38,7 @@ public:
     virtual void steer(double degrees, double tilt) override;
     virtual void let_go() override;
 
-    virtual bool wild_is_one_of(const std::vector<std::string>& slugs) override;
+    virtual std::string wild_name() override;
     virtual StoryResult type_name(const std::string& name) override;
     virtual void swing(size_t way) override;
 

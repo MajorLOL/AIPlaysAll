@@ -72,6 +72,13 @@ std::optional<MapPlace> locate_player(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const PaldeaGuess& guess
 );
+//  The same right after a flight. The player stands with its back to the desk then, and the camera looks
+//  it in the face. The game turns the player to where the camera looks when the map opens, and then
+//  heal_at_pokecenter() walks away from the desk. So this turns the camera behind the player first.
+std::optional<MapPlace> locate_after_flight(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const PaldeaGuess& guess
+);
 
 //  Flies to this Pokemon Center, and looks at the map there. `from`: where the player is now. That can
 //  be this Pokemon Center too: then the player stands where a flight ends after it.

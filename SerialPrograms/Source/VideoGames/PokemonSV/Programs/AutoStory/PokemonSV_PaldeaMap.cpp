@@ -238,6 +238,14 @@ std::optional<MapPlace> locate_player(
     return place;
 }
 
+std::optional<MapPlace> locate_after_flight(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const PaldeaGuess& guess
+){
+    pbf_press_button(context, BUTTON_L, 400ms, 600ms);
+    return locate_player(info, stream, context, guess);
+}
+
 
 bool try_to_fly_to_pokecenter_at(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
@@ -326,7 +334,7 @@ void fly_to_pokecenter_at(
     }
 
     //  Another one next to it would be a wrong place for all that comes after this.
-    const std::optional<MapPlace> landed = locate_player(info, stream, context, {pokecenter, 700});
+    const std::optional<MapPlace> landed = locate_after_flight(info, stream, context, {pokecenter, 700});
     if (!landed || paldea_distance(*landed, pokecenter) > 40){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,

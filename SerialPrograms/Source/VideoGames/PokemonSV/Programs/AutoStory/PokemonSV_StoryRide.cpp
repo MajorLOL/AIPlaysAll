@@ -214,7 +214,7 @@ static void ride_up_to_pokecenter(
             stream
         );
     }
-    const std::optional<MapPlace> landed = locate_player(info, stream, context, {pokecenter, 200});
+    const std::optional<MapPlace> landed = locate_after_flight(info, stream, context, {pokecenter, 200});
     if (!landed || paldea_distance(*landed, pokecenter) > 40){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,

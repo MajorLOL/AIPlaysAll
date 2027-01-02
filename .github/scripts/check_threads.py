@@ -25,6 +25,8 @@ FILES = (
     # The stream
     "Commentary", "DirectStream", "DirectStreamScene", "Speaker", "StreamPanel",
     "TwitchChannel", "TwitchStream",
+    # The picture of a 3DS
+    "3DSLink", "3DSLive",
 )
 
 #  (std::thread::id and std::this_thread start nothing.)

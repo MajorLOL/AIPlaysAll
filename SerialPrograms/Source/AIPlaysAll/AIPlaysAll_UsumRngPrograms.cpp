@@ -52,8 +52,8 @@ const char* const USUM_NEEDS =
     "the game. In the Rosalina menu (L, DOWN and SELECT) turn on two things: Miscellaneous options, \"Start InputRedirection\", "
     "and Debugger options, \"Enable debugger\". Do that after you open the game: both are off after a restart of the 3DS, and an older 3DS "
     "or 2DS restarts when this game opens or closes. Then the address of the 3DS in "
-    "the setup (Settings, \"Open the setup\"). No capture card, no board and no NTR-HR: the program gets no picture, so watch the "
-    "3DS itself. \"Connect the 3DS\" (in the list Nintendo 2DS/3DS) tests it.<br>"
+    "the setup (Settings, \"Open the setup\"). No capture card and no board. The program needs no picture; to see the screens on this "
+    "page too, start ChirunoMod or NTR-HR on the 3DS. \"Connect the 3DS\" (in the list Nintendo 2DS/3DS) tests it.<br>"
     "<b>When you are done:</b> turn both off again. The 3DS can freeze when its Wi-Fi stops while they are on.";
 
 
@@ -105,6 +105,14 @@ public:
         state.circle_y = what.up ? 1 : what.pad_y;
         state.touch_x = what.touch_x;
         state.touch_y = what.touch_y;
+        const auto has = [&](const char* button){
+            return std::find(what.buttons.begin(), what.buttons.end(), button) != what.buttons.end();
+        };
+        if (has("L") && has("R") && has("START") && has("SELECT")){
+            //  (An older 3DS can freeze when a game starts while its picture is sent, and the
+            //  page can show that picture.)
+            rest_wifi_picture(RESET_REST_MS);
+        }
         m_pad->hold(m_scope, state, std::chrono::milliseconds(hold_ms));
     }
 
@@ -502,8 +510,8 @@ public:
             RNG_EXPERIMENTAL + "<br>"
             "<b>What it does:</b> at the start of a new game, it goes on through the random numbers until your trainer ID is next: "
             "it types a letter, touches the key for done and presses B to go back, again and again. Then you type your name.<br>"
-            "<b>Before you start:</b> begin a new game and go on to the keyboard for your name. Leave the name empty, and start the "
-            "program. (A game that has a save: erase that first, with UP + X + B at the title. It cannot be brought back.)<br>"
+            "<b>Before you start:</b> begin a new game, choose the language and go on to the keyboard for your name. Leave the name "
+            "empty, close the Rosalina menu with B (the game stands still while it is open), and start the program. (A game that has a save: erase that first, with UP + X + B at the title. It cannot be brought back.)<br>"
             "<b>At the end</b> the program stops at the keyboard: type your name, touch the key for done, and say yes. Do not go "
             "back any more. The program then looks which ID you got, and says what to change when it is another one.<br>"
             "A round takes about 6 seconds: an ID with 3 wanted digits takes about 2 hours, one with 4 about 18."

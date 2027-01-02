@@ -91,6 +91,30 @@ bool is_shiny(uint32_t pid, uint16_t tsv){
 }
 
 
+namespace{
+
+//  The seed and the end of the generator's state as they are now, for a log.
+std::string seed_and_state(Console& console){
+    std::string text;
+    std::vector<uint8_t> bytes;
+    double ms = 0;
+    for (const auto& [address, size] : {std::pair<uint32_t, size_t>{Address::SEED, 4}, {Address::STATE_END, 20}}){
+        if (!console.read(address, size, bytes, ms) || bytes.size() != size){
+            text += " (not read)";
+            continue;
+        }
+        for (size_t c = 0; c + 4 <= bytes.size(); c += 4){
+            char word[12];
+            snprintf(word, sizeof(word), " %08x", (unsigned)u32_at(bytes, c));
+            text += word;
+        }
+    }
+    return text;
+}
+
+}
+
+
 //  Two people on the screen take about 58 numbers a second: this is two days.
 constexpr size_t MOST_PLACES = 10000000;
 
@@ -115,13 +139,17 @@ std::optional<size_t> RunningGame::try_place(Numbers& numbers, size_t from, size
 void RunningGame::open(int msec){
     const double until = m_console.now() + msec;
     bool found = false;
+    bool readable = false;
+    bool seeded = false;
     do{
         try{
             if (m_console.find_game()){
                 found = true;
                 double ms = 0;
                 const uint32_t seed = u32_at(get(Address::SEED, 4, ms), 0);
-                if (seed != 0){
+                readable = true;
+                seeded = seed != 0;
+                if (seeded){
                     std::unique_ptr<Numbers> numbers = std::make_unique<Numbers>(seed);
                     if (const std::optional<size_t> place = try_place(*numbers, 0, MOST_PLACES, ms)){
                         m_numbers = std::move(numbers);
@@ -138,11 +166,17 @@ void RunningGame::open(int msec){
             "Ultra Sun or Ultra Moon does not run on the 3DS. Open the game, and start the program again."
         };
     }
+    //  (For us: what was there instead.)
+    m_console.log("Seed and state in the memory of the game:" + seed_and_state(m_console) + ".", Console::Say::BAD);
     throw Trouble{
-        "The memory of the game is not as expected: the seed does not belong to the random numbers. The program knows "
+        "The memory of the game is not as expected: " + std::string(
+            !readable ? "it cannot be read" :
+            !seeded ? "there is no seed" :
+            "the seed does not belong to the random numbers"
+        ) + ". The program knows "
         "version 1.2 of Ultra Sun and Ultra Moon only (the update from the Nintendo eShop; the title screen shows the version). If yours "
-        "is 1.2: a game that has been open for days has to be closed and opened again. Else tell us, with this log: the game may be "
-        "from another region."
+        "is 1.2: go on to the title screen or further, and start the program again. A game that has been open for days has to be closed "
+        "and opened again. Else tell us, with this log: the game may be from another region."
     };
 }
 
@@ -230,17 +264,7 @@ std::vector<std::string> look_at_the_game(Console& console, bool press_home){
         try{
             game.open(4000);
         }catch (Trouble&){
-            std::string text = "Memory: not as expected (is the game version 1.2?). Seed and state:";
-            for (const auto& [address, size] : {std::pair<uint32_t, size_t>{Address::SEED, 4}, {Address::STATE_END, 20}}){
-                if (console.read(address, size, bytes, ms)){
-                    for (size_t c = 0; c + 4 <= bytes.size(); c += 4){
-                        char word[12];
-                        snprintf(word, sizeof(word), " %08x", (unsigned)u32_at(bytes, c));
-                        text += word;
-                    }
-                }
-            }
-            ret.emplace_back(text + ".");
+            ret.emplace_back("Memory: not as expected (is the game version 1.2?). Seed and state:" + seed_and_state(console) + ".");
             return ret;
         }
         ret.emplace_back("Memory: as expected, the seed belongs to the random numbers (place " + std::to_string(game.place(ms)) + ").");
@@ -919,6 +943,13 @@ constexpr int LETTER_MS = 500;
 constexpr int DONE_MS = 3800;
 constexpr int BACK_MS = 2100;
 
+//  The place at which the keyboard for the name comes, as 3DSRNGTool has it (its first
+//  place for an ID in these games). Before that the game is at the title, or at the
+//  choice of the language, where a touch would choose one. Some room, as no other 3DS
+//  was asked yet.
+constexpr size_t KEYBOARD_PLACE = 1132;
+constexpr size_t KEYBOARD_ROOM = 32;
+
 }
 
 double round_ms(const TrainerIdSettings& settings){
@@ -937,6 +968,19 @@ std::optional<TrainerId> TrainerIdHunt::run(){
         double ms = 0;
         size_t place = m_game.place(ms);
         m_before = m_game.player().both();
+        m_console.log(
+            "The game is at place " + std::to_string(place) + " of its random numbers" +
+            (m_before == 0 ? "." : ", and there is a player in its memory already."),
+            Say::PLAIN
+        );
+        if (place + KEYBOARD_ROOM < KEYBOARD_PLACE){
+            throw Trouble{
+                "The game is not at the keyboard for your name yet: it is at place " + std::to_string(place) + " of its random numbers, and "
+                "that keyboard comes at " + std::to_string(KEYBOARD_PLACE) + ". Nothing was pressed. Begin a new game, choose the language and "
+                "go on until you can type your name. Leave the name empty, close the Rosalina menu with B, and start the program again. Is "
+                "that keyboard on the screen already? Then tell us, with this log."
+            };
+        }
         const double each = round_ms(m_settings);
         const size_t most = (size_t)(m_settings.longest_minutes * 60000.0 / each);
         const size_t last = place + most;
@@ -999,8 +1043,9 @@ std::optional<TrainerId> TrainerIdHunt::run(){
             if (stuck >= 3){
                 throw Trouble{
                     "The random numbers stand still: three rounds of a letter, the key for \"done\" and B changed nothing. Is the "
-                    "keyboard for the name on the screen, is it the one that is chosen in the options, and is InputRedirection on? If a "
-                    "round goes too fast for the game, give it more time in the options."
+                    "Rosalina menu closed (B)? The game stands still while it is open. Is the keyboard for the name on the screen, is it the "
+                    "one that is chosen in the options, and is InputRedirection on? If a round goes too fast for the game, give it more time "
+                    "in the options."
                 };
             }
             if (place < m_target && place >= told + 50){

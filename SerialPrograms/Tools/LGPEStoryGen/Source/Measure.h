@@ -34,6 +34,8 @@ struct Place{
     int x = 0;
     int y = 0;
     std::string view;       //  GroundView::to_text().
+    //  From here to the next place the floor moves the player.
+    bool slide = false;
 };
 struct MeasuredWalk{
     std::string name;
@@ -64,8 +66,7 @@ private:
 //  Measures the walk of these seconds (from and to, for each stretch).
 //  "report": a line for each spot that is hard to follow.
 MeasuredWalk measure(
-    const std::string& name, Frames& frames,
-    const std::vector<Stretch>& seconds,
+    const WalkSource& source, Frames& frames,
     std::vector<std::string>& report
 );
 

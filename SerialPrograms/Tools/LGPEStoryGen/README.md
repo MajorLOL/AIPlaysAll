@@ -60,11 +60,21 @@ Leave out a battle, a text or a door between them: the ground before and
 after it is put together again.
 
 The walks here are measured on the recording `QuBVWxlyAtw` on YouTube, a
-speedrun by Headbob. It never goes to the Pokemon Center of Vermilion City:
-that bit is measured on `EeX2BAP0Ge4`, a walkthrough by RabidRetrospectGames,
-with 100000 added to its seconds. Two pictures of two recordings can be put
+speedrun by Headbob. It never goes to the Pokemon Center of Vermilion City,
+and it goes through Rock Tunnel in the dark: those bits are measured on
+`EeX2BAP0Ge4`, a walkthrough by RabidRetrospectGames, with 100000 added to
+its seconds. Two pictures of two recordings can be put
 together in one walk, with about how far apart they are (see `Vermilion_*` in
 `Source/Spec.cpp`). Both are in [CREDITS.md](../../../CREDITS.md).
+
+Two things on the ground or in a wall are not walked:
+
+- **An arrow on the floor** carries the player on. `WalkSource::slides` names the
+  seconds from where it takes hold of the player to where it lets go. Its places
+  have `slide` at the end of their line in `walks.txt`.
+- **A lift** is the step `lift(...)`: the walk that starts on the next floor, which
+  way the doors are, and the row of that floor in the list on the screen. It comes
+  after a walk that ends with the player standing before the doors.
 
 ## A new part of the story
 

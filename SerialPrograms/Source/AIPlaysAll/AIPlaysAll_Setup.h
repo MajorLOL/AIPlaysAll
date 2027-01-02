@@ -461,6 +461,26 @@ struct UpdateLook{
     bool skipped = false;   //  "Skip this build" was chosen for it
 };
 
+//  The picture of a console that sends it to this computer itself (a 3DS), for the page
+//  of its games: also while no program plays there.
+struct ConsolePicture{
+    enum class State{
+        WITHOUT_ADDRESS, //  it is not known where the console is
+        OFF,        //  the person stopped it
+        WAITS,      //  it comes by itself once a game is open
+        LOOKS,
+        NOTHING,    //  no picture came
+        COMES,
+        PROGRAM,    //  the program that plays takes the picture itself
+    };
+    //  Called by the page for as long as it is there. "playing": a program is open on it.
+    std::function<State(bool playing)> step;
+    //  The newest picture, as AppActions::program_picture.
+    std::function<QImage(double& fps, int width, QSize& full)> picture;
+    //  The button on the page. It is remembered.
+    std::function<void(bool on)> show;
+};
+
 //  What the main window does for the screens when they are its own screen.
 //  Every action may be empty: the button is drawn, and does nothing.
 struct AppActions{
@@ -487,6 +507,8 @@ struct AppActions{
     //  step, without a copy of the whole frame first); "full": the size of
     //  the frame itself. Empty: the page keeps its own picture.
     std::function<QImage(double& fps, int width, QSize& full)> program_picture;
+    //  For the page of a console that has a picture of its own. Empty: there is none.
+    std::function<ConsolePicture(const QString& console)> console_picture;
     //  The keyboard of that page plays the console of the program that is open
     //  there (its first console), as the console's own picture does in a panel:
     //  "on" true gives it the keyboard, false takes it back and lets go of

@@ -52,8 +52,9 @@ size_t badges_before(const std::string& checkpoint_id);
 std::string badge_of(const std::string& checkpoint_id);
 
 //  The checkpoint to play after this one failed and its save was loaded: the
-//  training right before it when it lost a battle, and otherwise itself.
-std::string checkpoint_after_load(const std::string& checkpoint_id, bool lost_battle);
+//  training right before it when that helps (StoryPlayer::needs_training()), and
+//  otherwise itself.
+std::string checkpoint_after_load(const std::string& checkpoint_id, bool needs_training);
 
 
 

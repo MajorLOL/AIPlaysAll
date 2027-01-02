@@ -32,6 +32,13 @@ struct RoutePlace{
     //  Tiles to the right and up, seen from the first place.
     GroundPoint at;
     GroundView view;
+    //  See WalkPlaceData.
+    bool slide = false;
+};
+//  Where the floor moves the player, in tiles along the walk.
+struct RouteSlide{
+    double from;
+    double to;
 };
 
 
@@ -53,9 +60,12 @@ public:
     //  and "to".
     double nearest(const GroundPoint& point, double from, double to) const;
 
+    const std::vector<RouteSlide>& slides() const{ return m_slides; }
+
 private:
     std::vector<RoutePlace> m_places;
     std::vector<double> m_along;
+    std::vector<RouteSlide> m_slides;
 };
 
 
@@ -75,12 +85,20 @@ std::optional<RoutePosition> find_on_route(const Route& route, const GroundView&
 std::optional<RoutePosition> find_on_route(
     const Route& route, const GroundView& view, double from, double to
 );
+//  The same on the whole walk, where it may look alike in many places (a tunnel):
+//  the one next to "about" tiles along it.
+std::optional<RoutePosition> find_nearest_on_route(
+    const Route& route, const GroundView& view, double about
+);
 
 
 class RouteTracker{
 public:
     //  "about": how far along the walk the player was last seen, if that is known.
-    explicit RouteTracker(const Route& route, std::optional<double> about = std::nullopt);
+    //  "nearest": of all places that look alike, take the one next to that.
+    explicit RouteTracker(
+        const Route& route, std::optional<double> about = std::nullopt, bool nearest = false
+    );
 
     //  The next picture. "moved": about how far the player went since the one
     //  before it.
@@ -101,6 +119,7 @@ private:
 private:
     const Route& m_route;
     std::optional<double> m_about;
+    const bool m_nearest;
     std::optional<RoutePosition> m_position;
     size_t m_missed = 0;
 };
@@ -110,6 +129,8 @@ class RouteFollower{
 public:
     //  Tiles a second with the stick held all the way.
     static constexpr double RUN_SPEED = 3.8;
+    //  The same for a floor that moves the player.
+    static constexpr double SLIDE_SPEED = 2.4;
 
     enum class State{
         LOOKING,        //  Not found on the walk yet: the stick is let go.
@@ -128,8 +149,11 @@ public:
 
     //  "stop_at_end": ARRIVED next to the last place. Otherwise the walk ends in
     //  something else (a door, a scene): it goes on the same way past its end.
-    //  "about": see RouteTracker.
-    RouteFollower(const Route& route, bool stop_at_end, std::optional<double> about = std::nullopt);
+    //  "about" and "nearest": see RouteTracker.
+    RouteFollower(
+        const Route& route, bool stop_at_end,
+        std::optional<double> about = std::nullopt, bool nearest = false
+    );
 
     //  The next picture, at a time in milliseconds on any clock.
     Order update(const GroundView& view, double at_ms);
@@ -141,6 +165,9 @@ public:
 
 private:
     Order steer(double at_ms);
+    //  The point to go to on a walk with floors that move the player. Those must
+    //  be entered where the walk does, and no other may be touched on the way.
+    GroundPoint aim_among_slides(const GroundPoint& now, double along);
 
 private:
     const Route& m_route;
@@ -151,6 +178,7 @@ private:
     double m_last_ms = 0;
     //  What the stick does since the last picture, as tiles a second.
     GroundPoint m_speed;
+    bool m_slides = false;          //  The floor moves the player now.
 
     //  The last time the player came forward, and to where.
     double m_forward_ms = 0;

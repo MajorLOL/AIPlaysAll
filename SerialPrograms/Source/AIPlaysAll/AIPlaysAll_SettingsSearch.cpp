@@ -228,7 +228,7 @@ int group_of(const ConfigOption& option){
     GlobalSettings& s = GlobalSettings::instance();
     const ConfigOption* const start[] = {
         &s.LANGUAGE, &s.GAME_CONSOLE, &s.MOBILE_HOST, &s.MOBILE_PORT, &s.WIIU_HOST, &s.VITA_HOST,
-        &s.N3DS_HOST, &s.SYSBOT_HOST, &s.OPEN_SETUP_BUTTON, &s.ASK_LANGUAGE, &s.ASK_SETUP,
+        &s.N3DS_HOST, &s.N3DS_LIVE_PICTURE, &s.SYSBOT_HOST, &s.OPEN_SETUP_BUTTON, &s.ASK_LANGUAGE, &s.ASK_SETUP,
         &s.ASK_GAME, &s.ASK_PROGRAM, &s.PLAY_INTRO,
     };
     const ConfigOption* const running[] = {
