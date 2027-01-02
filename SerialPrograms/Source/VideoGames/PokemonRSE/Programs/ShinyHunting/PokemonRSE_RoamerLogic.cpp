@@ -70,6 +70,30 @@ const StoryRun RUNS[] = {
     //  16
     {DPAD_DOWN, 6, RunKind::WALK},
     {DPAD_LEFT, 2, RunKind::WALK},
+    //  18: north of the ledges of Route 118, and out of sight of DALTON.
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_RIGHT, 28, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK},
+    {DPAD_RIGHT, 5, RunKind::WALK},
+    //  22: over the water, below the ledges and around them, and behind PERRY.
+    {DPAD_RIGHT, 14, RunKind::SURF_CHECKED},
+    {DPAD_RIGHT, 1, RunKind::DISMOUNT},
+    {DPAD_RIGHT, 5, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_RIGHT, 7, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK},
+    {DPAD_RIGHT, 28, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    //  30: over the border, and out of sight of VIOLET.
+    {DPAD_RIGHT, 17, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 14, RunKind::WALK},
+    {DPAD_UP, 6, RunKind::WALK},
+    //  34
+    {DPAD_DOWN, 6, RunKind::WALK},
+    {DPAD_LEFT, 14, RunKind::WALK},
+    {DPAD_UP, 3, RunKind::WALK},
+    {DPAD_LEFT, 17, RunKind::WALK},
 };
 //  In the order of Leg.
 const StoryLeg LEGS[] = {
@@ -105,6 +129,22 @@ const StoryLeg LEGS[] = {
         "from the gate to the grass", 16, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP,
         false, false, MapPreview::NONE, true, ROUTE_110, 16, 89
     },
+    {
+        "from Mauville City to the water of Route 118", 18, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP,
+        false, false, MapPreview::NONE, true, MAUVILLE, 22, 6
+    },
+    {
+        "over the water to the grass of Route 118", 22, 8, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP,
+        false, false, MapPreview::NONE, true, ROUTE_118, 16, 12
+    },
+    {
+        "from the grass to the Berry Master's house", 30, 4, DPAD_NONE, DPAD_NONE, DPAD_NONE, LegEnd::STOP,
+        false, false, MapPreview::NONE, true, ROUTE_118, 71, 10
+    },
+    {
+        "from the Berry Master's house to the grass", 34, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP,
+        false, false, MapPreview::NONE, true, ROUTE_123, 22, 7
+    },
 };
 //  As the walks of Emerald's Auto Play know them, in the order of Map.
 const char* const MAPS[] = {
@@ -113,6 +153,9 @@ const char* const MAPS[] = {
     "Littleroot Town Professor Birchs Lab",
     "Slateport City",
     "Route 110",
+    "Mauville City",
+    "Route 118",
+    "Route 123",
 };
 
 }
@@ -126,6 +169,15 @@ const StoryScript& script(){
         nullptr, 0,
         MAPS, std::size(MAPS),
     };
+    return ret;
+}
+
+int steps(Leg leg){
+    const StoryLeg& walk = script().leg(leg);
+    int ret = 0;
+    for (uint16_t r = 0; r < walk.run_count; r++){
+        ret += script().leg_runs(walk)[r].count;
+    }
     return ret;
 }
 
@@ -154,10 +206,25 @@ int tv_question_cursor(const ImageViewRGB32& frame){
 
 
 RoamerWild read_roamer_wild(const std::string& text){
-    //  And all that live in the grass of Route 110 in the three games.
+    std::string letters;
+    for (const char c : text){
+        const char small = (char)(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+        if (small >= 'a' && small <= 'z'){
+            letters += small;
+        }
+    }
+    for (const char* words : {"wouldlike", "liketobattle", "tobattle"}){
+        if (letters.find(words) != std::string::npos){
+            return RoamerWild::TRAINER;
+        }
+    }
+
+    //  And all that live in the grass of Route 110 and Route 118, and on the
+    //  water there, in the three games.
     static const std::vector<std::string> NAMES{
         "LATIAS", "LATIOS",
         "POOCHYENA", "ZIGZAGOON", "ELECTRIKE", "GULPIN", "MINUN", "PLUSLE", "ODDISH", "WINGULL",
+        "LINOONE", "MANECTRIC", "KECLEON", "TENTACOOL", "PELIPPER",
     };
     const int name = nearest_name(text, NAMES, false);
     return name < 0 ? RoamerWild::UNREAD : name < 2 ? RoamerWild::ROAMER : RoamerWild::OTHER;
@@ -311,23 +378,51 @@ public:
             "~~~#.....................", "~~~#.....................", "~~~#####..........####...",
             "~~.#####..........#####..", "~~.##W###.........#W###~~", "~~.#..................#~~",
         };
+        //  The rows 5 to 13 of Mauville City from column 20, of Route 118, and of
+        //  Route 123 up to column 24. 'w': on the water, with Surf. Ledges are in
+        //  the way, and so is all that is so in only one of the games.
+        const std::vector<std::string> east{
+            ".#W###.......##W#######..#############.#####ww####"
+            "####.###.############ggggg.....gggg.###########################.##.###.####",
+            ".............#.....##.....############.###wwwwww.."
+            ".####....#######.....ggggg....gggggg######################.##........#.#W##",
+            "...........................#.#.......###wwwwwwww#."
+            "..####........#.......gggg#...ggggg....#######..########...####....####....",
+            "................................#....#wwwwwwwwww#."
+            "...####.###################...########################.....#...............",
+            ".........#...............#............wwwwwwwwww.."
+            ".....###..........gggggg.........ggggggggggg....###........###....#.#......",
+            "....#....................#.#....#.....wwwwwwwwwwww"
+            "w....###..........gggggggg........#gggggggg................##..............",
+            ".........................#...#.......#wwwwwwwwwwww"
+            "w.....###..........gggggggg........gggggggg................###########....#",
+            "######.....#########.#####.#.#......wwwwwwwwwwwwww"
+            "w......######...###.ggggggg.........gggggg..................#...#..........",
+            "######.....###################......wwwwwwwwwwwwww"
+            "w#..............######ggggg...####...ggggg....########.....................",
+        };
         struct Walk{
             RoamerRoute::Leg leg;
             const std::vector<std::string>& map;
+            int first_column;
             int first_row;
             int end_x;
             int end_y;
             char end;
         };
         const Walk walks[] = {
-            {RoamerRoute::LEAVE_BOYS_HOUSE,     boys,    0,  9,  8, 'W'},
-            {RoamerRoute::LEAVE_GIRLS_HOUSE,    girls,   0,  1,  8, 'W'},
-            {RoamerRoute::LEAVE_BOYS_HOUSE_RS,  boys,    0,  9,  8, 'W'},
-            {RoamerRoute::LEAVE_GIRLS_HOUSE_RS, girls,   0,  1,  8, 'W'},
-            {RoamerRoute::LEAVE_LAB,            lab,     0,  6, 12, 'W'},
-            {RoamerRoute::SLATEPORT_TO_GRASS,   north, -12, 14, -5, 'g'},
-            {RoamerRoute::GRASS_TO_GATE,        north,  88, 16, 89, '.'},
-            {RoamerRoute::GATE_TO_GRASS,        north,  88, 14, 95, 'g'},
+            {RoamerRoute::LEAVE_BOYS_HOUSE,     boys,    0,   0,   9,  8, 'W'},
+            {RoamerRoute::LEAVE_GIRLS_HOUSE,    girls,   0,   0,   1,  8, 'W'},
+            {RoamerRoute::LEAVE_BOYS_HOUSE_RS,  boys,    0,   0,   9,  8, 'W'},
+            {RoamerRoute::LEAVE_GIRLS_HOUSE_RS, girls,   0,   0,   1,  8, 'W'},
+            {RoamerRoute::LEAVE_LAB,            lab,     0,   0,   6, 12, 'W'},
+            {RoamerRoute::SLATEPORT_TO_GRASS,   north,   0, -12,  14, -5, 'g'},
+            {RoamerRoute::GRASS_TO_GATE,        north,   0,  88,  16, 89, '.'},
+            {RoamerRoute::GATE_TO_GRASS,        north,   0,  88,  14, 95, 'g'},
+            {RoamerRoute::MAUVILLE_TO_SHORE,    east,   20,   5,  55, 12, '.'},
+            {RoamerRoute::SHORE_TO_GRASS,       east,  -20,   5,  71, 10, 'g'},
+            {RoamerRoute::GRASS_TO_HOUSE,       east,  -20,   5, 102,  7, '.'},
+            {RoamerRoute::HOUSE_TO_GRASS,       east, -100,   5,  -9, 10, 'g'},
         };
         const PokemonFRLG::StoryScript& script = RoamerRoute::script();
         for (const Walk& walk : walks){
@@ -335,13 +430,17 @@ public:
             int x = leg.start_x;
             int y = leg.start_y;
             char on = 0;
+            int steps = 0;
             for (uint16_t r = 0; r < leg.run_count; r++){
                 const PokemonFRLG::StoryRun& run = script.leg_runs(leg)[r];
                 for (uint16_t c = 0; c < run.count; c++){
                     x += dpad_x(run.direction);
                     y += dpad_y(run.direction);
-                    on = walk.map[(size_t)(y - walk.first_row)][(size_t)x];
-                    if (on == '#' || on == '~'){
+                    steps++;
+                    on = walk.map[(size_t)(y - walk.first_row)][(size_t)(x - walk.first_column)];
+                    const bool surf =
+                        run.kind == PokemonFRLG::RunKind::SURF || run.kind == PokemonFRLG::RunKind::SURF_CHECKED;
+                    if (on == '#' || on == '~' || (on == 'w') != surf){
                         return std::string("The walk ") + leg.name + " runs into something at (" +
                             std::to_string(x) + ", " + std::to_string(y) + ").";
                     }
@@ -350,9 +449,20 @@ public:
             if (x != walk.end_x || y != walk.end_y || on != walk.end){
                 return std::string("The walk ") + leg.name + " ends at (" + std::to_string(x) + ", " + std::to_string(y) + ").";
             }
+            if (steps != RoamerRoute::steps(walk.leg)){
+                return std::string("The walk ") + leg.name + " has " + std::to_string(steps) + " steps.";
+            }
         }
         if (north[0][16] != 'W'){
             return std::string("The door of the gate is not above the end of the walk.");
+        }
+        if (east[1][102 + 20] != 'W'){
+            return std::string("The door of the Berry Master is not above the end of the walk.");
+        }
+        //  Surf starts from the last tile of land, and the walk goes on from the
+        //  first one of water.
+        if (east[7][15 + 20] != '.' || east[7][16 + 20] != 'w'){
+            return std::string("The water of Route 118 does not begin at the end of the walk.");
         }
 
         //  -------------------------------------------- the question on the TV
@@ -398,6 +508,13 @@ public:
             Read{"wild plusle appeared!", RoamerWild::OTHER},
             Read{"wild oddish appeared!", RoamerWild::OTHER},
             Read{"wild wingull appeared!", RoamerWild::OTHER},
+            Read{"wild linoone appeared!", RoamerWild::OTHER},
+            Read{"wild manectric appeared!", RoamerWild::OTHER},
+            Read{"wild kecleon appeared!", RoamerWild::OTHER},
+            Read{"wild tentacool appeared!", RoamerWild::OTHER},
+            Read{"wild pelipper appeared!", RoamerWild::OTHER},
+            Read{"bird keeper perry would like to battle!", RoamerWild::TRAINER},
+            Read{"FISHERMAN BARNY would Iike\nto battle!", RoamerWild::TRAINER},
             Read{"", RoamerWild::UNREAD},
         }){
             if (read_roamer_wild(read.text) != read.wild){

@@ -128,6 +128,7 @@
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_Favorites.h"
 #include "AIPlaysAll_Firmware.h"
+#include "AIPlaysAll_GraphicsWatch.h"
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
@@ -7582,6 +7583,14 @@ QString board_lost_advice(const QString& error, bool by_itself = false){
     return by_itself ? cable : cable + " " + T("Press Start when the light Board is green again.");
 }
 
+//  What to do when the graphics card of this computer is gone
+//  (AIPlaysAll_GraphicsWatch.h); empty: "error" is another one.
+QString graphics_gone_advice(const QString& error){
+    return error.contains(GRAPHICS_GONE_TEXT)
+        ? T("Windows does not find the graphics card of this computer any more: its driver stopped, or the card came loose or got too hot. Restart the computer and press Start again. If it happens more often, install the newest driver, and check the fan and the power cable of the card.")
+        : QString();
+}
+
 //  A check that is done, one that is still waiting, or one that failed.
 enum class Light{
     OK,
@@ -11981,6 +11990,10 @@ public:
         if (!board_lost.isEmpty()){
             return board_lost;
         }
+        const QString graphics_gone = graphics_gone_advice(error);
+        if (!graphics_gone.isEmpty()){
+            return graphics_gone;
+        }
         if (e.contains("home menu")){
             //  Of a game that also runs in an emulator: the card shows only the
             //  first two lines of the error, not what it says of that.
@@ -12052,7 +12065,7 @@ protected:
         const QFont error_font = ui_font(19, 500);
         //  (What to do is not cut off: it comes below, error_advice().)
         const QString error = phone ? QString(m_error_card).remove(phone_permission_advice()).trimmed()
-            : no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty()
+            : no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty() && graphics_gone_advice(m_error_card).isEmpty()
             ? QString(m_error_card).remove(error_advice(m_error_card)).trimmed()
             : m_error_card.simplified().section(". ", 0, 0);
         QStringList error_lines = wrap_text(error_font, error, w);
@@ -26344,6 +26357,13 @@ int run_setup_test(QApplication& application, const QString& folder){
                 ProgramsPage::error_advice(lost).startsWith("The USB cable between the board and this computer came loose") &&
                     ProgramsPage::error_advice(lost).contains("Press Start") && !board_lost_advice(lost, true).contains("Press Start"),
                 "a lost board: the card says which cable, and to press Start when it does not start again by itself"
+            );
+            const QString no_graphics = QString::fromStdString(graphics_gone_error("NVIDIA GeForce RTX 3060"));
+            checker.check(
+                ProgramsPage::error_advice(no_graphics).startsWith("Windows does not find the graphics card") &&
+                    ProgramsPage::error_advice(no_graphics.simplified()) == ProgramsPage::error_advice(no_graphics) &&
+                    graphics_gone_advice(lost).isEmpty() && board_lost_advice(no_graphics).isEmpty() && no_buttons_advice(no_graphics).isEmpty(),
+                "a graphics card that is gone: the card says to restart the computer"
             );
             preview_language(before);
         }
