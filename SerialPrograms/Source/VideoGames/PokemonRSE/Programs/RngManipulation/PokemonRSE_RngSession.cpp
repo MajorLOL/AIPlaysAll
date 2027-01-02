@@ -43,6 +43,11 @@ static constexpr double BATTERY_PAGE_MS = 6000;
 //  From CONTINUE until the player can move.
 static constexpr double LOAD_MS = 4000;
 
+//  The battle is read with the readers of Auto Story.
+static StoryGame story_game(RseGame game){
+    return game == RseGame::EMERALD ? StoryGame::EMERALD : StoryGame::RUBY_SAPPHIRE;
+}
+
 
 std::string describe_reading(const SummaryReading& reading){
     std::string ret = "level " + std::to_string(reading.level);
@@ -200,7 +205,9 @@ FoeReading RngSession::read_foe(const std::set<std::string>& species){
         const VideoSnapshot screen = m_console.video().snapshot();
         if (screen){
             if (ret.species.empty()){
-                const ImageRGB32 letters = StoryBattleScreen::letters_picture(screen, StoryBattleScreen::Letters::FOE_NAME);
+                const ImageRGB32 letters = StoryBattleScreen::letters_picture(
+                    screen, StoryBattleScreen::Letters::FOE_NAME, story_game(m_game)
+                );
                 const OCR::StringMatchResult result = reader.read_substring(
                     m_console, m_language, letters, OCR::BLACK_TEXT_FILTERS()
                 );
@@ -209,7 +216,8 @@ FoeReading RngSession::read_foe(const std::set<std::string>& species){
                 }
             }
             if (ret.level == 0){
-                ret.level = static_cast<uint8_t>(StoryBattleScreen::read_foe_level(screen));
+                //  Another place and other digits in Ruby and Sapphire.
+                ret.level = static_cast<uint8_t>(StoryBattleScreen::read_foe_level(screen, story_game(m_game)));
             }
             if (ret.gender == AdvGender::Any){
                 ret.gender = read_foe_gender(screen);
@@ -310,14 +318,14 @@ int RngSession::read_shakes(const std::string& species, Milliseconds timeout){
             continue;
         }
         //  The game writes letter by letter: read it when it stands still.
-        std::vector<uint8_t> look = StoryBattleScreen::letters_look(screen, Letters::BATTLE_TEXT);
+        std::vector<uint8_t> look = StoryBattleScreen::letters_look(screen, Letters::BATTLE_TEXT, story_game(m_game));
         const bool still = !look.empty() && look == last;
         last = std::move(look);
         if (!still || last == done){
             continue;
         }
         done = last;
-        const std::string text = StoryBattleScreen::read_letters(screen, Letters::BATTLE_TEXT);
+        const std::string text = StoryBattleScreen::read_letters(screen, Letters::BATTLE_TEXT, story_game(m_game));
         int best = -1;
         double best_likeness = 0.65;
         for (int c = 0; c < 5; c++){

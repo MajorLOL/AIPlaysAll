@@ -37,6 +37,14 @@ void add_wishmaker_programs(std::vector<PanelEntry>& list);
 
 //  The screens that Shiny Jirachi looks for, on a frame of the video. The game is
 //  in the GAME_BOX of the settings of the tile.
+enum class WishmakerMenu{
+    //  The menu of START is not there.
+    CLOSED,
+    OPEN,
+    //  With the cursor on SAVE.
+    ON_SAVE,
+};
+WishmakerMenu wishmaker_menu(const ImageViewRGB32& frame);
 bool wishmaker_save_window(const ImageViewRGB32& frame);
 bool wishmaker_question(const ImageViewRGB32& frame);
 //  The play time in the save window as hours * 60 + minutes, or -1.
