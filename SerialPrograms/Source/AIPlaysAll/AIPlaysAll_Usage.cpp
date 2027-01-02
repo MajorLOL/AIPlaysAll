@@ -18,7 +18,6 @@
 #include <QDateTime>
 #include <QFile>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QWidget>
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_InstancePaths.h"
@@ -997,7 +996,7 @@ void usage_sample(
     //  For the reports of the other installations (next to status.json).
     if (!is_test_run()){
         static SteadyFile& file = *new SteadyFile();
-        file.write(usage_file(current_instance()), QJsonDocument(json).toJson(QJsonDocument::Compact));
+        file.write_json(usage_file(current_instance()), json);
     }
 }
 
