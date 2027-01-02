@@ -45,7 +45,7 @@ double length_of(const MeasuredWalk& walk){
 //  What the program relies on.
 std::vector<std::string> faults_of(const std::vector<MeasuredWalk>& list, const Walks& walks){
     std::vector<std::string> faults;
-    static const std::set<std::string> TYPES{"NEW_GAME", "WALK", "SCENE", "SCENE_CATCH", "OPTIONS", "CATCH", "TRAIN", "KINDS", "LESSON", "LIFT", "FLY", "SHOP", "HEAL"};
+    static const std::set<std::string> TYPES{"NEW_GAME", "WALK", "SCENE", "SCENE_CATCH", "OPTIONS", "CATCH", "TRAIN", "KINDS", "LESSON", "LIFT", "FLY", "SHOP", "HEAL", "PUSH", "ITEMS", "THE_END"};
     static const std::set<std::string> ENDS{"STAND", "DOOR", "TALK", "SCENE"};
 
     for (const MeasuredWalk& walk : list){
@@ -95,38 +95,54 @@ std::vector<std::string> faults_of(const std::vector<MeasuredWalk>& list, const 
                 if (step.type == "OPTIONS"){
                     continue;
                 }
+                if (step.type == "THE_END"){
+                    if (&chapter != &STORY.back() || &segment != &chapter.segments.back() || i + 1 != segment.steps.size()){
+                        faults.emplace_back(where + "the story goes on after its end");
+                    }
+                    continue;
+                }
                 if (walks.count(step.walk) == 0){
                     faults.emplace_back(where + "there is no walk " + step.walk);
                     continue;
                 }
                 used.insert(step.walk);
-                if (step.type != "LIFT" && (step.type == "CATCH" || step.type == "TRAIN" || step.type == "KINDS" || step.type == "SHOP") != (step.count > 0)){
-                    faults.emplace_back(where + "only CATCH, TRAIN, KINDS and SHOP have a count, and they need one");
+                static const std::set<std::string> COUNTED = {"CATCH", "TRAIN", "KINDS", "SHOP", "PUSH"};
+                if (step.type != "LIFT" && COUNTED.count(step.type) != (step.count > 0 ? 1u : 0u)){
+                    faults.emplace_back(where + "only CATCH, TRAIN, KINDS, SHOP and PUSH have a count, and they need one");
+                }
+                if (step.type == "PUSH" && step.degrees % 90 != 0){
+                    faults.emplace_back(where + "a block only goes up, down, left and right");
+                }
+                if ((step.text == "switch") && step.type != "PUSH"){
+                    faults.emplace_back(where + "only a block goes onto a switch");
                 }
                 if (step.type == "LIFT" && (i == 0 || segment.steps[i - 1].end != "STAND")){
                     faults.emplace_back(where + "no walk ends before the doors of the lift");
                 }
-                static const std::set<std::string> NO_TOWN = {"", "fighting", "grass", "kinds", "show", "level", "quiz", "end"};
+                static const std::set<std::string> NO_TOWN = {"", "fighting", "grass", "kinds", "show", "level", "quiz", "end", "a while", "switch"};
                 if (step.text == "end" && step.type != "LIFT"){
                     faults.emplace_back(where + "only the list of a lift has an end");
                 }
                 if ((step.type == "FLY" || step.type == "SHOP") != (step.type != "CATCH" && NO_TOWN.count(step.text) == 0)){
-                    faults.emplace_back(where + "only FLY has a town and SHOP a ball, and they need one");
+                    faults.emplace_back(where + "only FLY has a town and SHOP something to buy, and they need one");
                 }
                 if (step.type == "SHOP" && (i == 0 || segment.steps[i - 1].end != "STAND")){
                     faults.emplace_back(where + "no walk ends before the clerk");
                 }
                 //  A scene leads to the walk after it, and so does a visit to a
                 //  Pokemon Center. That begins behind its door, or at the end of
-                //  the walk back from a lesson.
+                //  the walk back from a lesson. The block of stone in front of the
+                //  player changes the picture: a push has its own place after it.
                 if (step.type == "HEAL" && (i == 0 || segment.steps[i - 1].end != "DOOR")
                     && (i < 2 || segment.steps[i - 2].type != "LESSON" || segment.steps[i - 1].end != "STAND")
                 ){
                     faults.emplace_back(where + "no door goes into the Pokemon Center");
                 }
                 if ((step.type == "SCENE" || step.type == "SCENE_CATCH" || step.type == "HEAL" || step.type == "LESSON"
-                    || step.type == "LIFT" || step.type == "FLY" || step.type == "SHOP")
+                    || step.type == "LIFT" || step.type == "FLY" || step.type == "SHOP" || step.type == "PUSH"
+                    || step.type == "ITEMS")
                     && i + 1 < segment.steps.size() && segment.steps[i + 1].walk != step.walk
+                    && segment.steps[i + 1].type != "PUSH"
                 ){
                     faults.emplace_back(where + "it ends at " + step.walk + ", and that does not come next");
                 }

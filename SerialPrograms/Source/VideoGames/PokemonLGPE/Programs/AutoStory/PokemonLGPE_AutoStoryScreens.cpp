@@ -815,6 +815,120 @@ bool shop_amount(const ImageViewRGB32& frame){
         && share(frame, {0.460, 0.670, 0.070, 0.040}, light) < 0.20;
 }
 
+//  The pages of the bag: on the right its yellow side, and things in four columns
+//  on paper.
+constexpr double THING_COLUMNS[] = {0.1998, 0.3880, 0.5773, 0.7655};
+constexpr double THING_ROWS[] = {0.1944, 0.3869, 0.5794, 0.7720};
+bool bag_page(const ImageViewRGB32& frame){
+    return share(frame, {0.965, 0.070, 0.025, 0.160}, [](const Shade& p){
+            return p.r >= 195 && p.g >= 195 && p.r - p.b >= 60;
+        }) >= 0.80
+        && share(frame, {0.285, 0.130, 0.025, 0.290}, is_white) >= 0.95
+        && share(frame, {0.480, 0.130, 0.018, 0.290}, is_white) >= 0.95
+        && hint_bar(frame);
+}
+//  The arrow is left of the thing under the cursor.
+std::optional<size_t> bag_cursor(const ImageViewRGB32& frame, size_t rows){
+    std::optional<size_t> ret;
+    for (size_t c = 0; c < rows * std::size(THING_COLUMNS); c++){
+        const double x = THING_COLUMNS[c % std::size(THING_COLUMNS)];
+        const double y = THING_ROWS[c / std::size(THING_COLUMNS)];
+        if (share(frame, {x - 0.042, y - 0.026, 0.014, 0.054}, [](const Shade& p){ return p.least() < 185; }) < 0.10){
+            continue;
+        }
+        if (ret){
+            return std::nullopt;
+        }
+        ret = c;
+    }
+    return ret;
+}
+//  Below the things of a pocket is the party, on light blue and green. Below the
+//  pockets themselves is the orange foot of the bag.
+bool above_party(const ImageViewRGB32& frame){
+    return share(frame, {0.006, 0.700, 0.020, 0.200}, [](const Shade& p){
+        return p.least() >= 160 && p.b >= p.r;
+    }) >= 0.90;
+}
+size_t count_things(const ImageViewRGB32& frame){
+    size_t ret = 0;
+    for (size_t c = 0; c < 2 * std::size(THING_COLUMNS); c++){
+        const double x = THING_COLUMNS[c % std::size(THING_COLUMNS)];
+        const double y = THING_ROWS[c / std::size(THING_COLUMNS)];
+        if (share(frame, {x - 0.015, y - 0.030, 0.030, 0.060}, [](const Shade& p){ return p.least() < 160; }) >= 0.05){
+            ret = c + 1;
+        }
+    }
+    return ret;
+}
+//  A card for each Pokemon, yellow under the cursor.
+constexpr double CARD_LEFT = 0.1170;
+constexpr double CARD_STEP = 0.1538;
+std::optional<size_t> party_cursor(const ImageViewRGB32& frame){
+    for (size_t c = 0; c < 6; c++){
+        if (share(frame, {CARD_LEFT + CARD_STEP * (double)c - 0.045, 0.614, 0.090, 0.018}, [](const Shade& p){
+            return p.r >= 200 && p.g >= 200 && p.r - p.b >= 50;
+        }) >= 0.85){
+            return c;
+        }
+    }
+    return std::nullopt;
+}
+//  The bar is green, yellow or red in a dark blue slot. It looks along its middle.
+std::optional<double> party_hp(const ImageViewRGB32& frame, size_t card){
+    const double middle = CARD_LEFT + CARD_STEP * (double)card;
+    size_t most_slot = 0;
+    size_t most_full = 0;
+    for (double y : {0.861, 0.865, 0.869}){
+        size_t slot = 0;
+        size_t full = 0;
+        const size_t row = std::min((size_t)(y * (double)frame.height()), frame.height() - 1);
+        const size_t from = (size_t)((middle - 0.050) * (double)frame.width());
+        const size_t to = std::min((size_t)((middle + 0.050) * (double)frame.width()), frame.width());
+        for (size_t x = from; x < to; x++){
+            const Color color(frame.pixel(x, row));
+            const Shade p{color.red(), color.green(), color.blue()};
+            slot += p.r < 90 && p.g < 115 && p.b >= 60 && p.b < 180 ? 1 : 0;
+            full += p.most() >= 150 && p.b < 170 && p.most() - p.b >= 60 ? 1 : 0;
+        }
+        if (slot + full > most_slot + most_full){
+            most_slot = slot;
+            most_full = full;
+        }
+    }
+    if ((double)(most_slot + most_full) < 0.050 * (double)frame.width()){
+        return std::nullopt;
+    }
+    return (double)most_full / (double)(most_slot + most_full);
+}
+//  "Use this item", "Move this item" and "Cancel", on a light band from left to
+//  right. The bag behind it is dark.
+std::optional<size_t> item_cursor(const ImageViewRGB32& frame){
+    auto light = [](const Shade& p){ return p.least() >= 160; };
+    if (share(frame, {0.010, 0.200, 0.180, 0.300}, light) < 0.90
+        || share(frame, {0.010, 0.060, 0.980, 0.050}, light) >= 0.50
+        || share(frame, {0.010, 0.880, 0.980, 0.060}, light) >= 0.50
+    ){
+        return std::nullopt;
+    }
+    std::optional<size_t> ret;
+    for (size_t c = 0; c < 3; c++){
+        //  Left of the words.
+        const ImageFloatBox row{0.260, 0.5975 + 0.0843 * (double)c, 0.120, 0.020};
+        if (share(frame, row, is_white) >= 0.90){
+            continue;
+        }
+        if (share(frame, row, [](const Shade& p){
+                return p.r >= 200 && p.g >= 190 && p.r - p.b >= 60 && p.g - p.b >= 50;
+            }) < 0.80 || ret
+        ){
+            return std::nullopt;
+        }
+        ret = c;
+    }
+    return ret;
+}
+
 bool main_menu(const ImageViewRGB32& frame){
     //  The purple tile to save is never gray. (On a light floor nothing tells the bar
     //  at the bottom from the floor.)
@@ -979,6 +1093,18 @@ bool white_keyboard(const ImageViewRGB32& frame){
         && share(frame, {0.030, 0.350, 0.820, 0.060}, gray) <= 0.20;
 }
 
+//  Names on a white cloth with light blue squares, and the player on a small
+//  world at the bottom right.
+bool credits_roll(const ImageViewRGB32& frame){
+    const ImageFloatBox names{0.010, 0.520, 0.330, 0.460};
+    auto pale = [](const Shade& p){
+        return p.r >= 170 && p.g >= 205 && p.b >= 220 && p.b >= p.g - 4 && p.g >= p.r - 4;
+    };
+    return share(frame, names, pale, 0.62) >= 0.62
+        && share(frame, names, [&](const Shade& p){ return pale(p) && p.b - p.r >= 12; }, 0.45) >= 0.45;
+}
+
+
 }   //  namespace
 
 
@@ -1006,6 +1132,9 @@ const char* name_of(StoryShows shows){
     case StoryShows::MAP:           return "the map";
     case StoryShows::FLIGHT:        return "where to fly to";
     case StoryShows::SHOP:          return "the list of a Poke Mart";
+    case StoryShows::BAG:           return "the bag";
+    case StoryShows::POCKET:        return "a pocket of the bag";
+    case StoryShows::ITEM:          return "what to do with an item";
     case StoryShows::AMOUNT:        return "how many to buy";
     case StoryShows::PAGE:          return "a page of the menu";
     case StoryShows::KEYBOARD:      return "the keyboard";
@@ -1019,6 +1148,7 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
     if (!frame){
         return ret;
     }
+    ret.credits = credits_roll(frame);
     const ImageFloatBox all{0.01, 0.01, 0.98, 0.98};
     if (share(frame, all, is_black, 0.985) >= 0.985){
         ret.shows = StoryShows::BLACK;
@@ -1051,6 +1181,10 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
         ret.shows = StoryShows::FLIGHT;
         ret.cursor = go;
         ret.rows = 2;
+    }else if (const std::optional<size_t> use = item_cursor(frame)){
+        ret.shows = StoryShows::ITEM;
+        ret.cursor = use;
+        ret.rows = 3;
     }else if (partner_page(frame)){
         ret.shows = StoryShows::PARTNER;
         ret.cursor = partner_cursor(frame, PARTNER_ROWS, 2);
@@ -1101,6 +1235,18 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
     }else if (experience_of_catch(frame)){
         ret.shows = StoryShows::TEXT;
         ret.experience = true;
+    }else if (bag_page(frame)){
+        ret.shows = above_party(frame) ? StoryShows::POCKET : StoryShows::BAG;
+        if (ret.shows == StoryShows::BAG){
+            ret.cursor = bag_cursor(frame, 4);
+        }else{
+            ret.cursor = bag_cursor(frame, 2);
+            ret.things = count_things(frame);
+            ret.target = party_cursor(frame);
+            for (size_t c = 0; c < ret.party.size(); c++){
+                ret.party[c] = ret.target == c ? std::nullopt : party_hp(frame, c);
+            }
+        }
     }else if (const std::optional<size_t> icon = main_menu(frame) ? menu_cursor(frame) : std::nullopt){
         ret.shows = StoryShows::MAIN_MENU;
         ret.cursor = icon;

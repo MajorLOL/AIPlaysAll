@@ -434,7 +434,8 @@ MeasuredWalk measure(
         double along = 0;
         size_t cut_to = 0;
         double cut_along = 0;
-        for (size_t j = i + 1; j < ret.places.size() && along < 16; j++){
+        //  An arrow on the floor lets nobody off halfway.
+        for (size_t j = i + 1; j < ret.places.size() && along < 16 && !ret.places[j - 1].slide; j++){
             along += apart(j - 1, j);
             if (along > 2.2 && apart(i, j) < 0.9){
                 cut_to = j;

@@ -30,6 +30,13 @@ constexpr double CLEARLY_BETTER = 0.08;
 //  tile further on up to 0.4.
 constexpr double SURE_NEXT_TO_LAST_AT_SEA = 0.43;
 constexpr double SURE_NEAR_AT_SEA = 0.50;
+//  Further away than that, one picture of the sea is not enough: with its waves
+//  some place of the walk always looks a bit like it. So the player stands still,
+//  and this many pictures together are compared.
+constexpr size_t LOOKS_AT_SEA = 16;
+constexpr size_t MOST_LOOKS_AT_SEA = 40;
+constexpr double SURE_TOGETHER_NEAR = 0.58;
+constexpr double SURE_TOGETHER_ANYWHERE = 0.66;
 
 //  The picture shows what the player did about this long ago.
 constexpr double DELAY_SECONDS = 0.15;
@@ -216,6 +223,12 @@ std::optional<RoutePosition> RouteTracker::find(const GroundView& view) const{
         if (ret && ret->score >= sure_near(m_route)){
             return ret;
         }
+    }
+    if (m_route.water()){
+        return find_at_sea();
+    }
+    if (m_about){
+        std::optional<RoutePosition> ret;
         ret = find_on_route(m_route, view, sure_near(m_route), *m_about - 4, *m_about + 6);
         if (ret){
             return ret;
@@ -225,6 +238,23 @@ std::optional<RoutePosition> RouteTracker::find(const GroundView& view) const{
         }
     }
     return find_on_route(m_route, view, SURE_ANYWHERE, 0, m_route.length());
+}
+std::optional<RoutePosition> RouteTracker::find_at_sea() const{
+    if (m_looks.size() < LOOKS_AT_SEA){
+        return std::nullopt;
+    }
+    const GroundView view = GroundView::mean_of(m_looks);
+    if (m_about){
+        const std::optional<RoutePosition> ret = find_on_route(
+            m_route, view, SURE_TOGETHER_NEAR, *m_about - 4, *m_about + 6, std::nullopt
+        );
+        if (ret){
+            return ret;
+        }
+    }
+    return find_on_route(
+        m_route, view, SURE_TOGETHER_ANYWHERE, 0, m_route.length(), m_nearest ? m_about : std::nullopt
+    );
 }
 std::optional<RoutePosition> RouteTracker::find_around(
     const GroundView& view, const GroundPoint& expected, double about, int reach
@@ -263,6 +293,16 @@ std::optional<RoutePosition> RouteTracker::find_around(
 }
 void RouteTracker::update(const GroundView& seen_now, const GroundPoint& moved){
     const GroundView view = view_for(m_route, seen_now);
+    if (m_route.water()){
+        if (moved.length() > 0.01 || !view.has_ground()){
+            m_looks.clear();
+        }else{
+            if (m_looks.size() >= MOST_LOOKS_AT_SEA){
+                m_looks.erase(m_looks.begin());
+            }
+            m_looks.push_back(view);
+        }
+    }
     if (!m_position){
         m_position = find(view);
         m_missed = m_position ? 0 : m_missed + 1;
@@ -298,10 +338,11 @@ void RouteTracker::update(const GroundView& seen_now, const GroundPoint& moved){
 
 
 RouteFollower::RouteFollower(
-    const Route& route, bool stop_at_end, std::optional<double> about, bool nearest
+    const Route& route, bool stop_at_end, std::optional<double> about, bool nearest, bool exact
 )
     : m_route(route)
     , m_stop_at_end(stop_at_end)
+    , m_exact(exact)
     , m_tracker(route, about, nearest)
 {}
 
@@ -386,7 +427,9 @@ RouteFollower::Order RouteFollower::steer(double at_ms){
 
     if (m_stop_at_end){
         const double off = (m_route.end() - now).length();
-        if (left < 1.5 && (off < 0.35 || (left < 0.15 && off < 0.7))){
+        //  Who can't get to the middle of it has to do with less.
+        const double beside = m_exact && m_times_stuck < 3 ? 0.25 : 0.7;
+        if (left < 1.5 && (off < std::min(0.35, beside) || (left < 0.15 && off < beside))){
             ret.state = State::ARRIVED;
             return ret;
         }

@@ -43,11 +43,11 @@ public:
 
     //  See WalkEnd. "degrees": the way to face or to push at the end; none: the
     //  way the walk goes. "next": where the player stands after it, if that is
-    //  known.
+    //  known. "exact": it has to end in the middle of the last tile.
     StoryResult walk(
         const Route& route, WalkEnd end,
         std::optional<double> degrees = std::nullopt,
-        const Route* next = nullptr
+        const Route* next = nullptr, bool exact = false
     );
     //  Goes along with everything that comes, until the player stands at the
     //  start of "next". "catches": a wild Pokemon on the way is to be caught.
@@ -57,7 +57,7 @@ public:
     //  See StepType::TRAIN.
     StoryResult train(const Route& place, size_t count);
     //  See StepType::KINDS.
-    StoryResult catch_kinds(const Route& place, size_t count);
+    StoryResult catch_kinds(const Route& place, size_t count, bool for_a_while = false);
     //  What a move works best against, or what it is.
     enum class MoveKind{
         ELECTRIC,
@@ -73,12 +73,18 @@ public:
     //  starts where the player lands.
     StoryResult fly(const StoryMapSquare& town, const Route& next);
     //  The player stands before the clerk of a Poke Mart, which is at "degrees".
-    //  Buys one and "tens" times ten of what is in this row of the list, or as many
-    //  as there is money for.
+    //  Buys one and "tens" times ten of what is in this row of the list, counted
+    //  from its top, or as many as there is money for.
     StoryResult shop(double degrees, size_t row, size_t tens);
+    //  See StepType::PUSH. "count": none where it goes on until a text comes.
+    StoryResult push(int degrees, std::optional<size_t> count);
     //  The player stands inside the door of a Pokemon Center. Until the party is
     //  healed and the player stands at the start of "outside", before the door.
     StoryResult heal(const Route& outside);
+    //  See StepType::ITEMS.
+    StoryResult use_medicine();
+    //  See StepType::THE_END.
+    StoryResult the_end();
 
     //  The game has just been started, by a user without a save of it. Until the
     //  player stands at the start of "bedroom".
@@ -104,6 +110,7 @@ public:
     void too_weak(){ m_too_weak = true; }
     //  The training before this checkpoint helps.
     bool needs_training() const{ return m_lost_battle || m_too_few_kinds || m_too_weak; }
+    bool needs_kinds() const{ return m_too_few_kinds; }
 
 
 private:
@@ -157,7 +164,10 @@ private:
         UP_TO,
         NEW_KINDS,      //  Up to "count", and only kinds that are not in m_kinds.
     };
-    StoryResult catch_some(const Route& grass, const std::vector<std::string>& slugs, size_t count, Catches what);
+    //  "patience": it is enough when nothing was caught for so long. 0: no such limit.
+    StoryResult catch_some(
+        const Route& grass, const std::vector<std::string>& slugs, size_t count, Catches what, double patience = 0
+    );
     //  Throws a ball at the wild Pokemon of the catch menu. Ends when something
     //  comes of it.
     StoryResult throw_ball(const StoryLook& look);
@@ -168,6 +178,8 @@ private:
     StoryResult talk(const Route& route, double degrees);
     //  Whether something comes on the screen after this A.
     bool somebody_answers();
+    //  What is on the screen after an A: OTHER when nothing comes.
+    StoryShows press_and_look();
     //  Not found again on the same spot: a step aside, where there is more to see.
     //  "way": the one that the player went last.
     void step_aside(double way, size_t times_lost);
@@ -197,6 +209,9 @@ private:
     MoveKind m_first_move = MoveKind::ELECTRIC;
     bool m_shows_one = false;
     bool m_lost_battle = false;
+    //  How far along its place the last training ended: the walk after it begins
+    //  with that place.
+    std::optional<double> m_training_ended;
     struct Lesson{
         bool on = false;
         MoveKind wanted = MoveKind::ELECTRIC;

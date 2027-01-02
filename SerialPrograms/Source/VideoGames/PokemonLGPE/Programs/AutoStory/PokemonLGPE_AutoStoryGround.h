@@ -208,6 +208,18 @@ public:
         return ret;
     }
 
+    //  Of pictures of one place: what moves in them goes away.
+    static GroundView mean_of(const std::vector<GroundView>& views){
+        GroundView ret;
+        for (const GroundView& view : views){
+            for (size_t i = 0; i < CELLS; i++){
+                ret.m_cells[i] += view.m_cells[i] / (float)views.size();
+            }
+            ret.m_contrast = std::max(ret.m_contrast, view.m_contrast);
+        }
+        return ret;
+    }
+
     //  The view of a place of which there is no picture, from those of places
     //  near it. "from": where each is, seen from this place.
     static GroundView put_together(std::vector<std::pair<GroundPoint, const GroundView*>> from){
@@ -233,6 +245,39 @@ public:
             }
         }
         ret.m_contrast = 255;
+        return ret;
+    }
+
+
+    //  A block of stone of Victory Road that the player can push. It is much
+    //  brighter than the ground there.
+    struct Block{
+        //  How far its middle seems to be, in tiles. It stands up from the ground,
+        //  so to the back that is one tile too many.
+        double distance = 0;
+        //  How much brighter than what is beside it. From 2 on it surely is one.
+        double score = -1;
+        //  How far beside the way, in tiles: to the right, or up where the way is
+        //  to the left or right.
+        double aside = 0;
+    };
+    //  The one in this direction: 0 up, 90 right, 180 down, 270 left.
+    //  "wide": how much further beside the way it also looks, in tiles.
+    Block block_ahead(int degrees, double wide = 0) const{
+        constexpr double STEP = 0.125;
+        const bool sideways = degrees == 90 || degrees == 270;
+        const double way = degrees == 0 || degrees == 90 ? 1 : -1;
+        Block ret;
+        for (double distance = 0.5; distance < 3.3; distance += STEP){
+            for (double aside = (sideways ? -0.25 : -0.5) - wide; aside < (sideways ? 1.1 : 0.6) + wide; aside += STEP){
+                const double score = block_at(
+                    sideways ? GroundPoint{way * distance, aside} : GroundPoint{aside, way * distance}
+                );
+                if (score > ret.score){
+                    ret = {distance, score, aside};
+                }
+            }
+        }
         return ret;
     }
 
@@ -326,6 +371,31 @@ public:
 
 
 private:
+    //  How much brighter a block on this place is than the ground beside and
+    //  before it. -1: too little of it is in the picture.
+    double block_at(const GroundPoint& middle) const{
+        const std::array<bool, CELLS>& seen = cells_seen();
+        double on = 0, off = 0;
+        size_t cells_on = 0, cells_off = 0;
+        for (size_t i = 0; i < CELLS; i++){
+            if (!seen[i]){
+                continue;
+            }
+            const GroundPoint p = middle_of(i % WIDTH, i / WIDTH) - middle;
+            const double aside = std::abs(p.x);
+            //  Seen from above its side lies behind it, as if it were 2.5 tiles long.
+            const bool along = p.y > -0.45 && p.y < 2.0;
+            if (along && aside < 0.45){
+                on += m_cells[i];
+                cells_on++;
+            }else if ((along && aside > 0.6 && aside < 1.15) || (aside < 0.45 && p.y < -0.55 && p.y > -1.1)){
+                off += m_cells[i];
+                cells_off++;
+            }
+        }
+        return cells_on < 8 || cells_off < 8 ? -1 : on / (double)cells_on - off / (double)cells_off;
+    }
+
     //  The cells of a row that are in the picture: to the left and to the right
     //  of the player, or all in the first one.
     struct Span{

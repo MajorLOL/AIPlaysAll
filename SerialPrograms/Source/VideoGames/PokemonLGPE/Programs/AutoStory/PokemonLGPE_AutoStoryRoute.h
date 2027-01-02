@@ -116,6 +116,8 @@ public:
 
 private:
     std::optional<RoutePosition> find(const GroundView& view) const;
+    //  With the pictures since the player stands still.
+    std::optional<RoutePosition> find_at_sea() const;
     //  The same next to where the player should be by now, "reach" cells around it.
     std::optional<RoutePosition> find_around(
         const GroundView& view, const GroundPoint& expected, double about, int reach
@@ -127,6 +129,7 @@ private:
     const bool m_nearest;
     std::optional<RoutePosition> m_position;
     size_t m_missed = 0;
+    std::vector<GroundView> m_looks;
 };
 
 
@@ -155,9 +158,10 @@ public:
     //  "stop_at_end": ARRIVED next to the last place. Otherwise the walk ends in
     //  something else (a door, a scene): it goes on the same way past its end.
     //  "about" and "nearest": see RouteTracker.
+    //  "exact": the next step needs the middle of the last tile.
     RouteFollower(
         const Route& route, bool stop_at_end,
-        std::optional<double> about = std::nullopt, bool nearest = false
+        std::optional<double> about = std::nullopt, bool nearest = false, bool exact = false
     );
 
     //  The next picture, at a time in milliseconds on any clock.
@@ -177,6 +181,7 @@ private:
 private:
     const Route& m_route;
     const bool m_stop_at_end;
+    const bool m_exact;
     RouteTracker m_tracker;
 
     std::optional<double> m_first_ms;

@@ -13,6 +13,7 @@
 #define PokemonAutomation_PokemonLGPE_AutoStoryScreens_H
 
 #include <stddef.h>
+#include <array>
 #include <optional>
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
@@ -63,6 +64,13 @@ enum class StoryShows{
     //  What a Poke Mart sells, and how many of one thing to buy.
     SHOP,
     AMOUNT,
+    //  The bag, with its pockets first.
+    BAG,
+    //  What is in one of them, above the party; and "Which Pokemon will you use
+    //  it on?"
+    POCKET,
+    //  "Use this item", "Move this item" and "Cancel".
+    ITEM,
     //  Another page with the bar of button hints at the bottom.
     PAGE,
     //  The keyboard of the console, for a name.
@@ -82,7 +90,8 @@ struct StoryMapSquare{
 struct StoryScreen{
     StoryShows shows = StoryShows::OTHER;
     //  MOVES, CATCH_MENU, LESSON, SAVE_PAGE, OPTIONS, LANGUAGES, PARTNER, FLIGHT,
-    //  SHOP: the row of the cursor, from the top.
+    //  SHOP, ITEM: the row of the cursor, from the top.
+    //  BAG, POCKET: the thing that it is on, in rows of four.
     //  TARGETS: the opponent from the left.
     //  MAIN_MENU: the icon from the left, or THE_PARTNER: the one above them.
     //  None: not seen.
@@ -114,6 +123,16 @@ struct StoryScreen{
     //  CATCH_MENU: one of this kind was caught before. None: the panel with the
     //  name of the wild Pokemon does not show yet.
     std::optional<bool> caught_before;
+    //  The credits roll. What it shows is not to be trusted then: now and then the
+    //  names look like a text.
+    bool credits = false;
+    //  POCKET: how many things are on the screen, up to eight.
+    size_t things = 0;
+    //  POCKET: the Pokemon of the cursor, where it is to choose one.
+    std::optional<size_t> target;
+    //  POCKET: how full the HP bar of each Pokemon of the party is, 0 to 1. None:
+    //  there is none, or the cursor is on it.
+    std::array<std::optional<double>, 6> party{};
 };
 
 StoryScreen read_story_screen(const ImageViewRGB32& frame);

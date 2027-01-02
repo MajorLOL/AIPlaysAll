@@ -47,10 +47,12 @@ std::vector<Pokemon::StoryCheckpoint> load_lgpe_story(const LgpeStoryHooks& hook
 //  Where the cursor of the map has to be for StepType::FLY. None: not known here.
 std::optional<StoryMapSquare> square_of_town(std::string_view town);
 //  Its row in the list of a Poke Mart.
-std::optional<size_t> row_of_ball(std::string_view ball);
+std::optional<size_t> row_of_ware(std::string_view ware);
 
 //  The checkpoint makes a new game, so there is no save before it.
 bool starts_new_game(const Pokemon::StoryCheckpoint& checkpoint);
+//  The last one: the game has saved by itself, and shows its credits after it.
+bool ends_the_story(const Pokemon::StoryCheckpoint& checkpoint);
 
 //  The badges of the whole story, in the order they are won.
 const std::vector<std::string>& lgpe_story_badges();
@@ -61,8 +63,9 @@ std::string badge_of(const std::string& checkpoint_id);
 
 //  The checkpoint to play after this one failed and its save was loaded: the
 //  training right before it when that helps (StoryPlayer::needs_training()), and
-//  otherwise itself.
-std::string checkpoint_after_load(const std::string& checkpoint_id, bool needs_training);
+//  otherwise itself. "of_kinds" (StoryPlayer::needs_kinds()): the first of the
+//  trainings right before it, since each of them has other kinds of Pokemon.
+std::string checkpoint_after_load(const std::string& checkpoint_id, bool needs_training, bool of_kinds = false);
 
 
 

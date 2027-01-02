@@ -45,7 +45,7 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         "PokemonLGPE:AutoStory",
         STRING_POKEMON + " LGPE", "Auto Story",
         "",
-        "Play the story of Let's Go, Pikachu! or Let's Go, Eevee! from a new game through Erika, Silph Co. and Sabrina to Blaine, the sixth badge (checkpoints 00.01 through 15.04). "
+        "Play the story of Let's Go, Pikachu! or Let's Go, Eevee! from a new game through the eight badges and Victory Road to the credits after the Pokémon League (checkpoints 00.01 through 19.02). "
         "The program saves after every checkpoint and sets the start below to the next one, and a failure goes back to that save. "
         "Checkpoint 00.01 starts a new game from the HOME screen: the game on the first tile, and a user without a save of it. "
         "A game that is running gets closed without saving. "
@@ -372,7 +372,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
         stats.checkpoints++;
         env.update_stats();
         AIPlaysAll::PartCounts::Go saving("Saving the game");
-        if (std::optional<StoryFailure> failure = player.save()){
+        //  (At its end the game has saved by itself.)
+        if (std::optional<StoryFailure> failure = ends_the_story(passed) ? std::nullopt : player.save()){
             saving.failed(std::format("{}", *failure));
             return failure;
         }
@@ -417,7 +418,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
         }
         const std::string saved = checkpoints[std::min(*save_at, checkpoints.size() - 1)].id;
         player.loaded();
-        const std::string next = checkpoint_after_load(saved, player.needs_training());
+        const std::string next = checkpoint_after_load(saved, player.needs_training(), player.needs_kinds());
         if (next == saved || index_of(next) < first){
             return saved;
         }
