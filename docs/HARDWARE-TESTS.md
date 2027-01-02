@@ -413,7 +413,7 @@ You never need all of this: pick the rows for the consoles you have. "Board" bel
 
 ## 4. Nintendo 3DS and DS (Luma3DS with InputRedirection and a program that sends the picture, or boards built in)
 
-New here? [3DS-TESTING.md](3DS-TESTING.md) goes through 4.7, 4.8 and 4.9 step by step. Those need no picture.
+New here? [3DS-TESTING.md](3DS-TESTING.md) goes through 4.7, 4.8, 4.9 and 4.12 step by step. Those need no picture.
 
 - [ ] **4.1 Connect the 3DS.** Do: run *Connect the 3DS* with the 3DS's address. Expect: a picture of both screens saved, the HOME menu opens and goes away again (have a game open), and the log says *The 3DS works*.
 - [ ] **4.2 Touch screen.** Do: run 3DS *AI Plays* with a goal that needs a touch (for example, open the map in Ultra Sun). Expect: the touch lands where the AI aimed on the lower screen.
@@ -428,6 +428,7 @@ New here? [3DS-TESTING.md](3DS-TESTING.md) goes through 4.7, 4.8 and 4.9 step by
 - [ ] **4.9 Ultra Sun and Ultra Moon, Trainer ID RNG** (experimental; after 4.7; **needs a new game**). Do: stand on the keyboard for the name, and run it with `**7***`. Expect: a round (a letter, the key for done, B) goes well each time, the program stops and says that the ID is next, and after your name it says which ID you got. Send the log: how many places further the ID came from is what nobody knows yet.
 - [ ] **4.10 The picture of an older 3DS or 2DS** (experimental; not a New 3DS or New 2DS). Do: start ChirunoMod as in [The picture of the 3DS](3DS-TESTING.md#the-picture-of-the-3ds), open a game, close the Rosalina menu, test the connection in the setup twice, and run *Connect the 3DS*. Expect: both tests say that the pictures come in, the light of the 3DS does not keep flashing yellow and purple, and a picture of both screens comes, in the right colors and with no half pictures, also on the page of the program while it runs, with the number of pictures a second. Send the log, the saved pictures, how many pictures a second it says, and which 3DS or 2DS you have.
 - [ ] **4.11 A shiny hunt on an older 3DS or 2DS** (experimental; after 4.10 with ChirunoMod). Do: run 4.3 for ten resets. Expect: the picture stops for a few seconds at each reset and comes back by itself. Watch whether the 3DS restarts or freezes at a reset, and whether the times of the normal battles in the log stay within half a second of each other. Send the log.
+- [ ] **4.12 Ultra Sun and Ultra Moon, Record My Walk** (experimental; after 4.7). Do: load the save, stand in the open, and run it with *Let the program walk a few steps first* on; then play a piece of the story by hand, with a door, a conversation and a battle, and press Stop. Expect: the player walks up, right, down and left for a second each, the log names each new place and each battle, and the last line says where the file is. Send that file. Also reset the game once while it records: the program should wait and go on. The guide: [Test 4](3DS-TESTING.md#test-4-record-my-walk).
 
 ## 5. Phone on this computer's USB
 

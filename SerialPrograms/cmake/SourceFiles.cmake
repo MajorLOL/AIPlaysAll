@@ -2451,6 +2451,14 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_UsumRngPrograms.cpp
     Source/AIPlaysAll/AIPlaysAll_UsumRngPrograms.h
     Source/AIPlaysAll/AIPlaysAll_UsumRng_Tests.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_Program.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_Program.h
+    Source/AIPlaysAll/UsumStory/UsumStory_Recorder.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_Recorder.h
+    Source/AIPlaysAll/UsumStory/UsumStory_Tests.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_Tests.h
+    Source/AIPlaysAll/UsumStory/UsumStory_World.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_World.h
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.h
     Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.cpp

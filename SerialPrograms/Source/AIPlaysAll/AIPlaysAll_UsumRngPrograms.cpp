@@ -35,12 +35,26 @@
 #include "AIPlaysAll_3DSMemory.h"
 #include "AIPlaysAll_UsumGame.h"
 #include "AIPlaysAll_UsumRngPrograms.h"
+#include "UsumStory/UsumStory_Program.h"
+#include "UsumStory/UsumStory_Recorder.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 namespace ThreeDS{
 
 using namespace UsumRng;
+
+
+//  ---- What every one of these programs says
+
+const char* const USUM_NEEDS =
+    "<b>What it needs:</b> a 3DS or 2DS of any model with Luma3DS, on the same home network as this computer, and version 1.2 of "
+    "the game. In the Rosalina menu (L, DOWN and SELECT) turn on two things: Miscellaneous options, \"Start InputRedirection\", "
+    "and Debugger options, \"Enable debugger\". Do that after you open the game: both are off after a restart of the 3DS, and an older 3DS "
+    "or 2DS restarts when this game opens or closes. Then the address of the 3DS in "
+    "the setup (Settings, \"Open the setup\"). No capture card, no board and no NTR-HR: the program gets no picture, so watch the "
+    "3DS itself. \"Connect the 3DS\" (in the list Nintendo 2DS/3DS) tests it.<br>"
+    "<b>When you are done:</b> turn both off again. The 3DS can freeze when its Wi-Fi stops while they are on.";
 
 
 namespace{
@@ -87,7 +101,8 @@ public:
     virtual void press(const Press& what, int hold_ms) override{
         PadState state;
         state.buttons = what.buttons;
-        state.circle_y = what.up ? 1 : 0;
+        state.circle_x = what.pad_x;
+        state.circle_y = what.up ? 1 : what.pad_y;
         state.touch_x = what.touch_x;
         state.touch_y = what.touch_y;
         m_pad->hold(m_scope, state, std::chrono::milliseconds(hold_ms));
@@ -117,6 +132,12 @@ public:
             log("The program is in the game again.", Say::STEP);
         }
         throw ConnectionLost{{"The connection with the 3DS was lost, time after time. " + m_debugger.error()}};
+    }
+
+    virtual bool search(uint32_t address, uint32_t length, const std::vector<uint8_t>& what, uint32_t& found) override{
+        return m_debugger.search(
+            m_scope, address, length, QByteArray((const char*)what.data(), (qsizetype)what.size()), found
+        ) && found != 0;
     }
 
     virtual void log(const std::string& text, Say how) override{
@@ -201,15 +222,6 @@ private:
 
 const std::string RNG_EXPERIMENTAL =
     "<b>Experimental:</b> new, and not tried on a 3DS yet: tell us how it goes. ";
-
-const char* const RNG_NEEDS =
-    "<b>What it needs:</b> a 3DS or 2DS of any model with Luma3DS, on the same home network as this computer, and version 1.2 of "
-    "the game. In the Rosalina menu (L, DOWN and SELECT) turn on two things: Miscellaneous options, \"Start InputRedirection\", "
-    "and Debugger options, \"Enable debugger\". Do that after you open the game: both are off after a restart of the 3DS, and an older 3DS "
-    "or 2DS restarts when this game opens or closes. Then the address of the 3DS in "
-    "the setup (Settings, \"Open the setup\"). No capture card, no board and no NTR-HR: the program gets no picture, so watch the "
-    "3DS itself. \"Connect the 3DS\" (in the list Nintendo 2DS/3DS) tests it.<br>"
-    "<b>When you are done:</b> turn both off again. The 3DS can freeze when its Wi-Fi stops while they are on.";
 
 
 //  ---- Shiny RNG
@@ -444,7 +456,7 @@ public:
 
 private:
     StaticTextOption SETUP_TEXT;
-    StaticTextOption NEEDS{RNG_NEEDS};
+    StaticTextOption NEEDS{USUM_NEEDS};
     IntegerEnumDropdownOption POKEMON;
     IntegerEnumDropdownOption NATURE;
     BooleanCheckBoxOption SHINY_CHARM;
@@ -594,7 +606,7 @@ public:
 
 private:
     StaticTextOption SETUP_TEXT;
-    StaticTextOption NEEDS{RNG_NEEDS};
+    StaticTextOption NEEDS{USUM_NEEDS};
     StringOption TRAINER_IDS;
     StringOption TSV;
     SimpleIntegerOption<uint32_t> LONGEST_HOURS;
@@ -628,10 +640,15 @@ public:
 void add_usum_rng_programs(std::vector<PanelEntry>& list){
     list.emplace_back(std::make_unique<ShinyRng_Descriptor>());
     list.emplace_back(std::make_unique<TrainerIdRng_Descriptor>());
+    list.emplace_back(std::make_unique<UsumStory::RecordMyWalk_Descriptor>());
 }
 
 size_t usum_rng_program_count(){
-    return 2;
+    return 3;
+}
+
+std::unique_ptr<UsumRng::Console> make_luma_console(Logger& logger, CancellableScope& scope){
+    return std::make_unique<LumaConsole>(logger, scope, nullptr);
 }
 
 
@@ -651,6 +668,11 @@ MemoryTest test_the_memory(Logger& logger, CancellableScope& scope, bool press_h
     try{
         for (std::string& line : look_at_the_game(console, press_home)){
             ret.lines.emplace_back(std::move(line));
+        }
+        if (debugger.attached()){
+            for (std::string& line : UsumStory::look_at_the_story(console)){
+                ret.lines.emplace_back(std::move(line));
+            }
         }
     }catch (Trouble& trouble){
         ret.lines.emplace_back("Stopped: " + trouble.message);

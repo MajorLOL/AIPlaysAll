@@ -567,7 +567,7 @@ public:
             true
         )
         , TEST_MEMORY(
-            "<b>Test the debugger of Luma3DS:</b><br>For Shiny RNG and Trainer ID RNG. Turn it on in the Rosalina menu (Debugger options, "
+            "<b>Test the debugger of Luma3DS:</b><br>For Shiny RNG, Trainer ID RNG and Record My Walk. Turn it on in the Rosalina menu (Debugger options, "
             "\"Enable debugger\"), and have Ultra Sun or Ultra Moon open with the player in the world. Over Wi-Fi only.",
             LockMode::LOCK_WHILE_RUNNING,
             true

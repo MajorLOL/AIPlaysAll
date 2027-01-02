@@ -7,13 +7,14 @@
 | **1. Connect the 3DS** | Tests the connection, and writes a report that you can send us | A 3DS with Luma3DS |
 | **2. Shiny RNG** | Works out when a legendary, an Ultra Beast or a gift is shiny, and presses A at that moment | The same, with Ultra Sun or Ultra Moon |
 | **3. Trainer ID RNG** | Starts a new game with a trainer ID that you choose | The same, and a game whose save may go |
+| **4. Record My Walk** | Writes down where you walk while you play: the first step to an Auto Story for these games | The same as 2, and a piece of the story to play |
 
 ## Before you start
 
 - **A 3DS or 2DS of any model with Luma3DS** (custom firmware), on the same home network as your computer. Not on it yet? The guide that everybody uses is [3ds.hacks.guide](https://3ds.hacks.guide/). Changing a console is your own choice and at your own risk.
 - **AIPlaysAll, the newest build.** Builds before v0.3.24.13 do not have these programs, and v0.3.28.6 and a few after it make ChirunoMod hang on an older 3DS or 2DS. The [Releases page](https://github.com/MajorLOL/AIPlaysAll/releases) does not put the builds in the order of their numbers (v0.3.24.9 stands above v0.3.24.13), so look at the number and not at the place. Already have AIPlaysAll? Choose *Every build* in **About**, and it offers you the newest one. [QUICKSTART.md](QUICKSTART.md) tells how to install it: only take this build instead of the one it names. You need no board and no capture card.
-- For *Shiny RNG* and *Trainer ID RNG*: **Pokémon Ultra Sun or Ultra Moon, version 1.2** (the newest update of the game; the HOME menu shows the version on the upper screen). A copy of your save first is wise, for example with Checkpoint.
-- The picture of the 3DS on your computer is **not** needed for these two. You watch the 3DS itself. Other programs do need it: [The picture of the 3DS](#the-picture-of-the-3ds).
+- For *Shiny RNG*, *Trainer ID RNG* and *Record My Walk*: **Pokémon Ultra Sun or Ultra Moon, version 1.2** (the newest update of the game; the HOME menu shows the version on the upper screen). A copy of your save first is wise, for example with Checkpoint.
+- The picture of the 3DS on your computer is **not** needed for these three. You watch the 3DS itself. Other programs do need it: [The picture of the 3DS](#the-picture-of-the-3ds).
 
 ## Turn on two things on the 3DS
 
@@ -77,9 +78,25 @@ Tell us: which Pokémon, how many resets it took, whether the Pokémon that the 
 
 Tell us: the ID that was expected, the ID that you got, and what the program said about the correction. That number is the thing we could not find out without a 3DS.
 
+## Test 4: Record My Walk
+
+**What it is for.** We want an *Auto Story* for Ultra Sun and Ultra Moon: a program that plays the story by itself, as AIPlaysAll does for other Pokémon games. For those games everybody can look up where the walls, the doors and the people are. For Ultra Sun and Ultra Moon nobody has published that, so the program has to learn the way from players. You play as you always do, and it writes down where you go. **It plays nothing by itself yet.**
+
+1. Do *Connect the 3DS* first. Its report should now also say *Objects: 8 of 8 as expected*, where the player stands and how far the story is. Something else? Send us that report: then the recording does not work yet either.
+2. Load your save and stand in the world. In the list **Pokémon Ultra Sun and Ultra Moon**, choose **Record My Walk**.
+3. The first time, turn on **Let the program walk a few steps first**, and stand in the open, away from tall grass and doors. The program holds the circle pad up, right, down and left for a second each. Does the player walk in those four directions? That is the first time the program moves the player by itself, so tell us.
+4. Press **Start**, and play a piece of the story with few detours. Any piece helps. The beginning helps most: a new game, from the first step to the first trial. Walk, do not ride a Pokémon where you can walk.
+5. Press **Stop** when you have had enough. The log says where the file is: `UltraSunMoon-walk-....jsonl`, in the folder `3DS` of the program's user files. **Send us that file**, and a word on what you played.
+
+**What is in the file:** where you walked, the doors, the place of the goal flag of the Rotom Dex, when somebody talked to you and which buttons you pressed then, the numbers and levels of the Pokémon in a battle, and which marks of the story changed. **What is not in it:** your name, your trainer ID, the address of the 3DS, and what you type on the keyboard of the game. It is plain text, so you can look for yourself.
+
+**One more report helps a lot.** Talk to somebody who asks a question with *Yes* and *No* (the nurse of a Pokémon Center does), leave the question open, and run *Connect the 3DS* once more. The program looks then in the memory for the question and its answers, which takes up to a minute. That is how a program can learn to answer.
+
+You may reset the game, or close it and open it again: the program waits until it is back. On an older 3DS or 2DS the two things of the Rosalina menu have to be turned on again then.
+
 ## The picture of the 3DS
 
-*Shiny RNG* and *Trainer ID RNG* need no picture: skip this for them. *Shiny Hunt - Soft Reset*, *Shiny Hunt - Gift Reset*, *Shiny Hunt - Eggs* and *AI Plays* look at the screens. A program on the 3DS sends these to the computer, and AIPlaysAll finds out by itself which one runs:
+*Shiny RNG*, *Trainer ID RNG* and *Record My Walk* need no picture: skip this for them. *Shiny Hunt - Soft Reset*, *Shiny Hunt - Gift Reset*, *Shiny Hunt - Eggs* and *AI Plays* look at the screens. A program on the 3DS sends these to the computer, and AIPlaysAll finds out by itself which one runs:
 
 | Your 3DS | The program for it | What AIPlaysAll gets |
 |---|---|---|
@@ -105,7 +122,7 @@ Both are separate projects. Only one program on the computer can take the pictur
 | *The debugger of Luma3DS does not let the program in* | Is *Enable debugger* on? It is off after a restart, and an older 3DS or 2DS restarts when the game opens. Is the address right? (It is in the Rosalina menu, at the top right.) Are the computer and the 3DS on the same network, and not on a guest network? |
 | *Luma3DS does not let the program into it*, or the game stands still after the program lost the connection | In the Rosalina menu, **Debugger options**: choose *Disable debugger* and then *Enable debugger*. That lets the game go on too. |
 | *It is in another process* | Press **Start** again: the program has let go of it. The same again? In the Rosalina menu, **Debugger options**: choose *Disable debugger* and then *Enable debugger*. |
-| *No answer from the 3DS*, on the page of the setup | *Shiny RNG* and *Trainer ID RNG* need no picture. Press **Continue**: the address is kept. |
+| *No answer from the 3DS*, on the page of the setup | *Shiny RNG*, *Trainer ID RNG* and *Record My Walk* need no picture. Press **Continue**: the address is kept. |
 | *No picture came*, or *it may be another program than ChirunoMod* | Close the Rosalina menu with B: no picture comes while it is open. Close Snickerstream and other viewers. Does another program for the picture run on the 3DS? Start ChirunoMod instead: [The picture of the 3DS](#the-picture-of-the-3ds). |
 | The light of the 3DS keeps flashing yellow and purple, and there is *no answer* or no picture | ChirunoMod hangs: in version 0.2.2 a connection that ends within a tenth of a second does that. Hold POWER until the 3DS is off, turn it on, and start ChirunoMod again. The first builds of AIPlaysAll that knew ChirunoMod (v0.3.28.6 and a few after it) caused this themselves: take a newer one. |
 | *Buttons: HOME did not stop the game* | Turn *Start InputRedirection* on again. Another program on your computer that sends buttons to the 3DS must be closed. |
@@ -128,6 +145,8 @@ Send the report of *Connect the 3DS*, the log (**Copy for AI** under the log), a
 - Whether Luma3DS lets the program read the memory **while the game goes on**. If not, the program holds the game for a moment at every reading, and the report says so.
 - How long a press takes over Wi-Fi, and how much that changes. A 3DS close to the router is best.
 - By how many places the trainer ID is off.
+- Whether the places of the story in the memory are right on a real 3DS. Others found them with the game in an emulator; the report of *Connect the 3DS* compares eight of them with what they should be.
+- Whether a program can walk well enough over Wi-Fi to follow a recorded way. The four steps at the beginning of *Record My Walk* are the first answer. One minute of the story can never be played this way: the first Ultra Warp Ride is steered by tilting the 3DS.
 - Whether the debugger, InputRedirection and the program that sends the picture work together at the same time.
 - How well the picture of ChirunoMod comes in with AIPlaysAll: it was tried with a made-up 2DS only. With another viewer (Chokistream), a player with a 2DS gets 1.7 pictures a second of each screen (1 January 2027, on the HOME menu; with a game open it can be less).
 - Whether an older 3DS or 2DS also restarts when the game is **reset** with L + R + START + SELECT. Then *Shiny RNG* cannot go on after its first try there, and ChirunoMod may have to be started again. Tell us what you see.

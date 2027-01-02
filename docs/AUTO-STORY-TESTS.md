@@ -21,6 +21,7 @@ The last column is the number of the item with the full steps in [HARDWARE-TESTS
 | Emerald | Not tested | *Start a new game* (**deletes the save**), to the fifth badge (Norman) | Calculated: 3.5 to 4.5 hours of battles and training, without the walking | A lost battle now and then is normal: it tries again | 2.71 |
 | Ruby, Sapphire | Not tested | Choose the game at *Game*, then *Start a new game* (**deletes the save**), to the fifth badge (Norman) | Calculated: 4.5 to 5.5 hours of play and training | With Treecko several tries against Flannery are normal | 2.272 |
 | [Red, Blue, Yellow](RBY-AUTOSTORY.md), [Gold, Silver, Crystal](GSC-AUTOSTORY.md) | Not tested in the real game | The built-in mGBA without a save, with your own English game file | 10 to 40 minutes of play for each segment | Keep a copy of your `.sav` file first | 3.13a, 3.13b |
+| [Ultra Sun/Ultra Moon](3DS-TESTING.md#test-4-record-my-walk) | **No Auto Story yet**: it has to learn the way from players | *Record My Walk* on a 3DS or 2DS with Luma3DS, while you play yourself | As long as you like | Send us the file: the walk from a new game to the first trial helps most | 4.12 |
 | [Pokémon XD](ORRE-AUTOSTORY.md) | Not tested | The first chapter only, on a Switch 2 or a GameCube | Not measured | **Saves over your save**, and asks for help often the first time | 2.270 |
 | [Pokémon Colosseum](ORRE-AUTOSTORY.md) | Not tested | The first chapter only, on a GameCube | Not measured | **Saves over your save**, and asks for help often the first time | 2.270 |
 
