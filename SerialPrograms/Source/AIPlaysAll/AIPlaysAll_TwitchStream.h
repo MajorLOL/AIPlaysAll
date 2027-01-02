@@ -42,7 +42,6 @@
 #include <mutex>
 #include <optional>
 #include <string>
-#include <thread>
 #include <vector>
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
@@ -52,6 +51,7 @@
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_StoryProgress.h"
 
@@ -366,7 +366,7 @@ private:
 
     //  The overlay of the stream (AIPlaysAll_DirectStreamScene.h).
     uint64_t m_direct_overlay = 0;
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 
@@ -417,7 +417,7 @@ private:
     bool m_done = false;
     std::atomic<bool> m_timed_out;
     std::atomic<bool> m_stopped;
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 

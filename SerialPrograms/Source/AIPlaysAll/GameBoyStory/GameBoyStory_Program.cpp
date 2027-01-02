@@ -27,6 +27,7 @@
 #include "Controllers/MgbaLink/MgbaLink_Protocol.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "AIPlaysAll/AIPlaysAll_Commentary.h"
 #include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
 #include "AIPlaysAll/AIPlaysAll_PartCounts.h"
@@ -634,6 +635,16 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
         START_SEGMENT.set_value(0);
         request_panel_settings_save();
         allow_restart(RESTART_AFTER_ERROR);
+        //  "Pokemon Yellow": its version in the collection is "yellow".
+        std::vector<int> numbers;
+        for (const Mate& mate : side->team()){
+            if (!mate.egg){
+                numbers.push_back(mate.dex);
+            }
+        }
+        std::string version = game.substr(game.rfind(' ') + 1);
+        std::transform(version.begin(), version.end(), version.begin(), [](char c){ return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c; });
+        Collection::numbers_registered(m_family.identifier, numbers, version);
     });
 
     Engine engine(*story, *side, console, options, reporter);

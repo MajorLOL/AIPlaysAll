@@ -97,6 +97,7 @@
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
@@ -119,6 +120,10 @@
 #include "AIPlaysAll_CardColors.h"
 #include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_CardFeed.h"
+#include "AIPlaysAll_Collection.h"
+#include "AIPlaysAll_CollectionData.h"
+#include "AIPlaysAll_CollectionImport.h"
+#include "AIPlaysAll_CollectionWays.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll_Avatar.h"
@@ -145,6 +150,7 @@
 #include "AIPlaysAll_NetConsoles.h"
 #include "AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll_Panel.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_QtFaults.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
@@ -165,6 +171,7 @@
 #include "AIPlaysAll_SwitchPiSetup.h"
 #include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_TimeLeft.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_Update.h"
@@ -6627,7 +6634,7 @@ public:
         const QSize picture = m_picture.size();
         const PhoneSource phone = m_phone;
         std::shared_ptr<PhoneTouches> touches = m_touches;
-        std::thread([phone, touches, picture, from, to, ms, swipe]{
+        PoolThread([phone, touches, picture, from, to, ms, swipe]{
             std::lock_guard<std::mutex> lock(touches->lock);
             try{
                 const MobileAgent agent(phone.host, phone.port, phone.token, 5000);
@@ -6997,7 +7004,7 @@ private:
         if (m_phone_audio){
             //  The last holder waits for its thread (a connection that is being
             //  made can take seconds): not on the window's thread.
-            std::thread([audio = std::move(m_phone_audio)]() mutable{
+            PoolThread([audio = std::move(m_phone_audio)]() mutable{
                 audio.reset();
             }).detach();
             m_phone_audio.reset();
@@ -7033,7 +7040,7 @@ private:
         std::shared_ptr<PhoneAsk> state = std::make_shared<PhoneAsk>();
         m_ask = state;
         const PhoneSource phone = m_phone;
-        std::thread([phone, state]{
+        PoolThread([phone, state]{
             QString message;
             bool ok = false;
             try{
@@ -12001,6 +12008,9 @@ protected:
         }else if (m_run != RunState::NONE){
             //  What the main window says of it ("Running Spin PokeStops 2:18").
             line = m_canvas->app_state_text().isEmpty() ? T("Running") : m_canvas->app_state_text();
+            if (m_run == RunState::RUNNING){
+                line += QString::fromUtf8(" \xc2\xb7 ") + TimeLeft::line(TimeLeft::now(), QDateTime::currentMSecsSinceEpoch());
+            }
         }
         draw_text_cy(painter, QFontMetricsF(hint).elidedText(line, Qt::ElideRight, room), x, 982, hint,
             idle_run ? white(0.6 * a) : with_alpha(ORANGE, 0.95 * a));
@@ -21222,10 +21232,16 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     }
     checker.check(frlg >= 0, "FireRed and LeafGreen is one of the games");
     if (frlg >= 0){
+        TimeLeft::Estimate left;
+        left.kind = TimeLeft::Kind::ENDS;
+        left.low_ms = left.high_ms = 45 * 60000;
+        left.runs = 5;
+        TimeLeft::show_sample(left);
         canvas.pick_program(frlg, "Auto Story");
         canvas.wait(1.5);
         checker.check(canvas.page_name() == "programs", "a game has its page, not " + canvas.page_name());
         shot(canvas, "-05-game");
+        checker.check(words.contains(TimeLeft::usual_line(left)), name + ": the page says how long the program takes: " + TimeLeft::usual_line(left));
         //  What is wrong with the picture is said next to the small one, and over the large one.
         CardClaim::Holder holder;
         holder.held = true;
@@ -21251,6 +21267,18 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         log.add(1, "[Program]: The way north is blocked: it takes the way around.", 40000);
         log.add(0, "[Program]: Current Stats: Loops: 41 - Errors: 1", 20000);
         log.add(0, "[Program]: Battle won against Lass Ali.", 5000);
+        canvas.wait(1.2);
+        shot(canvas, "-06-stage-time-left");
+        checker.check(words.contains("~" + TimeLeft::about(left.low_ms)), name + ": while it plays, the page says how long it still takes");
+        left = TimeLeft::Estimate();
+        TimeLeft::show_sample(left);
+        canvas.wait(0.6);
+        shot(canvas, "-06-stage-time-unknown");
+        checker.check(QString(words.join(" ")).remove(' ').contains(TimeLeft::line(left, 0).remove(' ')), name + ": or why it does not know that yet: " + words.join(", ").left(600));
+        left.kind = TimeLeft::Kind::STORY;
+        left.part_ms = 25 * 60000;
+        left.low_ms = left.high_ms = (qint64)31 * 3600000;
+        TimeLeft::show_sample(left);
         story_progress_start("Pokemon FireRed: Auto Story", {
             "Boulder Badge", "Cascade Badge", "Thunder Badge", "Rainbow Badge", "Soul Badge", "Marsh Badge", "Volcano Badge", "Earth Badge"
         });
@@ -21313,6 +21341,7 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         checker.check(words.contains(T("Next: %1").arg("Quaking Earth Titan")), name + ": of 18 badges the next one is named: " + words.join(", ").left(300));
         canvas.set_state(false, QString());
         story_progress_end();
+        TimeLeft::show_sample(std::nullopt);
         canvas.wait(0.6);
     }
     //  An AI plays: what it thinks and presses, and the field to tell it something.
@@ -21393,6 +21422,68 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     canvas.go_room("trade");
     canvas.wait(1.5);
     shot(canvas, "-10-trade");
+
+    //  ---- the collection: the player of the test has a FireRed and a HOME
+    //  here, and a Violet on console 2
+    canvas.go_room("collection");
+    canvas.wait(2.5);
+    {
+        const auto value = [&](const char* key){
+            for (const QString& part : canvas.page_state().split(';')){
+                if (part.startsWith(QString::fromLatin1(key) + "=")){
+                    return part.section('=', 1);
+                }
+            }
+            return QString();
+        };
+        checker.check(canvas.page_name() == "collection" && value("game") == "all" && value("have").toInt() > 200 && value("steps").toInt() > 2,
+            name + ": the collection of all games: " + canvas.page_name() + ", " + canvas.page_state());
+        checker.check(value("have").toInt() + value("shown").toInt() == value("of").toInt(), name + ": it starts with all that is missing: " + canvas.page_state());
+        shot(canvas, "-29-collection");
+        canvas.click("cgame:1");
+        canvas.wait(0.6);
+        checker.check(value("game") == "violet", name + ": the Violet of console 2: " + canvas.page_state());
+        canvas.click("cgo");
+        canvas.wait(0.6);
+        checker.check(canvas.last_url() == "console:2/collection:PokemonSV", name + ": what it misses is caught on console 2: " + canvas.last_url());
+        canvas.click("cgame:0");
+        canvas.wait(0.6);
+        const int have = value("have").toInt();
+        checker.check(value("game") == "firered" && value("of").toInt() > 151 && have > 80 && value("first") == "PokemonFRLG:AutoStory",
+            name + ": FireRed, and what catches the rest: " + canvas.page_state());
+        shot(canvas, "-30-collection-game");
+        canvas.click("mon:charmander");
+        canvas.wait(0.6);
+        checker.check(value("pick") == "charmander" && canvas.has_hit("mon-have"), name + ": all about one Pokemon: " + canvas.page_state());
+        shot(canvas, "-31-collection-pokemon");
+        canvas.click("mon-have");
+        canvas.wait(0.6);
+        checker.check(value("have").toInt() == have + 1, name + ": it is ticked as had: " + canvas.page_state());
+        canvas.click("mon-have");
+        canvas.click("mon-close");
+        canvas.wait(0.6);
+        checker.check(value("have").toInt() == have && value("pick").isEmpty(), name + ": and not any more: " + canvas.page_state());
+        canvas.click("cstep:1");
+        canvas.wait(0.6);
+        shot(canvas, "-32-collection-step");
+        canvas.type_text("pikac");
+        canvas.wait(0.6);
+        checker.check(value("shown") == "1", name + ": a name that is typed is found: " + canvas.page_state());
+        canvas.press_key(Qt::Key_Escape);
+        canvas.press_key(Qt::Key_Escape);
+        canvas.click("cversion:leafgreen");
+        canvas.wait(0.6);
+        checker.check(value("game") == "leafgreen" && value("have") == "0", name + ": LeafGreen is another save: " + canvas.page_state());
+        canvas.click("cversion:firered");
+        canvas.wait(0.6);
+        checker.check(value("have").toInt() == have, name + ": and FireRed is as it was: " + canvas.page_state());
+        canvas.click("cgo");
+        canvas.wait(1.2);
+        checker.check(canvas.page_name() == "programs" && canvas.has_hit("to-collection"), name + ": the button opens the page of the program, not " + canvas.page_name());
+        canvas.click("to-collection");
+        canvas.wait(1.0);
+        checker.check(canvas.page_name() == "collection" && value("game") == "firered", name + ": and a game leads to its collection: " + canvas.page_state());
+    }
     canvas.go_room("devices");
     canvas.wait(1.0);
     shot(canvas, "-11-devices");

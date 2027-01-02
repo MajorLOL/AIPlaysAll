@@ -25,6 +25,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Pokemon_BoxCursor.h"
 #include "Pokemon/Pokemon_CollectedPokemonInfo.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "PokemonHome_BoxNavigation.h"
 #include "PokemonHome_BoxNavigator.h"
 #include "PokemonHome_BoxSorterLivingDex.h"
@@ -558,6 +559,13 @@ void BoxSorterLivingDex::program(SingleSwitchProgramEnvironment& env, ProControl
         env, context, first_reject_box, reject_box_count,
         sort_preferences, OT_NAME_LANGUAGE, Language::None
     );
+
+    //  AIPlaysAll: the page "Collection" has them from now on.
+    {
+        auto all_boxes_data = living_dex_boxes_data;
+        all_boxes_data.insert(all_boxes_data.end(), reject_boxes_data.begin(), reject_boxes_data.end());
+        AIPlaysAll::Collection::boxes_seen(env.program_info().program_id, all_boxes_data, false);
+    }
 
     if (DRY_RUN){
         save_boxes_data_to_json(living_dex_boxes_data, "living_boxes_unsorted.json");

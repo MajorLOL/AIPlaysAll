@@ -35,6 +35,7 @@
 #include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/AIPlaysAll_TextFinder.h"
+#include "AIPlaysAll/AIPlaysAll_TimeLeft.h"
 #include "AIPlaysAll/AIPlaysAll_VideoMessages.h"
 
 namespace PokemonAutomation{
@@ -406,6 +407,11 @@ void ProgramSession::run_program(){
         AIPlaysAll::Discord::program_started(m_descriptor.category() + ": " + m_descriptor.display_name());
         //  AIPlaysAll: which parts of it fail (AIPlaysAll_PartCounts.h).
         AIPlaysAll::PartCounts::run_started(m_descriptor.category() + ": " + m_descriptor.display_name());
+        //  AIPlaysAll: how long it still takes, from its earlier runs
+        //  (AIPlaysAll_TimeLeft.h).
+        AIPlaysAll::TimeLeft::run_started(
+            identifier(), m_descriptor.category() + ": " + m_descriptor.display_name(), m_instance->to_json().dump()
+        );
         AIPlaysAll::Discord::ProgramEnd program_end = AIPlaysAll::Discord::ProgramEnd::FAILED;
         std::string program_end_reason;
         //  AIPlaysAll: a program that ends by itself can say that it did not
@@ -582,6 +588,7 @@ void ProgramSession::run_program(){
             program_end_reason, stats,
             std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - run_started).count()
         );
+        AIPlaysAll::TimeLeft::run_ended(program_end == AIPlaysAll::Discord::ProgramEnd::FINISHED && !missed);
         AIPlaysAll::program_run_ended(
             program_end == AIPlaysAll::Discord::ProgramEnd::FINISHED ? AIPlaysAll::ProgramRunEnd::FINISHED
                 : program_end == AIPlaysAll::Discord::ProgramEnd::STOPPED ? AIPlaysAll::ProgramRunEnd::STOPPED

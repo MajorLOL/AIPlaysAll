@@ -1,5 +1,8 @@
 {
- "<b>What you play yourself:</b><br>After 01.25: Dynamax Adventures in the Max Lair, until you have three Pokemon of level 65. The program stops there and says what to do. When that is done, press Start again. From 01.20 on the game needs the expansion The Crown Tundra.": "<b>需要你自己玩的部分：</b><br>01.25 之后：在极巨巢穴（Max Lair）进行极巨大冒险，直到拥有三只 65 级的宝可梦。程序会在那里停下，并说明要做什么。完成后，再次点击“开始”。从 01.20 起，游戏需要扩展内容“冠之雪原”。",
+ "<b>What the game needs:</b><br>The expansion The Crown Tundra, from 01.20 on: there the program gets the strong Pokemon for the rest of the story.": "<b>游戏需要：</b><br>从 01.20 起需要扩展内容“冠之雪原”：程序会在那里获得后续剧情所需的强力宝可梦。",
+ "<b>The three strong Pokemon:</b><br>From 02.01 on the story needs three Pokemon of level 65 from the Max Lair. The program can play Dynamax Adventures for them, alone with three Trainers of the game (experimental, it takes some hours). Or you catch them yourself: then it stops after 01.25, says what to do, and goes on at 02.01.": "<b>三只强力宝可梦：</b><br>从 02.01 起，剧情需要三只来自极巨巢穴（Max Lair）的 65 级宝可梦。程序可以为此进行极巨大冒险，只与三名游戏内的训练家同行（实验性，需要几个小时）。你也可以自己捕捉：这时程序会在 01.25 之后停下，说明要做什么，然后从 02.01 继续。",
+ "The program catches them": "由程序捕捉",
+ "I catch them myself": "我自己捕捉",
  "<b>Game Language:</b><br>The language of the game. A new game gets it, and in the Wild Area the program reads the names of the areas when it is English. The story was only played in English so far.": "<b>游戏语言：</b><br>游戏所用的语言。新游戏会使用它；如果是英语，程序会在旷野地带读取各区域的名称。到目前为止，剧情只用英语版玩过。",
  "<b>Attempts per Checkpoint:</b><br>A checkpoint that fails loads the save before it and tries again, up to this many times in all.": "<b>每个检查点的尝试次数：</b><br>检查点失败时，会读取它之前的存档并重试，总共最多尝试这么多次。",
  "<b>Load the save first:</b><br>A run from a checkpoint after 00.00 loads the save before it starts. Off: it starts from wherever the game is, which must be the start of that checkpoint.": "<b>先读取存档：</b><br>从 00.00 之后的检查点开始运行时，会先读取它之前的存档再开始。关闭时：从游戏当前所在的位置开始，该位置必须是该检查点的起点。",

@@ -1002,7 +1002,7 @@ UnitTestResult check_plans(CancellableScope&){
     std::string expected;
     for (const Chapter& chapter : {
         Chapter{0, 0, 1},
-        Chapter{1, 1, 25},
+        Chapter{1, 1, 29},
         Chapter{2, 1, 2},
         Chapter{3, 1, 10},
         Chapter{4, 1, 11},
@@ -1040,7 +1040,7 @@ UnitTestResult check_own_parts(CancellableScope&){
             badges += std::format("{} {} {}, ", checkpoint.id, badges_before(checkpoint.id), badge_of(checkpoint.id));
         }
     }
-    if (own_parts != "01.25 " || !own_part_after(checkpoints.back().id).empty()){
+    if (own_parts != "" || !own_part_after(checkpoints.back().id).empty()){
         return "the parts of the player: " + own_parts;
     }
     if (badges != "04.11 0 Grass, 05.14 1 Water, 06.14 2 Fire, 07.17 3 Fighting or Ghost, 08.04 4 Fairy, " ||
@@ -1068,7 +1068,9 @@ UnitTestResult check_start_by_place(CancellableScope&){
         Case{"07.10", "Route 6", ""},
         Case{"07.10", "", "07.10"},
         Case{"07.10", "Somewhere else entirely", "07.10"},
-        Case{"02.01", "", "02.01", 0},
+        Case{"02.01", "Slippery Slope", "02.01"},
+        Case{"02.01", "Max Lair", "01.26"},
+        Case{"02.01", "", "02.01"},
         Case{"07.11", "Wild Area", "07.11", 0},
         Case{"00.00", "", "00.00", 0},
     }){
@@ -1560,6 +1562,7 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     add_tests_AutoStoryWooloo(database);
     add_tests_AutoStoryTerrain(database);
     add_tests_AutoStoryExplore(database);
+    add_tests_AutoStoryLair(database);
     add_tests_AutoStoryPlanFiles(database);
 }
 

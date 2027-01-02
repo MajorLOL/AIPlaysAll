@@ -1905,6 +1905,15 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ClipRate.h
     Source/AIPlaysAll/AIPlaysAll_Avatar.cpp
     Source/AIPlaysAll/AIPlaysAll_Avatar.h
+    Source/AIPlaysAll/AIPlaysAll_Collection.cpp
+    Source/AIPlaysAll/AIPlaysAll_Collection.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionData.cpp
+    Source/AIPlaysAll/AIPlaysAll_CollectionData.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionImport.cpp
+    Source/AIPlaysAll/AIPlaysAll_CollectionImport.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionRoom.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionWays.cpp
+    Source/AIPlaysAll/AIPlaysAll_CollectionWays.h
     Source/AIPlaysAll/AIPlaysAll_Commentary.cpp
     Source/AIPlaysAll/AIPlaysAll_Commentary.h
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.cpp
@@ -2027,6 +2036,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Speaker.h
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.h
+    Source/AIPlaysAll/AIPlaysAll_TimeLeft.cpp
+    Source/AIPlaysAll/AIPlaysAll_TimeLeft.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
     Source/AIPlaysAll/AIPlaysAll_FileHolders.cpp
@@ -2259,6 +2270,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PaperMario.h
     Source/AIPlaysAll/AIPlaysAll_PokemonSnap.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonSnap.h
+    Source/AIPlaysAll/AIPlaysAll_PoolThread.cpp
+    Source/AIPlaysAll/AIPlaysAll_PoolThread.h
+    Source/AIPlaysAll/AIPlaysAll_PoolThread_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_StillPicture.cpp
     Source/AIPlaysAll/AIPlaysAll_StillPicture.h
     Source/AIPlaysAll/AIPlaysAll_SteadyFile.cpp
@@ -2773,6 +2787,8 @@ file(GLOB LIBRARY_SOURCES
     Source/Pokemon/Pokemon_StatsCalculation.h
     Source/Pokemon/Pokemon_Strings.cpp
     Source/Pokemon/Pokemon_Strings.h
+    Source/Pokemon/Pokemon_TradeGuide.cpp
+    Source/Pokemon/Pokemon_TradeGuide.h
     Source/Pokemon/Pokemon_Types.cpp
     Source/Pokemon/Pokemon_Types.h
     Source/Pokemon/Pokemon_Xoroshiro128Plus.cpp
@@ -5377,6 +5393,11 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryJourney.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryJourney.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryJourney_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLair.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLair.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLair_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLairConsole.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLairConsole.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLearnedWays.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLearnedWays.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMenus.cpp
@@ -5385,6 +5406,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMotion.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryNewGame.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryNewGame.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryParty.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryParty.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPartyScreen.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPartyScreen.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlaceNames.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlaceNames.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlaces.cpp

@@ -2103,7 +2103,7 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI.h`, `PokemonSwSh_MaxLair_AI_SelectMove.cpp`, `PokemonSwSh_MaxLair_AI_Tools.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State.cpp`, `PokemonSwSh_MaxLair_State.h`, `PokemonSwSh_MaxLair_StateMachine.cpp`, `PokemonSwSh_MaxLair_StateMachine.h`, `PokemonSwSh_MaxLair_StateTracker.cpp`, `PokemonSwSh_MaxLair_StateTracker.h`, `PokemonSwSh_MaxLair_Stats.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options.h`
-- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Program/PokemonSwSh_MaxLair_Run_Adventure.cpp`, `PokemonSwSh_MaxLair_Run_Adventure.h`, `PokemonSwSh_MaxLair_Run_Battle.cpp`, `PokemonSwSh_MaxLair_Run_CaughtScreen.cpp`, `PokemonSwSh_MaxLair_Run_EnterLobby.cpp`, `PokemonSwSh_MaxLair_Run_EnterLobby.h`, `PokemonSwSh_MaxLair_Run_StartSolo.cpp`, `PokemonSwSh_MaxLair_Run_StartSolo.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Program/PokemonSwSh_MaxLair_Run_Adventure.cpp`, `PokemonSwSh_MaxLair_Run_Adventure.h`, `PokemonSwSh_MaxLair_Run_Battle.cpp`, `PokemonSwSh_MaxLair_Run_CaughtScreen.cpp`, `PokemonSwSh_MaxLair_Run_CaughtScreen.h`, `PokemonSwSh_MaxLair_Run_EnterLobby.cpp`, `PokemonSwSh_MaxLair_Run_EnterLobby.h`, `PokemonSwSh_MaxLair_Run_StartSolo.cpp`, `PokemonSwSh_MaxLair_Run_StartSolo.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp`, `PokemonSwSh_PkmnLib_Battle.h`, `PokemonSwSh_PkmnLib_Matchup.cpp`, `PokemonSwSh_PkmnLib_Matchup.h`, `PokemonSwSh_PkmnLib_Moves.h`, `PokemonSwSh_PkmnLib_Pokemon.cpp`, `PokemonSwSh_PkmnLib_Pokemon.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_RaidItemFarmerOKHO.cpp`, `PokemonSwSh_RaidItemFarmerOKHO.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperEU.cpp`, `PokemonSwSh_DaySkipperEU.h`, `PokemonSwSh_DaySkipperJPN-7.8k.cpp`, `PokemonSwSh_DaySkipperJPN-7.8k.h`, `PokemonSwSh_DaySkipperJPN.cpp`, `PokemonSwSh_DaySkipperJPN.h`, `PokemonSwSh_DaySkipperUS.cpp`, `PokemonSwSh_DaySkipperUS.h`
@@ -2327,6 +2327,16 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery_Tests.cpp`, `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_StaticSpots_Tests.cpp`
 - M `CHANGES.md`, `CHANGED-FILES.md`, `docs/HARDWARE-TESTS.md`
 
+## Collection: what you have and miss in every Pokémon game (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Collection.cpp`, `AIPlaysAll_Collection.h`, `AIPlaysAll_CollectionData.cpp`, `AIPlaysAll_CollectionData.h`, `AIPlaysAll_CollectionImport.cpp`, `AIPlaysAll_CollectionImport.h`, `AIPlaysAll_CollectionRoom.h`, `AIPlaysAll_CollectionWays.cpp`, `AIPlaysAll_CollectionWays.h`
+- A `SerialPrograms/Source/Pokemon/Pokemon_TradeGuide.cpp`, `Pokemon_TradeGuide.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/collection/collection.json`, `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/collection.json`, `SerialPrograms/Tools/CollectionGen/`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_SelfTest.cpp`, `Resources/aiplaysall.qrc`, `GameBoyStory/GameBoyStory_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp`, `PanelLists.h`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`, `SerialPrograms/CMakeLists.txt` (`/bigobj` for `AIPlaysAll_Setup.cpp`)
+- M `SerialPrograms/Source/Pokemon/Pokemon_Notification.cpp`, and in `SerialPrograms/Source/VideoGames`: `PokemonHome/Programs/PokemonHome_BoxSorter.cpp`, `PokemonHome_BoxSorterLivingDex.cpp`, `PokemonSV/Programs/Boxes/PokemonSV_BoxSorter.cpp`, `PokemonLZA/Programs/PokemonLZA_BoxSorter.cpp`, `PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryConsole.cpp`, `PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxSorter.cpp`, `PokemonFRLG_BoxSorterLivingDex.cpp`, `PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallenge.cpp`, `PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStory.cpp`, `PokemonFRLG_AutoStoryTools.cpp`, `PokemonFRLG_AutoStoryTools.h`
+- M `CHANGES.md`, `CHANGED-FILES.md`, `CREDITS.md`, `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`
+
 ## Every game under its own console (1 January 2027)
 
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast as consoles), `SerialPrograms/Source/PanelLists.cpp` (the consoles of a program)
@@ -2372,5 +2382,14 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/save-backup.json`
 - M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp` (`close_game_from_home()` waits for the copy of a modded Switch)
 - M `SerialPrograms/Source/CommonFramework/Main.cpp`, `GlobalSettingsPanel.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`
+
+## How long a program still takes (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TimeLeft.cpp`, `AIPlaysAll_TimeLeft.h`
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::TimeLeft::run_started()` and `run_ended()`)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_RunStats.cpp`, `AIPlaysAll_RunStats.h`, `AIPlaysAll_StoryProgress.cpp`, `AIPlaysAll_HuntPace.cpp`, `AIPlaysAll_PokemonGoDaily.cpp`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/time-left.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`

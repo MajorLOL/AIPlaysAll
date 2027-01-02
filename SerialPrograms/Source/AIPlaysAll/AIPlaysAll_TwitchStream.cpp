@@ -1027,7 +1027,7 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
         (m_between_runs ? " (No program reads the chat: only !help is answered.)" : ""),
         COLOR_BLUE
     );
-    m_thread = std::thread([this]{
+    m_thread = PoolThread([this]{
         run();
     });
 }
@@ -1788,7 +1788,7 @@ DeviationWatch::DeviationWatch(
         limit_ms = max_ms;
     }
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(limit_ms);
-    m_thread = std::thread([this, &scope, deadline, stop_asked = std::move(stop_asked)]{
+    m_thread = PoolThread([this, &scope, deadline, stop_asked = std::move(stop_asked)]{
         std::unique_lock<std::mutex> lg(m_lock);
         while (!m_done){
             if (std::chrono::steady_clock::now() >= deadline){

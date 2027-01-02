@@ -12,6 +12,7 @@
 #include <cstring>
 #include <map>
 #include <random>
+#include <thread>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -1360,7 +1361,7 @@ void ChatReader::start(const std::string& channel){
     }
     m_serial++;
     m_stop.store(false);
-    m_thread = std::thread([this, name]{
+    m_thread = PoolThread([this, name]{
         run(name);
     });
 }

@@ -9,7 +9,6 @@
 #include <cmath>
 #include <memory>
 #include <optional>
-#include <thread>
 #include <vector>
 #include <QApplication>
 #include <QClipboard>
@@ -45,6 +44,7 @@
 #include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_Embed.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_StreamPanel.h"
@@ -877,7 +877,7 @@ public:
         Twitch::twitch_debug().add(std::string("Chat test ended: ") + why);
         //  (Ending the connection may wait for Twitch a moment: not on the
         //  thread of the window.)
-        std::thread([stream = std::shared_ptr<Twitch::Stream>(std::move(m_stream))]() mutable {
+        PoolThread([stream = std::shared_ptr<Twitch::Stream>(std::move(m_stream))]() mutable {
             stream.reset();
         }).detach();
     }
@@ -1132,7 +1132,7 @@ private:
         if (m_stream){
             //  (Ending the connection may wait for Twitch a moment: not on
             //  the thread of the window.)
-            std::thread([stream = std::shared_ptr<Twitch::Stream>(std::move(m_stream))]() mutable {
+            PoolThread([stream = std::shared_ptr<Twitch::Stream>(std::move(m_stream))]() mutable {
                 stream.reset();
             }).detach();
         }

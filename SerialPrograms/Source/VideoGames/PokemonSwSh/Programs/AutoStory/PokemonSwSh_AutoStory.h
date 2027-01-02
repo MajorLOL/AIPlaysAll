@@ -3,9 +3,8 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Plays the story of Sword and Shield from a new game through the fifth badge,
- *  with one part that the user plays. Most checkpoints and how they are played
- *  come from GamePilot
+ *  Plays the story of Sword and Shield from a new game through the fifth badge.
+ *  Most checkpoints and how they are played come from GamePilot
  *  (https://github.com/dayfine/GamePilot, MIT, Copyright (c) 2026 dayfine).
  *
  */
@@ -25,6 +24,7 @@
 #include "Pokemon/AutoStory/Types/Pokemon_StoryCheckpoint.h"
 #include "Pokemon/AutoStory/Options/Pokemon_StoryRangeOptions.h"
 #include "PokemonSwSh_AutoStoryNewGame.h"
+#include "PokemonSwSh_AutoStoryPlan.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -53,6 +53,7 @@ private:
 
     Pokemon::StoryRangeOptions RANGE;
     StaticTextOption OWN_PARTS;
+    EnumDropdownOption<StoryStrongThree> STRONG_THREE;
     EnumDropdownOption<StoryLanguage> GAME_LANGUAGE;
     SimpleIntegerOption<uint8_t> PLAYER_LOOK;
     StringOption PLAYER_NAME;

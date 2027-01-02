@@ -37,7 +37,7 @@
 #include <functional>
 #include <mutex>
 #include <string>
-#include <thread>
+#include "AIPlaysAll_PoolThread.h"
 
 namespace PokemonAutomation{
 
@@ -114,7 +114,7 @@ private:
     SpeechQueue m_queue;
     bool m_speaking = false;
     bool m_stopping = false;
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 

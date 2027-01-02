@@ -247,6 +247,7 @@ const std::vector<IconPart>& icon_parts(const QString& name){
         {"globe", "c012 12 8.5|p0M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"},
         {"moon", "p0M19 14.5A8 8 0 0 1 9.5 5 8 8 0 1 0 19 14.5z"},
         {"more", "p0M6 12h.1M12 12h.1M18 12h.1"},
+        {"ball", "c012 12 8.5|c012 12 2.8|p0M3.5 12h5.7M14.8 12h5.7"},
         {"chat", "p0M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-5 4v-4A2 2 0 0 1 4 14z"},
     };
     static std::map<QString, std::vector<IconPart>> read;
@@ -1060,6 +1061,11 @@ public:
     }
 
 private:
+    //  How long what plays there still takes: "~45 min left". Empty: not known.
+    static QString time_left(const InstanceInfo& info){
+        return TimeLeft::short_line(TimeLeft::estimate_from_json(info.play.value("left").toObject()));
+    }
+
     void paint_big(Canvas& canvas, Kit& kit, const InstanceInfo& info, const QPixmap& picture, const QRectF& r){
         const Skin& s = kit.s;
         const bool own = info.id == canvas.own_id();
@@ -1124,8 +1130,11 @@ private:
         }else{
             y += 6;
         }
+        const QString left = plays_now(info) ? time_left(info) : QString();
+        const double left_w = left.isEmpty() ? 0 : text_width(ui_font(16, 600), left) + 20;
+        kit.text(left, r.right() - 26, y, 16, 600, s.tx, Qt::AlignRight);
         if (!doing.isEmpty()){
-            kit.text(doing, x, y, 16, 500, s.mut, Qt::AlignLeft, r.width() - 52);
+            kit.text(doing, x, y, 16, 500, s.mut, Qt::AlignLeft, r.width() - 52 - left_w);
         }
         //  The time, the picture, the sound, the board.
         y = r.bottom() - 26;
@@ -1196,7 +1205,10 @@ private:
         kit.text(play.program.isEmpty() ? instance_state_text(info) : play.program, x + 18, y, 19, 600, s.tx, Qt::AlignLeft, r.width() - 130);
         kit.text(time, r.right() - 20, y, 16, 500, s.mut, Qt::AlignRight);
         y += 26;
-        kit.text(play.game.isEmpty() ? instance_name_text(info) : play.game + "  ·  " + instance_name_text(info), x + 18, y, 15, 500, s.mut, Qt::AlignLeft, r.width() - 60);
+        const QString left = plays_now(info) ? time_left(info) : QString();
+        const double left_w = left.isEmpty() ? 0 : text_width(ui_font(15, 500), left) + 14;
+        kit.text(left, r.right() - 20, y, 15, 500, s.mut, Qt::AlignRight);
+        kit.text(play.game.isEmpty() ? instance_name_text(info) : play.game + "  ·  " + instance_name_text(info), x + 18, y, 15, 500, s.mut, Qt::AlignLeft, r.width() - 60 - left_w);
         const double part = story_part(info);
         if (part >= 0){
             kit.bar(QRectF(x, r.bottom() - 12, r.width() - 40, 5), part, NEW_BLUE);
@@ -1342,6 +1354,14 @@ public:
             kit.text(words, r.left() + 18, r.center().y(), 16, 600, s.mut, Qt::AlignLeft, r.width() - 56);
             kit.icon("swap", r.right() - 22, r.center().y(), 16, over ? NEW_BLUE : s.mut, 2.2);
             kit.focus("console", r, 19);
+            //  Which Pokemon the player has, over all games.
+            const QString pokemon = T("Collection");
+            const QRectF all(r.right() + 12, 38, text_width(ui_font(16, 600), pokemon) + 62, 38);
+            const bool all_over = kit.hit("to-collection", all);
+            kit.box(all, 19, all_over ? s.ctl : s.panel);
+            kit.icon("ball", all.left() + 24, all.center().y(), 20, all_over ? NEW_BLUE : s.mut, 2);
+            kit.text(pokemon, all.left() + 44, all.center().y(), 16, 600, s.mut);
+            kit.focus("to-collection", all, 19);
         }
         paint_field(kit, canvas, QRectF(876, 30, 420, 52), m_query, T("Search on a game or what you want"), "gsearch", "gsearch-clear");
 
@@ -1375,6 +1395,8 @@ public:
     virtual void activate(Canvas& canvas, const QString& id) override{
         if (id == "console"){
             canvas.go_console_again(-1);
+        }else if (id == "to-collection"){
+            canvas.go_room("collection");
         }else if (id == "gsearch-clear"){
             set_query(QString());
         }else if (id == "resume"){
@@ -1800,6 +1822,8 @@ public:
             }
         }else if (id == "to-trade"){
             canvas.go_room("trade");
+        }else if (id == "to-collection"){
+            canvas.go_room("collection:" + collection_game());
         }else if (id == "errcard:close"){
             ProgramsPage::activate(canvas, id);
             m_look = false;
@@ -2102,11 +2126,37 @@ protected:
         kit.focus("room-back", r, 13);
     }
 
+    //  The game as the collection knows it ("PokemonFRLG"); empty: no such game.
+    QString collection_game() const{
+        for (const HomeProgram& program : m_programs){
+            const QString game = program.id.left(program.id.indexOf(':'));
+            if (!game.isEmpty() && Collection::CollectionData::instance().game(game.toStdString()) != nullptr){
+                return game;
+            }
+        }
+        return QString();
+    }
+
     void paint_choose(Canvas& canvas, Kit& kit){
         const Skin& s = kit.s;
         paint_back(kit);
         const double title_w = kit.head(short_game_name(m_game_name), 88, 50, 46, s.tx, 560);
-        kit.text(m_programs.size() == 1 ? T("1 program") : T("%1 programs").arg((int)m_programs.size()), 88 + title_w + 18, 54, 16, 500, s.mut);
+        const double count_w = kit.text(m_programs.size() == 1 ? T("1 program") : T("%1 programs").arg((int)m_programs.size()), 88 + title_w + 18, 54, 16, 500, s.mut);
+        if (!collection_game().isEmpty()){
+            //  Its name only where there is room for it.
+            const QString words = T("Collection");
+            const double x = 88 + title_w + 18 + count_w + 18;
+            const double w = text_width(ui_font(15.5, 600), words) + 58;
+            const bool wide = x + w < 862;
+            const QRectF r(x, 32, wide ? w : 40, 38);
+            const bool over = kit.hit("to-collection", r);
+            kit.box(r, 19, over ? s.ctl : s.panel);
+            kit.icon("ball", r.left() + 20, r.center().y(), 20, over ? NEW_BLUE : s.mut, 2);
+            if (wide){
+                kit.text(words, r.left() + 38, r.center().y(), 15.5, 600, s.mut);
+            }
+            kit.focus("to-collection", r, 19);
+        }
         GamesRoom::paint_field(kit, canvas, QRectF(876, 24, 420, 48), m_query, T("Search in this game"), "search", "search-clear");
 
         double height = 0;
@@ -2212,6 +2262,12 @@ protected:
         }
         kit.head(program->name, 666, y, 36, ai ? NEW_AI : s.tx, room);
         y = kit.para(program->description.simplified(), 666, y + 24, 614, 16, s.mut, 22, 3);
+        const QString usual = !program->runs || program->id.isEmpty() ? QString()
+            : TimeLeft::usual_line(TimeLeft::usual(program->id.toStdString(), program->name.toStdString()));
+        if (!usual.isEmpty()){
+            kit.text(usual, 666, y + 19, 16, 600, s.tx, Qt::AlignLeft, 614);
+            y += 32;
+        }
         //  The picture is too small for words: what is wrong with it is said here.
         //  (Without a picture it is said in its place.)
         const QString notice = m_input.has_picture() ? m_input.card_notice() : QString();
@@ -2292,6 +2348,10 @@ protected:
         if (running_here() && m_run != RunState::PLAYING){
             under += "  ·  " + (m_run == RunState::STARTING ? T("is starting") : m_run == RunState::STOPPING ? T("is stopping")
                 : T("plays %1").arg(short_time(QDateTime::currentMSecsSinceEpoch() - m_run_started_msec)));
+            const QString left = m_run == RunState::RUNNING ? TimeLeft::short_line(TimeLeft::now()) : QString();
+            if (!left.isEmpty()){
+                under += "  ·  " + left;
+            }
         }else if (m_run == RunState::PLAYING){
             under += "  ·  " + T("The keyboard plays the console");
         }
@@ -2693,6 +2753,9 @@ protected:
         const double x1 = LOW.right() - 28;
         kit.text(T(story.part.c_str()), x0, LOW.top() + 32, 20, 600, s.tx, Qt::AlignLeft, 560);
         kit.text(T("Part %1 of %2").arg((qulonglong)story.part_number).arg((qulonglong)story.part_count), x1, LOW.top() + 32, 16, 500, s.mut, Qt::AlignRight);
+        if (m_run == RunState::RUNNING){
+            kit.text(TimeLeft::line(TimeLeft::now(), QDateTime::currentMSecsSinceEpoch()), x0, LOW.top() + 60, 15, 500, s.mut, Qt::AlignLeft, x1 - x0);
+        }
         const size_t count = story.badges.size();
         const double y = LOW.top() + 104;
         const double part = clamp01((double)(story.part_number > 0 ? story.part_number - 1 : 0) / (double)story.part_count);
@@ -2777,11 +2840,34 @@ protected:
         kit.button("copy-claude", copy, QRectF(SIDE.left() + 12, by, SIDE.width() - 24, 46), Press::AI, "copy");
     }
 
+    //  How long it still takes: the number large, or why there is none.
+    double paint_time_left(Kit& kit, const QRectF& body, double y){
+        const Skin& s = kit.s;
+        //  (The way of a story says it under the picture.)
+        if (m_run != RunState::RUNNING || !running_here() || (story_here() && m_low != "lanes" && !ai_here())){
+            return y;
+        }
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const TimeLeft::Estimate left = TimeLeft::now();
+        const std::vector<std::pair<QString, QString>> numbers = TimeLeft::numbers(left, now);
+        if (numbers.empty() || ai_here()){
+            return kit.para(TimeLeft::line(left, now), body.left(), y, body.width(), 15, s.mut, 20, 2) + 8;
+        }
+        for (const auto& [number, words] : numbers){
+            const QRectF r(body.left(), y, body.width(), 50);
+            kit.box(r, 12, s.dark ? QColor(0x22, 0x25, 0x2c) : QColor(0xee, 0xf1, 0xf5));
+            const double w = kit.head(number, r.left() + 12, r.center().y(), 28, s.tx);
+            kit.text(words, r.left() + 20 + w, r.center().y() + 1, 14, 500, s.mut, Qt::AlignLeft, r.width() - w - 28);
+            y += 58;
+        }
+        return y;
+    }
+
     void paint_events(Kit& kit, const QRectF& body){
         const Skin& s = kit.s;
-        double y = body.top();
+        double y = paint_time_left(kit, body, body.top());
         if (ai_here()){
-            y = paint_ai(kit, body);
+            y = paint_ai(kit, QRectF(body.left(), y, body.width(), body.bottom() - y));
             paint_event_list(kit, body, y);
             return;
         }
@@ -5724,6 +5810,14 @@ private:
 
 
 //  ---------------------------------------------------------------------
+//  Collection: what the player has and misses, over all games
+//  ---------------------------------------------------------------------
+
+#include "AIPlaysAll_CollectionRoom.h"
+
+
+
+//  ---------------------------------------------------------------------
 //  The bar next to the rooms: the cross, what plays, and "Say what you want"
 //  ---------------------------------------------------------------------
 
@@ -5753,6 +5847,13 @@ std::vector<InstanceInfo> sample_consoles(){
     out.back().play["part"] = 9;
     out.back().play["parts"] = 31;
     out.back().play["part_name"] = "Misty";
+    {
+        TimeLeft::Estimate left;
+        left.kind = TimeLeft::Kind::STORY;
+        left.part_ms = 25 * 60000;
+        left.low_ms = left.high_ms = (qint64)31 * 3600000;
+        out.back().play["left"] = TimeLeft::to_json(left);
+    }
     out.back().play["badges"] = 1;
     out.back().play["badges_total"] = 8;
     out.back().play["fps"] = 60;
@@ -5760,6 +5861,12 @@ std::vector<InstanceInfo> sample_consoles(){
     out.back().board_open = true;
     out.push_back(make("2", "Switch 2", "switch2", "running", "Pokemon Scarlet and Violet: Egg Autonomous", 5.1));
     out.back().play["doing"] = "Egg 212, 1 shiny";
+    {
+        TimeLeft::Estimate left;
+        left.kind = TimeLeft::Kind::ENDS;
+        left.low_ms = left.high_ms = 45 * 60000;
+        out.back().play["left"] = TimeLeft::to_json(left);
+    }
     out.back().play["fps"] = 60;
     out.back().board_port = "COM8";
     out.back().board_open = true;
@@ -5881,6 +5988,7 @@ QJsonObject Canvas::play_report(const PlayNow& now) const{
     if (now.on){
         out["since"] = (double)now.since;
         out["fps"] = std::round(now.fps);
+        out["left"] = TimeLeft::to_json(TimeLeft::now());
         const StoryProgress story = story_progress();
         if (story.running){
             out["part"] = (double)story.part_number;
@@ -6099,6 +6207,9 @@ void Canvas::go_room(const QString& name){
         });
         return;
     }
+    if (name.startsWith("collection")){
+        fill_games();
+    }
     queue_page([this, name]() -> std::unique_ptr<Page>{
         if (name == "devices"){
             return std::unique_ptr<Page>(new DevicesRoom(*this));
@@ -6111,6 +6222,10 @@ void Canvas::go_room(const QString& name){
         }
         if (name == "together"){
             return std::unique_ptr<Page>(new TogetherRoom(*this));
+        }
+        if (name.startsWith("collection")){
+            //  "collection:PokemonFRLG": with that game open.
+            return std::unique_ptr<Page>(new CollectionRoom(*this, name.mid(11)));
         }
         return std::unique_ptr<Page>(new NowRoom(*this));
     });
@@ -6408,6 +6523,7 @@ void Canvas::fill_say(){
         {"pad", T("Pick a game"), "games start", "arm:games"},
         {"chat", T("The stream and its viewers"), "twitch chat stream vote blob", "arm:together"},
         {"swap", T("Link trade between two Switches"), "trade evolve swap pokemon", "arm:trade"},
+        {"ball", T("Collection"), "collection pokedex missing catch pokemon", "arm:collection"},
         {"m-board", T("Devices"), "board capture card console com", "arm:devices"},
         {"plus", T("New console"), "add console setup", "arm:devices"},
         {"shot", T("Runs"), "history errors health", "arm:runs"},

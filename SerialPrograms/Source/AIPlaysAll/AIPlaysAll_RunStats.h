@@ -46,6 +46,8 @@ struct Run{
     int64_t ran_ms = 0;
     std::string program;        //  "Pokemon FRLG: AutoStory"
     std::string installation;   //  empty: installation 1
+    std::string id;             //  "PokemonFRLG:AutoStory"; empty: a run of before January 2027
+    std::string settings;       //  the key of its options (AIPlaysAll_TimeLeft.h)
     End end = End::FINISHED;
     std::string reason;         //  the error, why it finished early, or why the goal was not reached
     std::string counters;       //  "Encounters: 120 - Shinies: 1"
@@ -94,6 +96,9 @@ std::vector<Failing> failing_parts(const std::vector<Run>& runs, int64_t since);
 
 //  "5 h 12 min", "12 min", "40 s"
 QString duration_text(int64_t ms);
+
+//  The name of this installation in the list: empty for installation 1.
+std::string installation_name();
 
 //  The file of the list.
 QString runs_path();
