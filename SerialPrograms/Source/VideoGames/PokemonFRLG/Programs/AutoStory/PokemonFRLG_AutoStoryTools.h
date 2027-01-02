@@ -890,6 +890,9 @@ void story_flee_over(StoryRuntime& rt);
 //  go on from this save, and stops the program here if it uses so much
 //  memory that it could crash soon.
 void story_saved(StoryRuntime& rt, size_t resume_at);
+//  Tells the page "Collection" what the POKeDEX table has ("now"), and what of
+//  it is new since the last save.
+void story_tell_collection(StoryRuntime& rt, const std::map<std::string, StoryCollectionCount>& now);
 
 //  A picture kept for the user, as a JPEG under the screenshots folder:
 //  Screenshots/AutoStory/<folder>/<name>.jpg ("name" made safe for a file

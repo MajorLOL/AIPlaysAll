@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
 #include <vector>
@@ -25,6 +26,7 @@
 #include "CommonFramework/Windows/DpiScaler.h"
 #include "CommonFramework/Panels/UI/PanelListWidget.h"
 #include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionWays.h"
 #include "ML/ML_Panels.h"
 #include "NintendoSwitch/NintendoSwitch_Panels.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Panels.h"
@@ -448,6 +450,55 @@ QString setup_options_text(int game, const QString& program){
     }catch (...){
         return QString();
     }
+}
+
+
+std::vector<std::string> check_filled_options(
+    const std::vector<std::pair<std::string, std::vector<QJsonObject>>>& programs
+){
+    std::vector<AIPlaysAll::HomeGame> games;
+    std::vector<AIPlaysAll::HomeProgram> listed;
+    describe_all_games(games, nullptr, &listed);
+    const std::vector<std::unique_ptr<PanelListDescriptor>>& lists = setup_lists();
+    std::vector<std::string> wrong;
+    for (const auto& program : programs){
+        const auto found = std::find_if(listed.begin(), listed.end(), [&](const AIPlaysAll::HomeProgram& one){
+            return one.game >= 0 && one.id.toStdString() == program.first;
+        });
+        if (found == listed.end()){
+            wrong.emplace_back("There is no program " + program.first + ".");
+            continue;
+        }
+        try{
+            AIPlaysAll::SetupChoicesOff only_options;
+            PanelListDescriptor::ProgramPanel panel = lists[(size_t)found->game]->make_program_panel(found->name.toStdString());
+            if (panel.session == nullptr){
+                wrong.emplace_back(program.first + " has no page.");
+                continue;
+            }
+            const JsonValue first = panel.session->to_json();
+            for (const QJsonObject& options : program.second){
+                JsonValue filled = first.clone();
+                AIPlaysAll::Collection::merge_options(*filled.to_object(), options);
+                const JsonObject asked = filled.to_object()->clone();
+                panel.session->load_json(filled);
+                const JsonValue now = panel.session->to_json();
+                for (const QString& key : options.keys()){
+                    const std::string name = key.toStdString();
+                    const JsonValue* value = now.to_object() == nullptr ? nullptr : now.to_object()->get_value(name);
+                    const std::string want = asked.get_value(name)->dump(0);
+                    if (first.to_object()->get_value(name) == nullptr || value == nullptr){
+                        wrong.emplace_back(program.first + " has no option " + name + ".");
+                    }else if (value->dump(0) != want){
+                        wrong.emplace_back(program.first + ", " + name + ": " + want.substr(0, 300) + " became " + value->dump(0).substr(0, 300));
+                    }
+                }
+            }
+        }catch (...){
+            wrong.emplace_back("The page of " + program.first + " could not be made.");
+        }
+    }
+    return wrong;
 }
 
 

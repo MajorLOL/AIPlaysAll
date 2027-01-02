@@ -39,6 +39,7 @@
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "AIPlaysAll/AIPlaysAll_Commentary.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
@@ -4468,6 +4469,20 @@ StoryPlaceWanted story_place_wanted(const StoryRuntime& rt, const StoryStep& ste
 }
 
 
+void story_tell_collection(StoryRuntime& rt, const std::map<std::string, StoryCollectionCount>& now){
+    auto tallies = [](const std::map<std::string, StoryCollectionCount>& counts){
+        std::map<std::string, AIPlaysAll::Collection::Tally> ret;
+        for (const auto& item : counts){
+            ret[item.first] = {item.second.caught, item.second.shiny};
+        }
+        return ret;
+    };
+    AIPlaysAll::Collection::table_saved(
+        "PokemonFRLG", rt.collection != nullptr && rt.collection->game() == 1 ? "leafgreen" : "firered",
+        tallies(rt.collection_at_save), tallies(now)
+    );
+}
+
 void story_saved(StoryRuntime& rt, size_t resume_at){
     rt.save_unnoted = false;
     rt.resume_at = resume_at;
@@ -4478,7 +4493,9 @@ void story_saved(StoryRuntime& rt, size_t resume_at){
     });
     rt.caught_at_save = rt.caught;
     if (rt.collection != nullptr){
-        rt.collection_at_save = rt.collection->snapshot();
+        const std::map<std::string, StoryCollectionCount> now = rt.collection->snapshot();
+        story_tell_collection(rt, now);
+        rt.collection_at_save = now;
     }
     rt.boxes_at_save = rt.boxes;
     rt.friend_at_save = rt.friend_records;

@@ -26,6 +26,7 @@
 #include "CommonTools/VisualDetectors/BlackScreenDetector.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "VideoGames/PokemonLA/PokemonLA_Locations.h"
 #include "VideoGames/PokemonLA/PokemonLA_TravelLocations.h"
 #include "VideoGames/PokemonLA/Inference/Map/PokemonLA_MapDetector.h"
@@ -1424,6 +1425,7 @@ StoryEnd StoryConsole::catch_pokemon(const Step& step){
         if (!result.is_error){
             caught++;
             m_caught[pokemon_in_text(who)]++;
+            AIPlaysAll::Collection::names_registered("PokemonLA", {pokemon_in_text(who)});
             count(StoryCount::CATCH);
         }
     }

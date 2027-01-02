@@ -27,6 +27,7 @@ surname
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Pokemon_BoxCursor.h"
 #include "Pokemon/Pokemon_CollectedPokemonInfo.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "PokemonHome_BoxNavigation.h"
 #include "PokemonHome_BoxNavigator.h"
 #include "PokemonHome_BoxSorter.h"
@@ -226,6 +227,10 @@ void BoxSorter::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     print_boxes_data(boxes_data, env);
     const std::string json_path_basename = OUTPUT_FILE;
     save_boxes_data_to_json(boxes_data, json_path_basename + ".json");
+    //  AIPlaysAll: the page "Collection" has them from now on.
+    AIPlaysAll::Collection::boxes_seen(
+        env.program_info().program_id, boxes_data, first_box == 0 && box_count >= start.capacity
+    );
 
     env.log_debug("Sorted boxes data :");
     print_boxes_data(boxes_sorted, env);

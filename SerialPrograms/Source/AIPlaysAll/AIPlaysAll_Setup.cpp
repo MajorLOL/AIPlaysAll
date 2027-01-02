@@ -96,6 +96,7 @@
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
@@ -115,6 +116,10 @@
 #include "AIPlaysAll_CardColors.h"
 #include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_CardFeed.h"
+#include "AIPlaysAll_Collection.h"
+#include "AIPlaysAll_CollectionData.h"
+#include "AIPlaysAll_CollectionImport.h"
+#include "AIPlaysAll_CollectionWays.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll_Avatar.h"
@@ -21305,6 +21310,68 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     canvas.go_room("trade");
     canvas.wait(1.5);
     shot(canvas, "-10-trade");
+
+    //  ---- the collection: the player of the test has a FireRed and a HOME
+    //  here, and a Violet on console 2
+    canvas.go_room("collection");
+    canvas.wait(2.5);
+    {
+        const auto value = [&](const char* key){
+            for (const QString& part : canvas.page_state().split(';')){
+                if (part.startsWith(QString::fromLatin1(key) + "=")){
+                    return part.section('=', 1);
+                }
+            }
+            return QString();
+        };
+        checker.check(canvas.page_name() == "collection" && value("game") == "all" && value("have").toInt() > 200 && value("steps").toInt() > 2,
+            name + ": the collection of all games: " + canvas.page_name() + ", " + canvas.page_state());
+        checker.check(value("have").toInt() + value("shown").toInt() == value("of").toInt(), name + ": it starts with all that is missing: " + canvas.page_state());
+        shot(canvas, "-29-collection");
+        canvas.click("cgame:1");
+        canvas.wait(0.6);
+        checker.check(value("game") == "violet", name + ": the Violet of console 2: " + canvas.page_state());
+        canvas.click("cgo");
+        canvas.wait(0.6);
+        checker.check(canvas.last_url() == "console:2/collection:PokemonSV", name + ": what it misses is caught on console 2: " + canvas.last_url());
+        canvas.click("cgame:0");
+        canvas.wait(0.6);
+        const int have = value("have").toInt();
+        checker.check(value("game") == "firered" && value("of").toInt() > 151 && have > 80 && value("first") == "PokemonFRLG:AutoStory",
+            name + ": FireRed, and what catches the rest: " + canvas.page_state());
+        shot(canvas, "-30-collection-game");
+        canvas.click("mon:charmander");
+        canvas.wait(0.6);
+        checker.check(value("pick") == "charmander" && canvas.has_hit("mon-have"), name + ": all about one Pokemon: " + canvas.page_state());
+        shot(canvas, "-31-collection-pokemon");
+        canvas.click("mon-have");
+        canvas.wait(0.6);
+        checker.check(value("have").toInt() == have + 1, name + ": it is ticked as had: " + canvas.page_state());
+        canvas.click("mon-have");
+        canvas.click("mon-close");
+        canvas.wait(0.6);
+        checker.check(value("have").toInt() == have && value("pick").isEmpty(), name + ": and not any more: " + canvas.page_state());
+        canvas.click("cstep:1");
+        canvas.wait(0.6);
+        shot(canvas, "-32-collection-step");
+        canvas.type_text("pikac");
+        canvas.wait(0.6);
+        checker.check(value("shown") == "1", name + ": a name that is typed is found: " + canvas.page_state());
+        canvas.press_key(Qt::Key_Escape);
+        canvas.press_key(Qt::Key_Escape);
+        canvas.click("cversion:leafgreen");
+        canvas.wait(0.6);
+        checker.check(value("game") == "leafgreen" && value("have") == "0", name + ": LeafGreen is another save: " + canvas.page_state());
+        canvas.click("cversion:firered");
+        canvas.wait(0.6);
+        checker.check(value("have").toInt() == have, name + ": and FireRed is as it was: " + canvas.page_state());
+        canvas.click("cgo");
+        canvas.wait(1.2);
+        checker.check(canvas.page_name() == "programs" && canvas.has_hit("to-collection"), name + ": the button opens the page of the program, not " + canvas.page_name());
+        canvas.click("to-collection");
+        canvas.wait(1.0);
+        checker.check(canvas.page_name() == "collection" && value("game") == "firered", name + ": and a game leads to its collection: " + canvas.page_state());
+    }
     canvas.go_room("devices");
     canvas.wait(1.0);
     shot(canvas, "-11-devices");
