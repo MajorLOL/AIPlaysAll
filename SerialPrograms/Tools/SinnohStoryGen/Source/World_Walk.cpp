@@ -5,6 +5,7 @@
  */
 
 #include "World.h"
+#include "GameFacts.h"
 #include "Tiles.h"
 
 #include <algorithm>
@@ -411,7 +412,7 @@ World::Step World::next_step(const Plan& plan, const Place& from, Dir dir) const
         }
     }
     if (tile == Tiles::BIKE_SLOPE_TOP || tile == Tiles::BIKE_SLOPE_BOTTOM){
-        if (is_platinum() && dir == Dir::South){
+        if (on_ds() && dir == Dir::South){
             //  Down the mud he slides, also on foot, to below it.
             while (tile == Tiles::BIKE_SLOPE_TOP || tile == Tiles::BIKE_SLOPE_BOTTOM){
                 land_on(ret.to, tile);
@@ -1015,7 +1016,8 @@ World::Moved World::press(Dir dir){
     followers_to(m_place);
     const int tiles = std::abs(step.to.x - m_place.x) + std::abs(step.to.z - m_place.z);
     m_place = step.to;
-    happened(step.kind == Step::Push ? Happening::Push : Happening::Walk, 0, tiles);
+    //  On the DS a push that counts a tile is the platform that takes him along.
+    happened(step.kind == Step::Push ? Happening::Push : Happening::Walk, 0, step.kind == Step::Push && on_ds() ? 0 : tiles);
     int matrix = m_matrix;
     if (after_step()){
         return matrix == m_matrix ? Moved::Event : Moved::Warped;
@@ -1083,7 +1085,7 @@ int World::interact(){
         script = SCRIPT_WATERFALL;
     }else if (Tiles::is_rock_climb(tile, m_facing)){
         script = SCRIPT_ROCK_CLIMB;
-    }else if (Tiles::is_surfable(tile) && !m_place.surf && !m_place.elevated && badge(3)){
+    }else if (Tiles::is_surfable(tile) && !m_place.surf && !m_place.elevated && badge(on_ds() ? m_decomp->facts()->surf_badge() : 3)){
         script = SCRIPT_SURF;
     }else if (tile == Tiles::PC && m_facing == Dir::North){
         script = 2018;

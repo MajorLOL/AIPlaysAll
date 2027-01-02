@@ -72,6 +72,8 @@ constexpr FieldMoveFact FIELD_MOVES_4[] = {
 
 constexpr MenuFacts FACTS[] = {
     {"CPUE", {387, 390, 393}, FIELD_MOVES_4, 4, 12, 328, 427, 99, 999},
+    {"ADAE", {387, 390, 393}, FIELD_MOVES_4, 4, 12, 328, 427, 99, 999},
+    {"APAE", {387, 390, 393}, FIELD_MOVES_4, 4, 12, 328, 427, 99, 999},
 };
 
 }
@@ -903,8 +905,8 @@ FieldMenus::Action FieldMenus::answer(const ScriptState& script, ScriptAnswers& 
         AskedQuestion question;
         question.script = script.id;
         question.position = script.has_sub_script ? script.sub_position : script.position;
-        question.bank = script.message >= 0 ? script.bank : m_last_bank;
-        question.message = script.message >= 0 ? script.message : m_last_message;
+        question.bank = m_last_bank;
+        question.message = m_last_message;
         question.yes_no = yes_no;
         question.by_default = true;
         question.row = -1;
@@ -983,7 +985,11 @@ FieldMenus::Action FieldMenus::script_step(const MenuScreen& screen, ScriptAnswe
     if (asks != ScriptWait::YES_NO && asks != ScriptWait::MENU){
         question_is_over(answers);
     }
-    if (script.message >= 0){
+    //  At a question the memory only tells which text stands before it in the
+    //  script. HeartGold and SoulSilver each jump over the other one's there, so
+    //  the one that was printed counts.
+    const bool printed = asks == ScriptWait::YES_NO && m_last_message >= 0 && m_last_bank == script.bank;
+    if (script.message >= 0 && !printed){
         m_last_bank = script.bank;
         m_last_message = script.message;
     }
@@ -1439,7 +1445,8 @@ void FieldMenus::close_all(){
     m_leaves_tutor = false;
     m_pages_without = 0;
     drive("going back to walking", m_menu_patience, [&](const MenuScreen& screen){
-        return close_menus(screen);
+        //  A trainer may have seen the player as soon as the last one was closed.
+        return screen.scene.scene == Scene::BATTLE ? done() : close_menus(screen);
     });
     m_question.reset();
     m_asked.clear();
@@ -1447,7 +1454,7 @@ void FieldMenus::close_all(){
 
 bool FieldMenus::set_options(const StoryOptions& options){
     struct Row{
-        int row;
+        int option;             //  in OptionsState::values
         std::optional<uint8_t> wanted;
         int choices;
     };
@@ -1467,7 +1474,7 @@ bool FieldMenus::set_options(const StoryOptions& options){
     m_task = "setting the options";
     for (const Row& row : rows){
         if (row.wanted && *row.wanted >= row.choices){
-            fail("there is no option " + std::to_string((int)*row.wanted) + " in row " + std::to_string(row.row + 1) + ".");
+            fail("there is no option " + std::to_string((int)*row.wanted) + " in row " + std::to_string(row.option + 1) + ".");
         }
     }
     if (all_set()){
@@ -1489,17 +1496,23 @@ bool FieldMenus::set_options(const StoryOptions& options){
         if (!now.accepts_input){
             return wait();
         }
+        auto to_row = [&](int row){
+            const int down = (row - now.cursor + OptionsState::CLOSE_ROW + 1) % (OptionsState::CLOSE_ROW + 1);
+            return press(down * 2 <= OptionsState::CLOSE_ROW + 1 ? BUTTON_DOWN : BUTTON_UP);
+        };
         for (const Row& row : rows){
-            const int value = now.values[(size_t)row.row];
+            const int value = now.values[(size_t)row.option];
             if (!row.wanted || value == *row.wanted){
                 continue;
             }
-            if (now.cursor != row.row){
-                const int down = (row.row - now.cursor + OptionsState::CLOSE_ROW + 1) % (OptionsState::CLOSE_ROW + 1);
-                return press(down * 2 <= OptionsState::CLOSE_ROW + 1 ? BUTTON_DOWN : BUTTON_UP);
+            if (now.cursor != now.rows[(size_t)row.option]){
+                return to_row(now.rows[(size_t)row.option]);
             }
             const int right = (*row.wanted - value + row.choices) % row.choices;
             return press(right * 2 <= row.choices ? BUTTON_RIGHT : BUTTON_LEFT);
+        }
+        if (now.b_forgets){
+            return now.cursor == OptionsState::CLOSE_ROW ? press(BUTTON_A) : to_row(OptionsState::CLOSE_ROW);
         }
         return press(BUTTON_B);
     });

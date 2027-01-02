@@ -208,6 +208,8 @@ struct WildEncounters{
     std::vector<WildSlot> land;         //  12: 20 20 10 10 10 10 5 5 4 4 1 1 %
     int surf_rate = 0;
     std::vector<WildSlot> surf;         //  5
+    //  Diamond and Pearl: who takes the third and the fourth place by day, and by night.
+    std::vector<std::string> day, night;
 };
 
 struct Names{
@@ -227,17 +229,23 @@ struct Names{
 };
 
 
+class DiamondFiles;
+class GameFacts;
 class PlatinumFiles;
 
 class Decomp{
 public:
-    Decomp(std::string diamond, std::string platinum);
+    //  Whose story it is: the remakes', or that of a cartridge for the DS.
+    enum class Edition{ Remakes, Diamond, Pearl };
+    Decomp(std::string diamond, std::string platinum, Edition edition = Edition::Remakes);
     //  Platinum itself, from pret/pokeplatinum alone (Decomp_Platinum.cpp).
     explicit Decomp(std::string platinum);
     ~Decomp();
 
     //  Null: this is Diamond.
     const PlatinumFiles* platinum() const{ return m_files.get(); }
+    //  What only the games on the DS have. Null: these are the remakes.
+    const GameFacts* facts() const{ return m_facts; }
 
     const std::vector<MapHeader>& maps() const{ return m_maps; }
     const MapHeader& map(int id) const;
@@ -265,6 +273,9 @@ private:
 
 private:
     std::unique_ptr<PlatinumFiles> m_files;
+    std::unique_ptr<DiamondFiles> m_diamond_files;
+    const GameFacts* m_facts = nullptr;     //  One of these two
+    bool m_pearl = false;
     std::string m_diamond;
     std::string m_platinum;
     std::vector<MapHeader> m_maps;

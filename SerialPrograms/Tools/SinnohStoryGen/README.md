@@ -134,18 +134,19 @@ Story of the DS games, which plays the real game. Every command starts with
 | `ds-story <file>` | Plays it with the three starters and at five hours of the day, and writes one story file (`aiplaysall-ds-story/1`) |
 | `replay <file>` | Plays that file in the model, from the file alone, press by press: each checkpoint starts where the one before ends, every battle, question, item and flag is as written, and the last one ends in the Hall of Fame |
 | `chapter-guide <page>` | Writes [docs/PLATINUM-AUTOSTORY.md](../../../docs/PLATINUM-AUTOSTORY.md) |
-| `battle-data <file>` | Writes the tables of Pokemon, moves and trainers for the program's battles |
+| `battle-data <file>` | Writes the tables of Pokemon, moves and items for the program's battles |
 | `check-scripts` | Reads every script of the game, and says what it does not know |
 | `explore`, `maps`, `map`, `script` | As above; `explore` also knows `beat`, `boulder`, `lift`, `water`, `bicycle`, `teach`, `shop` and `doors` |
 
 | File | What |
 |---|---|
+| `GameFacts` | What a game on the DS needs beside maps and scripts: wild Pokemon, shops, prices, machines. Platinum and Diamond each fill it in |
 | `Decomp_Platinum`, `Assembler`, `ScriptCommandsPlatinum.inc` | Read Platinum's maps, events, tables and scripts (there as source, not compiled) |
 | `World_Platinum`, `World_PlatinumNatives` | Platinum's script instructions, and the puzzles of its Gyms |
 | `DistortionWorld`, `World_Distortion` | The Distortion World: platforms, walls and ceilings to walk on, boulders |
-| `PlatinumChapter00..10`, `PlatinumStory`, `PlatinumSteps` | The story, and the steps that only Platinum has |
+| `PlatinumChapter00..10`, `PlatinumStory`, `PlatinumSteps` | The story, and the steps that only the games on the DS have: party, training, shops, moves, medicine |
 | `PlatinumLevels` | The level of the starter before each hard fight, per starter |
-| `DsStoryJson`, `PlatinumGuide`, `BattleData` | The output, and `replay` |
+| `DsStoryJson`, `PlatinumGuide`, `BattleData` | The output, and `replay`; for Diamond and Pearl too |
 
 What it takes for granted, next to the list above:
 
@@ -176,4 +177,57 @@ After a change, from the top folder of the repository:
 sinnoh_storygen --game platinum --platinum <pokeplatinum> ds-story SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json
 sinnoh_storygen --game platinum --platinum <pokeplatinum> replay SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json
 sinnoh_storygen --game platinum --platinum <pokeplatinum> chapter-guide docs/PLATINUM-AUTOSTORY.md
+```
+
+## Pokemon Diamond and Pearl on the DS
+
+The story above is for the remakes. The real Diamond and Pearl (US) have one of their
+own, made like Platinum's: a party that learns the field moves, training, shops, money
+and medicine, and a save after each of the 113 checkpoints. Every command starts with
+`--game diamond-ds` or `--game pearl-ds` and both folders, `--diamond <pret/pokediamond>
+--platinum <pret/pokeplatinum>`. The commands are Platinum's. What is different:
+
+| Command | What it does |
+|---|---|
+| `ds-story <file> like <file>` | Writes only what is not as in the other file, here Pearl's: `"like":"diamond"`, and the checkpoints that replace those with the same `id` |
+| `replay <file>` | Reads such a short file together with the one it names, from the same folder |
+| `chapter-guide <page>` | Writes [docs/DIAMOND-PEARL-AUTOSTORY.md](../../../docs/DIAMOND-PEARL-AUTOSTORY.md), one page for both |
+| `battle-data <file>` | Writes what is not as in Platinum's tables: one move (Hypnosis hits more often), the moves that 79 Pokemon learn by level, and four items that are not there. It compares all the rest, and stops when something else differs |
+
+| File | What |
+|---|---|
+| `Decomp_Diamond` | Reads the wild Pokemon, shops, prices, machines and hidden items, each of its own version |
+| `DiamondChapter00..10`, `DiamondStory` | The story. Both versions walk the same way |
+| `DiamondLevels` | The level of the starter before each hard fight, from a simulation of the battles |
+| `DiamondGuide`, `BattleData_Diamond` | The head of the guide, and the tables |
+
+Where the two versions differ: the wild Pokemon, but not the two that the story catches
+(Bidoof of Route 202 and Bibarel of Route 209: as often in both, at every hour), and who
+waits at Spear Pillar. So `pearl.json` has two checkpoints, 08.10 and 08.12.
+
+What is as in the list for Platinum: a field move needs its badge and a Pokemon that was
+taught it, heights count (a step between two tiles of 20 units or more apart is refused,
+as the game does it), the money is what the player has for sure, and nothing has
+been played on a DS yet. Dialga and Palkia are beaten, not caught.
+
+The levels come from playing the whole file with the program's own battles against the
+game's trainers, 300 times with each starter: every fight is won at the first try in at least
+90 %, and the League in a row in 300, 285 and 298 of 300 (Turtwig, Chimchar, Piplup). With the
+experience of every battle of the file, the trainings take this many wild battles (with the
+average of the wild ones there by day; those not named take none):
+
+| Training for | Turtwig | Chimchar | Piplup |
+|---|---|---|---|
+| Route 202 | 4 | 4 | 4 |
+| Roark | 0 | 3 | 3 |
+| Gardenia | 36 | 0 | 22 |
+
+After a change, from the top folder of the repository:
+
+```
+sinnoh_storygen --game diamond-ds --diamond <pokediamond> --platinum <pokeplatinum> ds-story SerialPrograms/Source/AIPlaysAll/Resources/ds-story/diamond.json
+sinnoh_storygen --game pearl-ds --diamond <pokediamond> --platinum <pokeplatinum> ds-story SerialPrograms/Source/AIPlaysAll/Resources/ds-story/pearl.json like SerialPrograms/Source/AIPlaysAll/Resources/ds-story/diamond.json
+sinnoh_storygen --game diamond-ds --diamond <pokediamond> --platinum <pokeplatinum> replay SerialPrograms/Source/AIPlaysAll/Resources/ds-story/diamond.json
+sinnoh_storygen --game pearl-ds --diamond <pokediamond> --platinum <pokeplatinum> replay SerialPrograms/Source/AIPlaysAll/Resources/ds-story/pearl.json
+sinnoh_storygen --game diamond-ds --diamond <pokediamond> --platinum <pokeplatinum> chapter-guide docs/DIAMOND-PEARL-AUTOSTORY.md
 ```

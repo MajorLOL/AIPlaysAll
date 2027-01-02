@@ -184,7 +184,10 @@ private:
     void got_on(Track& track);
     void forget_beaten(Track& track) const;
     bool ends_beside(Track& track) const;
+    bool ends_early(Track& track) const;
     bool find_place(Track& track, const PlayerState& player) const;
+    //  After something that nobody told of, which began on this tile.
+    void look_where_it_led(Track& track, const Place& from);
     void blocked(Track& track);
     //  "around": past what is in the way of the next leg. False: no way.
     bool rejoin(Track& track, bool around);
@@ -280,6 +283,9 @@ private:
     const StoryStep* m_shopping = nullptr;
     //  Where scenes start and doors are, by map.
     std::map<uint16_t, std::set<std::pair<int, int>>> m_avoid;
+    //  Holes that can't be seen, and the tiles that the story walks on there.
+    std::map<uint16_t, std::set<std::pair<int, int>>> m_holes;
+    std::map<uint16_t, std::set<std::pair<int, int>>> m_known;
     std::map<uint16_t, std::vector<Door>> m_doors;
     bool m_hard_is_told = false;            //  the file says which battles are
 

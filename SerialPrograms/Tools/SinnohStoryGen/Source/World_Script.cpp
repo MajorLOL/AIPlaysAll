@@ -9,7 +9,7 @@
  */
 
 #include "World.h"
-#include "Decomp_Platinum.h"
+#include "GameFacts.h"
 #include "ScriptTable.h"
 #include "Tiles.h"
 
@@ -108,7 +108,7 @@ void World::run_script(int script, int talked){
     if (talked >= 0){
         m_vars[VAR_LAST_TALKED] = talked;
     }
-    if (is_platinum()){
+    if (on_ds()){
         start_hidden_item(script);
     }
     Context context;
@@ -262,8 +262,8 @@ void World::add_item(int item, int count){
 }
 
 void World::trainer_battle(int trainer, int second, int partner){
-    if (is_platinum() && partner == 0 && m_partner && second != 0 && second != trainer){
-        partner = var(m_decomp->platinum()->constant("VAR_PARTNER_TRAINER_ID"));
+    if (on_ds() && partner == 0 && m_partner && second != 0 && second != trainer){
+        partner = var(m_decomp->facts()->constant("VAR_PARTNER_TRAINER_ID"));
     }
     Battle battle;
     battle.trainer = trainer;
@@ -283,7 +283,7 @@ void World::trainer_battle(int trainer, int second, int partner){
     battle.x = m_place.x;
     battle.z = m_place.z;
     battle.asked = m_approaching[0] < 0;
-    if (is_platinum() && second != 0 && second == trainer){
+    if (on_ds() && second != 0 && second == trainer){
         battle.kind = "double";     //  Two Pokemon at a time
     }
     m_journal.battles.emplace_back(battle);
@@ -292,7 +292,7 @@ void World::trainer_battle(int trainer, int second, int partner){
     if (m_trace != nullptr){
         *m_trace << "    battle " << battle.who << ": " << battle.team << "\n";
     }
-    if (is_platinum()){
+    if (on_ds()){
         //  One who always looks the same way sees every player who passes.
         bool certain = true;
         for (int who : m_approaching){
@@ -503,7 +503,7 @@ void World::command(Context& context, const Instruction& instruction){
         return *found;
     };
 
-    if (is_platinum() && command_platinum(context, instruction)){
+    if (on_ds() && command_ds(instruction)){
         return;
     }
     if (instruction.opcode >= PLATINUM_COMMANDS){
@@ -880,7 +880,7 @@ void World::active_move(const Instruction& instruction, bool& state){
 }
 
 bool World::has_move(int move) const{
-    if (is_platinum()){
+    if (on_ds()){
         return knows_move(move) >= 0;
     }
     switch (move){

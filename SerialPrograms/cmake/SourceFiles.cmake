@@ -1800,6 +1800,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/DsStory/DsStory_BattleChoice.h
     Source/AIPlaysAll/DsStory/DsStory_BattleData.cpp
     Source/AIPlaysAll/DsStory/DsStory_BattleData.h
+    Source/AIPlaysAll/DsStory/DsStory_BattleData_Diamond.h
     Source/AIPlaysAll/DsStory/DsStory_BattleData_Tables.h
     Source/AIPlaysAll/DsStory/DsStory_Battle_Tests.cpp
     Source/AIPlaysAll/DsStory/DsStory_Console.h
@@ -1809,6 +1810,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/DsStory/DsStory_Libretro.h
     Source/AIPlaysAll/DsStory/DsStory_Memory.cpp
     Source/AIPlaysAll/DsStory/DsStory_Memory.h
+    Source/AIPlaysAll/DsStory/DsStory_Memory_Diamond.cpp
     Source/AIPlaysAll/DsStory/DsStory_Memory_Layout.h
     Source/AIPlaysAll/DsStory/DsStory_Memory_Tests.cpp
     Source/AIPlaysAll/DsStory/DsStory_Menus.cpp

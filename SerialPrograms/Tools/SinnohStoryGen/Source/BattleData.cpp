@@ -429,8 +429,7 @@ std::string battle_data_tables(const std::string& platinum){
     return ret;
 }
 
-bool write_battle_data(const std::string& platinum, const std::string& output){
-    const std::string text = battle_data_tables(platinum);
+bool write_battle_data(const std::string& text, const std::string& output){
     {
         std::ifstream old(output, std::ios::binary);
         std::stringstream content;

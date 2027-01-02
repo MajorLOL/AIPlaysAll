@@ -3,17 +3,18 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Pokemon Platinum from a new game to the Hall of Fame, in a DS emulator
- *  inside the program (DsStory_Emulator.h): no DS, capture card or board. The
- *  player brings the file of an emulator core and the file of the game.
+ *  Pokemon Platinum, Diamond or Pearl from a new game to the Hall of Fame, in a
+ *  DS emulator inside the program (DsStory_Emulator.h): no DS, capture card or
+ *  board. The player brings the file of an emulator core and the file of the
+ *  game, and that file says which game it is.
  *
- *  The story itself is the file Resources/ds-story/platinum.json, which a
- *  generator makes and checks from the community's source of the game
+ *  The stories themselves are the files Resources/ds-story/<game>.json, which a
+ *  generator makes and checks from the community's sources of the games
  *  (SerialPrograms/Tools/SinnohStoryGen). What the program does in each part:
- *  docs/PLATINUM-AUTOSTORY.md.
+ *  docs/PLATINUM-AUTOSTORY.md and docs/DIAMOND-PEARL-AUTOSTORY.md.
  *
- *  Experimental: played to the end in a model of the game, not with the real
- *  one yet.
+ *  Experimental: played to the end in a model of the games, not with the real
+ *  ones yet.
  *
  */
 
@@ -33,9 +34,9 @@ namespace DsStory{
 
 
 //  For the list of the tile "Pokemon DS games".
-class PlatinumAutoStory_Descriptor : public ComputerProgramDescriptor{
+class AutoStory_Descriptor : public ComputerProgramDescriptor{
 public:
-    explicit PlatinumAutoStory_Descriptor(std::string category);
+    explicit AutoStory_Descriptor(std::string category);
 
     struct Stats;
     virtual std::unique_ptr<StatsTracker> make_stats() const override;

@@ -9,7 +9,7 @@
  */
 
 #include "Story.h"
-#include "Decomp_Platinum.h"
+#include "GameFacts.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -51,7 +51,7 @@ void Story::to_grass(StoryStep& step, const std::string& for_what){
 
 
 void Story::catch_wild(const std::string& species){
-    const PlatinumFiles::Wild wild = m_world.decomp().platinum()->wild(m_world.map().id, species);
+    const GameFacts::Wild wild = m_world.decomp().facts()->wild(m_world.map().id, species);
     if (wild.chance == 0){
         fail("no wild " + species + " here");
     }
@@ -87,12 +87,12 @@ void Story::teach(const std::string& item, const std::string& species){
     if (m_world.item_count(item_number(item)) == 0){
         fail("no " + item + " to teach");
     }
-    if (!m_world.decomp().platinum()->can_learn(species, item)){
+    if (!m_world.decomp().facts()->can_learn(species, item)){
         fail(species + " cannot learn " + item);
     }
     StoryStep step = begin("teach");
     step.item = item_number(item);
-    step.move = m_world.decomp().platinum()->move_of(step.item);
+    step.move = m_world.decomp().facts()->move_of(step.item);
     step.what = species;
     for (size_t i = 0; i < m_world.party().size() && step.slot < 0; i++){
         if (names.species_name(m_world.party()[i].species) == species){
@@ -112,7 +112,7 @@ void Story::teach_fighter(const std::string& item, const std::vector<std::string
     const Names& names = m_world.decomp().names();
     StoryStep step = begin("teach");
     step.item = item_number(item);
-    step.move = m_world.decomp().platinum()->move_of(step.item);
+    step.move = m_world.decomp().facts()->move_of(step.item);
     step.fighter = true;
     for (const std::string& species : only){
         const auto found = std::find(names.species.begin(), names.species.end(), species);
@@ -124,8 +124,8 @@ void Story::teach_fighter(const std::string& item, const std::vector<std::string
     const std::string text = "teach the starter " + names.moves.at(static_cast<size_t>(step.move));
     if (only.empty() || std::find(step.only.begin(), step.only.end(), m_world.starter()) != step.only.end()){
         //  As it is by now: it has at least the level of the last training.
-        const std::string fighter = m_world.decomp().platinum()->grown(names.species_name(m_world.starter()), m_level);
-        if (!m_world.decomp().platinum()->can_learn(fighter, item)){
+        const std::string fighter = m_world.decomp().facts()->grown(names.species_name(m_world.starter()), m_level);
+        if (!m_world.decomp().facts()->can_learn(fighter, item)){
             fail(fighter + " cannot learn " + item);
         }
         //  It is used up, but an HM is not.
@@ -254,7 +254,7 @@ void Story::train(const std::string& fight, std::initializer_list<const char*> w
     const std::vector<const char*> maps(way);
     const std::string grass = m_world.map().name;
     StoryStep step = begin("train");
-    step.level = platinum_level(fight, m_world.starter());
+    step.level = m_world.is_platinum() ? platinum_level(fight, m_world.starter()) : diamond_level(fight, m_world.starter());
     step.what = fight;
     to_grass(step, "train");
     const Stand field = stand();

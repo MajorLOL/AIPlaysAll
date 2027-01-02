@@ -69,12 +69,17 @@ std::vector<uint16_t> encode_text(const std::string& text){
 //
 
 PretendMemory::PretendMemory(uint8_t revision)
+    : PretendMemory(*find_layout("CPUE", 0))
+{
+    set_game(m_layout->game_code, revision);
+}
+PretendMemory::PretendMemory(const Gen4Layout& game)
     : m_ram(DsConsole::RAM_BYTES, (uint8_t)0)
-    , m_layout(find_layout("CPUE", 0))
+    , m_layout(&game)
     , m_next_place(FIRST_PLACE)
 {
     const Gen4Layout& at = *m_layout;
-    set_game(at.game_code, revision);
+    set_game(at.game_code, at.first_revision);
 
     write_tasks();
 
@@ -251,6 +256,9 @@ void PretendMemory::set_trainer_defeated(uint16_t trainer, bool value){
 
 void PretendMemory::set_drawn_door(const std::optional<DrawnDoor>& door){
     const Gen4Layout& at = *m_layout;
+    if (at.map_puzzle.dark_rooms == Gen4Layout::NOT_THERE){
+        return;
+    }
     const uint32_t block = save_block(at.save.misc.id);
     const DrawnDoor value = door.value_or(DrawnDoor());
     write_u32(block + at.map_puzzle.id, door ? at.map_puzzle.dark_rooms : 0);
@@ -631,62 +639,139 @@ void PretendMemory::set_map(
             write_u16(map + at.loaded_map.tiles + (uint32_t)cell * 2, (uint16_t)(here.behaviour | (here.blocked ? 0x8000 : 0)));
         }
 
-        //  The floor: a strip for each row of tiles, and in it a plate for each
-        //  piece of the same height and slope.
-        const uint32_t floor = fresh("floor " + number, at.heights.bytes);
-        const uint32_t plates = fresh("plates " + number, 1024 * 8);
-        const uint32_t constants = fresh("constants " + number, 1024 * 4);
-        const uint32_t strips = fresh("strips " + number, 32 * 8);
-        const uint32_t access = fresh("access " + number, 1024 * 2);
-        const uint32_t points = fresh("points " + number, 2048 * 8);
-        const uint32_t normals = fresh("normals " + number, 1024 * 12);
-        write_u32(floor + at.heights.plates, plates);
-        write_u32(floor + at.heights.constants, constants);
-        write_u32(floor + at.heights.strips, strips);
-        write_u32(floor + at.heights.access, access);
-        write_u32(floor + at.heights.points, points);
-        write_u32(floor + at.heights.normals, normals);
-        write_u32(floor + at.heights.loaded, 1);
-        write_u32(floor + at.heights.strip_count, 32);
-        write_u32(map + at.loaded_map.heights, floor);
-        uint32_t plate = 0;
-        for (int row = 0; row < 32; row++){
-            const uint32_t strip = strips + (uint32_t)row * 8;
-            const uint32_t start = plate;
-            auto height_at = [&](int column){
-                return height ? height(block_x * 32 + column, block_z * 32 + row) : 0.;
-            };
-            auto slope_at = [&](int column){
-                return slope ? slope(block_x * 32 + column, block_z * 32 + row) : 0.;
-            };
-            for (int column = 0; column < 32;){
-                const double level = height_at(column);
-                const double rises = slope_at(column);
+        const OfTile height_at = [&](int column, int row){
+            return height ? height(block_x * 32 + column, block_z * 32 + row) : 0.;
+        };
+        const OfTile slope_at = [&](int column, int row){
+            return slope ? slope(block_x * 32 + column, block_z * 32 + row) : 0.;
+        };
+        write_u32(
+            map + at.loaded_map.heights,
+            at.triangles.used ? write_triangles(number, height_at, slope_at) : write_plates(number, height_at, slope_at)
+        );
+    }
+}
+
+//  A strip for each row of tiles, and in it a plate for each piece of the same
+//  height and slope.
+uint32_t PretendMemory::write_plates(const std::string& number, const OfTile& height_at, const OfTile& slope_at){
+    const Gen4Layout& at = *m_layout;
+    const uint32_t floor = fresh("floor " + number, at.heights.bytes);
+    const uint32_t plates = fresh("plates " + number, 1024 * 8);
+    const uint32_t constants = fresh("constants " + number, 1024 * 4);
+    const uint32_t strips = fresh("strips " + number, 32 * 8);
+    const uint32_t access = fresh("access " + number, 1024 * 2);
+    const uint32_t points = fresh("points " + number, 2048 * 8);
+    const uint32_t normals = fresh("normals " + number, 1024 * 12);
+    write_u32(floor + at.heights.plates, plates);
+    write_u32(floor + at.heights.constants, constants);
+    write_u32(floor + at.heights.strips, strips);
+    write_u32(floor + at.heights.access, access);
+    write_u32(floor + at.heights.points, points);
+    write_u32(floor + at.heights.normals, normals);
+    write_u32(floor + at.heights.loaded, 1);
+    write_u32(floor + at.heights.strip_count, 32);
+    uint32_t plate = 0;
+    for (int row = 0; row < 32; row++){
+        const uint32_t strip = strips + (uint32_t)row * 8;
+        const uint32_t start = plate;
+        for (int column = 0; column < 32;){
+            const double level = height_at(column, row);
+            const double rises = slope_at(column, row);
+            int end = column + 1;
+            while (end < 32 && height_at(end, row) == level && slope_at(end, row) == rises){
+                end++;
+            }
+            write_u32(points + plate * 16, to_fixed_point(column * 16 - 256));
+            write_u32(points + plate * 16 + 4, to_fixed_point(row * 16 - 256));
+            write_u32(points + plate * 16 + 8, to_fixed_point(end * 16 - 256));
+            write_u32(points + plate * 16 + 12, to_fixed_point(row * 16 - 240));
+            write_u16(plates + plate * 8, (uint16_t)(plate * 2));
+            write_u16(plates + plate * 8 + 2, (uint16_t)(plate * 2 + 1));
+            write_u16(plates + plate * 8 + 4, (uint16_t)plate);
+            write_u16(plates + plate * 8 + 6, (uint16_t)plate);
+            write_u32(normals + plate * 12 + 4, to_fixed_point(1));
+            write_u32(normals + plate * 12 + 8, to_fixed_point(-rises / 16));
+            write_u32(constants + plate * 4, to_fixed_point(-level + rises / 16 * (row * 16 - 248)));
+            write_u16(access + plate * 2, (uint16_t)plate);
+            plate++;
+            column = end;
+        }
+        write_u32(strip, to_fixed_point(row * 16 - 240));
+        write_u16(strip + 4, (uint16_t)(plate - start));
+        write_u16(strip + 6, (uint16_t)start);
+    }
+    return floor;
+}
+
+//  Four cells of 16 x 16 tiles, in each of them a strip for each row, and in it
+//  two triangles for each piece of the same height and slope.
+uint32_t PretendMemory::write_triangles(const std::string& number, const OfTile& height_at, const OfTile& slope_at){
+    const Gen4Layout& at = *m_layout;
+    const uint32_t floor = fresh("floor " + number, at.triangles.bytes);
+    const uint32_t grid = fresh("grid " + number, at.triangles.grid_bytes);
+    const uint32_t plates = fresh("plates " + number, 2048 * 12);
+    const uint32_t cells = fresh("cells " + number, 4 * 4);
+    const uint32_t strips = fresh("strips " + number, 4 * 16 * 10);
+    const uint32_t access = fresh("access " + number, 2048 * 2);
+    const uint32_t points = fresh("points " + number, 4096 * 12);
+    const uint32_t normals = fresh("normals " + number, 1024 * 12);
+    write_u32(floor + at.triangles.grid, grid);
+    write_u32(floor + at.triangles.plates, plates);
+    write_u32(floor + at.triangles.cells, cells);
+    write_u32(floor + at.triangles.strips, strips);
+    write_u32(floor + at.triangles.access, access);
+    write_u32(floor + at.triangles.points, points);
+    write_u32(floor + at.triangles.normals, normals);
+    write_u32(floor + at.triangles.loaded, 1);
+    write_u16(grid + at.triangles.columns, 2);
+    write_u16(grid + at.triangles.rows, 2);
+    write_u32(grid + at.triangles.min_x, to_fixed_point(-256));
+    write_u32(grid + at.triangles.min_z, to_fixed_point(-256));
+    write_u32(grid + at.triangles.cell_x, to_fixed_point(256));
+    write_u32(grid + at.triangles.cell_z, to_fixed_point(256));
+    uint32_t piece = 0;
+    uint32_t strip = 0;
+    for (int cell = 0; cell < 4; cell++){
+        const int west = cell % 2 * 16;
+        const int north = cell / 2 * 16;
+        write_u16(cells + (uint32_t)cell * 4, 16);
+        write_u16(cells + (uint32_t)cell * 4 + 2, (uint16_t)strip);
+        for (int row = north; row < north + 16; row++, strip++){
+            const uint32_t start = piece;
+            for (int column = west; column < west + 16;){
+                const double level = height_at(column, row);
+                const double rises = slope_at(column, row);
                 int end = column + 1;
-                while (end < 32 && height_at(end) == level && slope_at(end) == rises){
+                while (end < west + 16 && height_at(end, row) == level && slope_at(end, row) == rises){
                     end++;
                 }
-                write_u32(points + plate * 16, to_fixed_point(column * 16 - 256));
-                write_u32(points + plate * 16 + 4, to_fixed_point(row * 16 - 256));
-                write_u32(points + plate * 16 + 8, to_fixed_point(end * 16 - 256));
-                write_u32(points + plate * 16 + 12, to_fixed_point(row * 16 - 240));
-                write_u16(plates + plate * 8, (uint16_t)(plate * 2));
-                write_u16(plates + plate * 8 + 2, (uint16_t)(plate * 2 + 1));
-                write_u16(plates + plate * 8 + 4, (uint16_t)plate);
-                write_u16(plates + plate * 8 + 6, (uint16_t)plate);
-                write_u32(normals + plate * 12 + 4, to_fixed_point(1));
-                write_u32(normals + plate * 12 + 8, to_fixed_point(-rises / 16));
-                write_u32(constants + plate * 4, to_fixed_point(-level + rises / 16 * (row * 16 - 248)));
-                write_u16(access + plate * 2, (uint16_t)plate);
-                plate++;
+                for (uint32_t corner = 0; corner < 4; corner++){
+                    const uint32_t point = points + (piece * 4 + corner) * 12;
+                    write_u32(point, to_fixed_point((corner % 2 == 0 ? column : end) * 16 - 256));
+                    write_u32(point + 8, to_fixed_point((corner < 2 ? row : row + 1) * 16 - 256));
+                }
+                const uint32_t corners[2][3] = {{0, 2, 1}, {3, 1, 2}};
+                for (uint32_t half = 0; half < 2; half++){
+                    const uint32_t plate = plates + (piece * 2 + half) * 12;
+                    for (uint32_t corner = 0; corner < 3; corner++){
+                        write_u16(plate + corner * 2, (uint16_t)(piece * 4 + corners[half][corner]));
+                    }
+                    write_u16(plate + 6, (uint16_t)piece);
+                    write_u32(plate + 8, to_fixed_point(-level + rises / 16 * (row * 16 - 248)));
+                    write_u16(access + (piece * 2 + half) * 2, (uint16_t)(piece * 2 + half));
+                }
+                write_u32(normals + piece * 12 + 4, to_fixed_point(1));
+                write_u32(normals + piece * 12 + 8, to_fixed_point(-rises / 16));
+                piece++;
                 column = end;
             }
-            write_u32(strip, to_fixed_point(row * 16 - 240));
-            write_u16(strip + 4, (uint16_t)(plate - start));
-            write_u16(strip + 6, (uint16_t)start);
+            write_u16(strips + strip * 10, (uint16_t)((piece - start) * 2));
+            write_u32(strips + strip * 10 + 2, to_fixed_point(row * 16 - 240));
+            write_u32(strips + strip * 10 + 6, start * 2);
         }
-        write_u32(map + at.loaded_map.heights, floor);
     }
+    return floor;
 }
 
 
@@ -973,25 +1058,22 @@ void PretendMemory::show(const PartyMenuState& party){
     write_u8(data + at.party_menu.cursor, (uint8_t)party.slot);
     write_u8(data + at.party_menu.target, (uint8_t)((party.target & 0x3F) | (party.cannot_cancel ? 0x80 : 0)));
 
+    //  The first step of this kind in the game's table. 0: it waits for nobody.
     uint32_t state = 0;
-    switch (party.phase){
-    case PartyPhase::BUSY:              state = 0; break;
-    case PartyPhase::CHOOSE_POKEMON:    state = 1; break;
-    case PartyPhase::CONTEXT_MENU:      state = 2; break;
-    case PartyPhase::MOVE_LIST:         state = 6; break;
-    case PartyPhase::MESSAGE:           state = 3; break;
-    case PartyPhase::YES_NO:            state = 27; break;
-    case PartyPhase::SWITCH_TARGET:     state = 28; break;
-    case PartyPhase::HP_TRANSFER:       state = 30; break;
+    for (const PartyStepEntry& entry : at.party_steps){
+        if (state == 0 && entry.phase == party.phase){
+            state = entry.step;
+        }
     }
-    if (party.mode == 5 && (state == 0 || state == 3)){
+    if (party.mode == 5 && (party.phase == PartyPhase::BUSY || party.phase == PartyPhase::MESSAGE)){
         //  An item at work, and then its text.
-        write_u32(data + at.party_menu.callback, pointer_to(state == 0 ? 0x02000000 : at.functions.party_message));
-        state = 5;
+        write_u32(data + at.party_menu.callback, pointer_to(party.phase == PartyPhase::BUSY ? 0x02000000 : at.functions.party_message));
+        state = at.party_menu.step_item;
     }
-    if (party.phase == PartyPhase::YES_NO && party.question == PartyQuestion::SWAP_ITEMS){
-        state = 10;
-    }else if (party.phase == PartyPhase::YES_NO && party.question != PartyQuestion::OTHER){
+    if (party.phase == PartyPhase::YES_NO){
+        state = party.question == PartyQuestion::SWAP_ITEMS ? at.party_menu.step_swap_items : at.party_menu.step_question;
+    }
+    if (party.phase == PartyPhase::YES_NO && (party.question == PartyQuestion::FORGET_MOVE || party.question == PartyQuestion::GIVE_UP_MOVE)){
         const uint32_t (&functions)[2] = party.question == PartyQuestion::FORGET_MOVE ? at.functions.party_forget : at.functions.party_give_up;
         write_u32(data + at.party_menu.if_yes, pointer_to(functions[party.mode == 6 || party.mode == 7 ? 1 : 0]));
     }
@@ -1017,7 +1099,7 @@ void PretendMemory::show(const PartyMenuState& party){
 void PretendMemory::show(const OptionsState& options){
     const Gen4Layout& at = *m_layout;
     const uint32_t data = fresh("options screen", at.options.bytes);
-    write_u32(data + at.options.state, options.accepts_input ? 2 : options.asks_to_save ? 5 : 1);
+    write_u32(data + at.options.state, options.accepts_input ? 2 : options.asks_to_save && at.options.asks_to_save ? 5 : 1);
     write_u32(data + at.options.cursor, (uint32_t)options.cursor << 2);
     uint32_t saved =
         (uint32_t)options.values[0] | ((uint32_t)options.values[1] << 4) | ((uint32_t)options.values[2] << 6) |
@@ -1027,7 +1109,7 @@ void PretendMemory::show(const OptionsState& options){
     }
     write_u16(data + at.options.saved, (uint16_t)saved);
     for (uint32_t c = 0; c < 6; c++){
-        write_u16(data + at.options.entries + c * at.options.entry_bytes + 2, options.values[c]);
+        write_u16(data + at.options.entries + at.options.rows[c] * at.options.entry_bytes + 2, options.values[c]);
     }
     open(Scene::OPTIONS, 0, true, data, 0);
 }
@@ -1048,7 +1130,7 @@ void PretendMemory::show(const MainMenuState& menu){
     const Gen4Layout& at = *m_layout;
     const uint32_t data = fresh("main menu", at.main_menu.bytes);
     write_u32(data + at.main_menu.cursor, (uint32_t)menu.cursor);
-    for (uint32_t c = 0; c < menu.present.size(); c++){
+    for (uint32_t c = 0; c < at.main_menu.option_count && c < menu.present.size(); c++){
         write_u32(data + at.main_menu.options + c * 4, menu.present[c] ? c + 1 : 0);
     }
     write_u32(data + at.main_menu.alert, menu.alert_open ? 18 : 15);

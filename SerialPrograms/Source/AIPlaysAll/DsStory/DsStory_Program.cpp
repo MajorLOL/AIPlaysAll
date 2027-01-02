@@ -81,49 +81,95 @@ enum class ShinyChoice : uint8_t{
     LIKE_OTHERS,
 };
 
-//  In the order in which the story wins them.
-const std::vector<std::string> BADGES = {
-    "Coal", "Forest", "Relic", "Cobble", "Fen", "Mine", "Icicle", "Beacon",
+struct GameInfo{
+    const char* code;           //  on the cartridge
+    const char* name;
+    const char* story;          //  Resources/ds-story/<story>.json
+    const char* base;           //  the one that it is like, or nullptr
+    //  In the order in which the story wins them.
+    std::vector<std::string> badges;
 };
+const std::vector<GameInfo>& games(){
+    static const std::vector<std::string> DIAMOND_BADGES{
+        "Coal", "Forest", "Cobble", "Fen", "Relic", "Mine", "Icicle", "Beacon",
+    };
+    static const std::vector<GameInfo> GAMES{
+        {"CPUE", "Pokemon Platinum", "platinum", nullptr, {
+            "Coal", "Forest", "Relic", "Cobble", "Fen", "Mine", "Icicle", "Beacon",
+        }},
+        {"ADAE", "Pokemon Diamond", "diamond", nullptr, DIAMOND_BADGES},
+        {"APAE", "Pokemon Pearl", "pearl", "diamond", DIAMOND_BADGES},
+    };
+    return GAMES;
+}
+const GameInfo* game_of(const std::string& code){
+    for (const GameInfo& game : games()){
+        if (code == game.code){
+            return &game;
+        }
+    }
+    return nullptr;
+}
+//  The four letters in the head of a .nds file. Empty: it can't be read.
+std::string code_of_file(const std::string& path){
+    QFile file(QString::fromStdString(path));
+    if (path.empty() || !file.open(QIODevice::ReadOnly) || !file.seek(0x0c)){
+        return std::string();
+    }
+    return file.read(4).toStdString();
+}
 
 
-std::string story_text(){
-    QFile file(":/aiplaysall/ds-story/platinum.json");
+std::string story_text(const char* name){
+    if (name == nullptr){
+        return std::string();
+    }
+    QFile file(QString(":/aiplaysall/ds-story/%1.json").arg(name));
     return file.open(QIODevice::ReadOnly) ? file.readAll().toStdString() : std::string();
+}
+StoryFile story_of(const GameInfo& game, uint16_t starter){
+    return read_story(story_text(game.story), starter, story_text(game.base));
 }
 
 //  The checkpoints, for the list on the page. Without them the page still opens.
+//  Pearl has the same ones as Diamond.
 struct ListedCheckpoint{
     std::string id;
     std::string title;
 };
-const std::vector<ListedCheckpoint>& checkpoints(){
-    static const std::vector<ListedCheckpoint> list = []{
-        std::vector<ListedCheckpoint> ret;
-        try{
-            for (const StoryCheckpoint& checkpoint : read_story(story_text(), CHIMCHAR).checkpoints){
-                ret.emplace_back(ListedCheckpoint{checkpoint.id, checkpoint.title});
-            }
-        }catch (const std::exception&){
-            ret.clear();
+std::vector<ListedCheckpoint> list_checkpoints(const GameInfo& game){
+    std::vector<ListedCheckpoint> ret;
+    try{
+        for (const StoryCheckpoint& checkpoint : story_of(game, CHIMCHAR).checkpoints){
+            ret.emplace_back(ListedCheckpoint{checkpoint.id, checkpoint.title});
         }
-        return ret;
-    }();
-    return list;
+    }catch (const std::exception&){
+        ret.clear();
+    }
+    return ret;
 }
-IntegerEnumDropdownDatabase checkpoint_database(const std::string& first_slug, const std::string& first){
+bool is_platinum(const GameInfo& game){
+    return &game == &games()[0];
+}
+const std::vector<ListedCheckpoint>& checkpoints(const GameInfo& game){
+    static const std::vector<ListedCheckpoint> PLATINUM = list_checkpoints(games()[0]);
+    static const std::vector<ListedCheckpoint> DIAMOND = list_checkpoints(games()[1]);
+    return is_platinum(game) ? PLATINUM : DIAMOND;
+}
+IntegerEnumDropdownDatabase checkpoint_database(const GameInfo& game){
     IntegerEnumDropdownDatabase ret;
-    ret.add(0, first_slug, first);
+    ret.add(0, "end", "The Hall of Fame");
     size_t index = 0;
-    for (const ListedCheckpoint& checkpoint : checkpoints()){
+    for (const ListedCheckpoint& checkpoint : checkpoints(game)){
         ret.add(++index, checkpoint.id, checkpoint.id + ": " + checkpoint.title);
     }
     return ret;
 }
 //  Empty: the first entry of the list.
-std::string checkpoint_of(const IntegerEnumDropdownOption& option){
+std::string checkpoint_of(const GameInfo& game, const IntegerEnumDropdownOption& option){
+    const std::vector<ListedCheckpoint>& list = checkpoints(game);
     const size_t index = option.current_value();
-    return index == 0 || index > checkpoints().size() ? std::string() : checkpoints()[index - 1].id;
+    return index == 0 || index > list.size() ? std::string() : list[index - 1].id;
 }
 
 double speed_of(Speed speed){
@@ -245,7 +291,7 @@ int chapter_of(const std::string& checkpoint){
 //  The program
 //
 
-struct PlatinumAutoStory_Descriptor::Stats : public StatsTracker{
+struct AutoStory_Descriptor::Stats : public StatsTracker{
     Stats()
         : parts(m_stats["Parts"])
         , battles(m_stats["Battles"])
@@ -271,16 +317,16 @@ struct PlatinumAutoStory_Descriptor::Stats : public StatsTracker{
     std::atomic<uint64_t>& resets;
     std::atomic<uint64_t>& errors;
 };
-std::unique_ptr<StatsTracker> PlatinumAutoStory_Descriptor::make_stats() const{
+std::unique_ptr<StatsTracker> AutoStory_Descriptor::make_stats() const{
     return std::make_unique<Stats>();
 }
 
-PlatinumAutoStory_Descriptor::PlatinumAutoStory_Descriptor(std::string category)
+AutoStory_Descriptor::AutoStory_Descriptor(std::string category)
     : ComputerProgramDescriptor(
         "PokemonDS:AutoStory",
         std::move(category), "Auto Story",
         "",
-        "Pokemon Platinum from a new game to the Hall of Fame, in a DS emulator inside the program. Experimental.",
+        "Pokemon Platinum, Diamond or Pearl from a new game to the Hall of Fame, in a DS emulator inside the program. Experimental.",
         PanelQualityStanding::EXPERIMENTAL
     )
 {}
@@ -293,11 +339,12 @@ namespace{
 class Reporter final : public StoryHost{
 public:
     Reporter(
-        ProgramEnvironment& env, PlatinumAutoStory_Descriptor::Stats& stats, const DsEmulator& ds,
+        ProgramEnvironment& env, AutoStory_Descriptor::Stats& stats, const GameInfo& game, const DsEmulator& ds,
         StateFolder& states, EventNotificationOption& status, std::function<void()> has_saved
     )
         : m_env(env)
         , m_stats(stats)
+        , m_game(game)
         , m_ds(ds)
         , m_states(states)
         , m_status(status)
@@ -319,8 +366,8 @@ public:
                 now.checkpoint_index + 1, now.checkpoint_count, (size_t)std::max(now.badges, 0)
             );
             m_begun = current_time();
-        }else if (now.badges > m_now.badges && now.badges <= (int)BADGES.size()){
-            story_progress_badge(BADGES[(size_t)now.badges - 1]);
+        }else if (now.badges > m_now.badges && now.badges <= (int)m_game.badges.size()){
+            story_progress_badge(m_game.badges[(size_t)now.badges - 1]);
         }
         story_progress_step(now.step_index + 1, now.step_count, now.step);
 
@@ -377,7 +424,8 @@ public:
 
 private:
     ProgramEnvironment& m_env;
-    PlatinumAutoStory_Descriptor::Stats& m_stats;
+    AutoStory_Descriptor::Stats& m_stats;
+    const GameInfo& m_game;
     const DsEmulator& m_ds;
     StateFolder& m_states;
     EventNotificationOption& m_status;
@@ -391,22 +439,25 @@ private:
 };
 
 
-class PlatinumAutoStory : public ComputerProgramInstance{
+class DsAutoStory : public ComputerProgramInstance, private ConfigOption::Listener{
 public:
-    PlatinumAutoStory()
+    ~DsAutoStory(){
+        GAME.remove_listener(*this);
+    }
+    DsAutoStory()
         : ABOUT(
-            "The program plays Pokemon Platinum by itself: from a new game, past all eight Gyms and Team Galactic, to the "
+            "The program plays Pokemon Platinum, Diamond or Pearl by itself: from a new game, past all eight Gyms and Team Galactic, to the "
             "Hall of Fame. It plays in a DS emulator inside the program, because a real DS has no way out for its picture and"
             " no way in for buttons.<br><br>"
             "<b>What it needs:</b> no DS, capture card or board, but two files:<br>1. <b>The emulator core.</b> The easiest "
             "way is <a href=\"https://www.retroarch.com/\">RetroArch</a>: choose Online Updater, Core Downloader there, and "
             "then a core that begins with \"Nintendo - DS (melonDS\". Its file, melonds_libretro or melondsds_libretro, is then"
             " in the folder \"cores\" of RetroArch.<br>2. <b>The game:</b> a copy of your own cartridge of Pokemon Platinum, "
-            "the American version, as a .nds file.<br><br>"
+            "Diamond or Pearl, the American version, as a .nds file.<br><br>"
             "<b>Your own save stays as it is.</b> The program makes a folder \"AIPlaysAll\" next to the game and plays with a "
             "copy of the save there. When it is started again, it finds by itself how far the story is. It saves in the game "
             "after each part, and when something goes wrong it goes back to there.<br><br>"
-            "Experimental: played to the end in a model of the game, not with the real game yet."
+            "Experimental: played to the end in a model of each game, not with the real games yet."
         )
         , CORE(
             "<b>Emulator core:</b><br>melonDS, melonDS DS or DeSmuME, as a libretro core.",
@@ -414,7 +465,7 @@ public:
             "", "libretro core (*_libretro.dll *_libretro.so *_libretro.dylib)", "melonds_libretro"
         )
         , GAME(
-            "<b>Game:</b><br>Your own Pokemon Platinum (American version).",
+            "<b>Game:</b><br>Your own Pokemon Platinum, Diamond or Pearl (American version).",
             LockMode::LOCK_WHILE_RUNNING,
             "", "DS game (*.nds)", "Pokemon Platinum.nds"
         )
@@ -459,7 +510,13 @@ public:
         )
         , STOP_AFTER(
             "<b>Stop after:</b>",
-            checkpoint_database("end", "The Hall of Fame"),
+            checkpoint_database(games()[0]),
+            LockMode::LOCK_WHILE_RUNNING,
+            0
+        )
+        , STOP_AFTER_DIAMOND(
+            "<b>Stop after:</b>",
+            checkpoint_database(games()[1]),
             LockMode::LOCK_WHILE_RUNNING,
             0
         )
@@ -526,6 +583,7 @@ public:
         PA_ADD_OPTION(NAME);
         PA_ADD_OPTION(RIVAL);
         PA_ADD_OPTION(STOP_AFTER);
+        PA_ADD_OPTION(STOP_AFTER_DIAMOND);
         PA_ADD_OPTION(WILD);
         PA_ADD_OPTION(SHINY);
         PA_ADD_OPTION(EXTRA_LEVELS);
@@ -533,9 +591,20 @@ public:
         PA_ADD_OPTION(SPEED);
         PA_ADD_OPTION(RESTART_AFTER_ERROR);
         PA_ADD_OPTION(NOTIFICATIONS);
+        GAME.add_listener(*this);
+        DsAutoStory::on_config_value_changed(this);
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override;
+
+private:
+    //  The list of the game that was chosen.
+    virtual void on_config_value_changed(void*) override{
+        const GameInfo* game = game_of(code_of_file(GAME));
+        const bool diamond = game != nullptr && !is_platinum(*game);
+        STOP_AFTER.set_visibility(diamond ? ConfigOptionState::HIDDEN : ConfigOptionState::ENABLED);
+        STOP_AFTER_DIAMOND.set_visibility(diamond ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+    }
 
 private:
     StaticTextOption ABOUT;
@@ -548,6 +617,7 @@ private:
     StringOption NAME;
     StringOption RIVAL;
     IntegerEnumDropdownOption STOP_AFTER;
+    IntegerEnumDropdownOption STOP_AFTER_DIAMOND;
     EnumDropdownOption<WildPolicy> WILD;
     EnumDropdownOption<ShinyChoice> SHINY;
     SimpleIntegerOption<uint8_t> EXTRA_LEVELS;
@@ -560,8 +630,8 @@ private:
 };
 
 
-void PlatinumAutoStory::program(ProgramEnvironment& env, CancellableScope& scope){
-    PlatinumAutoStory_Descriptor::Stats& stats = env.current_stats<PlatinumAutoStory_Descriptor::Stats>();
+void DsAutoStory::program(ProgramEnvironment& env, CancellableScope& scope){
+    AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
     PartCounts::tells_its_parts();
 
     StorySettings settings;
@@ -570,22 +640,12 @@ void PlatinumAutoStory::program(ProgramEnvironment& env, CancellableScope& scope
     settings.new_game.name = (std::string)NAME;
     settings.new_game.rival = (std::string)RIVAL;
     settings.start_new_game = NEW_GAME;
-    settings.stop_after = checkpoint_of(STOP_AFTER);
     settings.wild = WILD;
     settings.shiny = SHINY == ShinyChoice::CATCH ? ShinyPolicy::CATCH : ShinyPolicy::LIKE_OTHERS;
     settings.extra_levels = (int)(uint8_t)EXTRA_LEVELS;
     settings.tries = (uint8_t)TRIES;
     if (!is_name(settings.new_game.name) || !is_name(settings.new_game.rival)){
         throw UserSetupError(env.logger(), "A name can have up to 7 letters and digits, without spaces or accents.");
-    }
-
-    StoryFile story;
-    try{
-        story = read_story(story_text(), settings.starter);
-    }catch (const std::exception& error){
-        throw InternalProgramError(
-            &env.logger(), PA_CURRENT_FUNCTION, std::string("The story of Pokemon Platinum can't be read: ") + error.what()
-        );
     }
 
     DsEmulatorOptions options;
@@ -598,18 +658,35 @@ void PlatinumAutoStory::program(ProgramEnvironment& env, CancellableScope& scope
             " first: the text at the top of the page says which one."
         );
     }
+    //  Before the emulator: that takes longer, and makes a folder for the game.
+    const std::string code = code_of_file(options.rom_path);
+    const GameInfo* const game = game_of(code);
+    if (game == nullptr){
+        throw UserSetupError(
+            env.logger(),
+            code.size() < 4
+                ? "This file of the game can't be read: " + options.rom_path
+                : "This is not the American Pokemon Platinum, Diamond or Pearl: the cartridge says \"" + code + "\"."
+        );
+    }
+    env.log(std::string("The game: ") + game->name + ".");
+    settings.stop_after = checkpoint_of(*game, is_platinum(*game) ? STOP_AFTER : STOP_AFTER_DIAMOND);
+
+    StoryFile story;
+    try{
+        story = story_of(*game, settings.starter);
+    }catch (const std::exception& error){
+        throw InternalProgramError(
+            &env.logger(), PA_CURRENT_FUNCTION, std::string("The story of ") + game->name + " can't be read: " + error.what()
+        );
+    }
+
     options.start_save = settings.start_new_game ? StartSave::BLANK : StartSave::KEEP;
     options.speed = speed_of(SPEED);
     options.on_frame = [&scope]{ scope.throw_if_cancelled(); };
     options.feed = SCREEN.feed();
     DsEmulator ds(env.logger(), std::move(options));
 
-    if (ds.game_code() != "CPUE"){
-        throw UserSetupError(
-            env.logger(),
-            "This is not the American Pokemon Platinum: the cartridge says \"" + ds.game_code() + "\", and the story needs \"CPUE\"."
-        );
-    }
     const QFileInfo save(QString::fromStdString(ds.save_file()));
     if (!settings.start_new_game && !save.exists()){
         env.log("There is no save yet, so a new game starts.", COLOR_BLUE);
@@ -621,12 +698,12 @@ void PlatinumAutoStory::program(ProgramEnvironment& env, CancellableScope& scope
 
     //  Where the program is, for the stream and for a start again after an error.
     const RunResetsScope resets_scope("Auto Story", (int)settings.tries);
-    const StoryProgressScope progress_scope("Pokemon Platinum: Auto Story", BADGES);
+    const StoryProgressScope progress_scope(std::string(game->name) + ": Auto Story", game->badges);
     allow_restart(
         RESTART_AFTER_ERROR && !settings.start_new_game,
         RESTART_AFTER_ERROR ? "The new game had not saved yet, so there is no save to go on from." : ""
     );
-    Reporter reporter(env, stats, ds, states, NOTIFICATION_STATUS_UPDATE, [&]{
+    Reporter reporter(env, stats, *game, ds, states, NOTIFICATION_STATUS_UPDATE, [&]{
         //  The next start goes on from this save, and must not put it away.
         if (NEW_GAME){
             NEW_GAME = false;
@@ -675,8 +752,8 @@ void PlatinumAutoStory::program(ProgramEnvironment& env, CancellableScope& scope
 
 }   //  namespace
 
-std::unique_ptr<ComputerProgramInstance> PlatinumAutoStory_Descriptor::make_instance() const{
-    return std::make_unique<PlatinumAutoStory>();
+std::unique_ptr<ComputerProgramInstance> AutoStory_Descriptor::make_instance() const{
+    return std::make_unique<DsAutoStory>();
 }
 
 
@@ -688,18 +765,26 @@ std::unique_ptr<ComputerProgramInstance> PlatinumAutoStory_Descriptor::make_inst
 namespace{
 
 
-//  The story that is in the program, for each starter.
-class Test_DsStory_Platinum : public UnitTest{
+//  The stories that are in the program, for each starter.
+class Test_DsStory_Stories : public UnitTest{
 public:
-    Test_DsStory_Platinum() : UnitTest("AIPlaysAll::DsStory - The story of Platinum"){}
+    Test_DsStory_Stories() : UnitTest("AIPlaysAll::DsStory - The stories"){}
 
     virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
-        const std::string text = story_text();
-        for (const uint16_t starter : {TURTWIG, CHIMCHAR, PIPLUP}){
+        for (const GameInfo& game : games()) for (const uint16_t starter : {TURTWIG, CHIMCHAR, PIPLUP}){
             try{
-                const StoryFile story = read_story(text, starter);
-                if (!story.complete || story.checkpoints.size() != checkpoints().size() || story.checkpoints.size() < 100){
-                    return "The story of starter " + std::to_string(starter) + " is not complete.";
+                const StoryFile story = story_of(game, starter);
+                const std::vector<ListedCheckpoint>& listed = checkpoints(game);
+                if (!story.complete || story.checkpoints.size() != listed.size() || story.checkpoints.size() < 100){
+                    return std::string("The story of ") + game.name + " with starter " + std::to_string(starter) + " is not complete.";
+                }
+                if (story.game != game.story || game.badges.size() != 8 || story.checkpoints.back().badges != 8){
+                    return std::string("The story of ") + game.name + " is another one.";
+                }
+                for (size_t c = 0; c < listed.size(); c++){
+                    if (listed[c].id != story.checkpoints[c].id){
+                        return std::string("The list for ") + game.name + " is another one.";
+                    }
                 }
                 for (const StoryCheckpoint& checkpoint : story.checkpoints){
                     const int chapter = chapter_of(checkpoint.id);
@@ -723,7 +808,7 @@ public:
 }   //  namespace
 
 void add_tests_DsStoryProgram(UnitTestDatabase& database){
-    database.add<Test_DsStory_Platinum>();
+    database.add<Test_DsStory_Stories>();
 }
 
 

@@ -160,7 +160,7 @@ public:
         : m_starter(std::to_string(starter))
     {}
 
-    StoryFile read(const std::string& json);
+    StoryFile read(const std::string& json, const std::string& base);
 
 private:
     //  An object of the file, with what is different for this starter on top.
@@ -278,6 +278,7 @@ private:
     void check_path(const StoryPath& path, const StorySpot& from, const StorySpot* to) const;
     StoryStep step(const Node& node) const;
     StoryCheckpoint checkpoint(const Node& node, const StoryCheckpoint* before);
+    void check_format(const JsonValue& file) const;
     void state(const Node& node, StoryCheckpoint& point) const;
 
 private:
@@ -382,8 +383,8 @@ StoryBattle StoryReader::battle(const Node& node) const{
     ret.hard = node.flag("hard");
     ret.save_pp = node.flag("save_pp");
     ret.partner = node.number<uint16_t>("partner", 0);
-    if (kind == "legendary"){
-        ret.kind = StoryBattle::Kind::LEGENDARY;
+    if (kind == "legendary" || kind == "first"){
+        ret.kind = kind == "first" ? StoryBattle::Kind::FIRST : StoryBattle::Kind::LEGENDARY;
         ret.species = node.number<uint16_t>("species");
         ret.level = node.number<uint8_t>("level");
         return ret;
@@ -849,9 +850,8 @@ StoryCheckpoint StoryReader::checkpoint(const Node& node, const StoryCheckpoint*
     return ret;
 }
 
-StoryFile StoryReader::read(const std::string& json){
-    const JsonValue all = parse_json(json);
-    const JsonObject* top = all.to_object();
+void StoryReader::check_format(const JsonValue& file) const{
+    const JsonObject* top = file.to_object();
     if (top == nullptr){
         fail("it is damaged or not complete");
     }
@@ -859,10 +859,31 @@ StoryFile StoryReader::read(const std::string& json){
     if (format == nullptr || *format != "aiplaysall-ds-story/1"){
         fail("it isn't a story of a DS game that this version knows");
     }
-    const Node node(*this, all);
+}
+
+StoryFile StoryReader::read(const std::string& json, const std::string& base){
+    const JsonValue own_file = parse_json(json);
+    check_format(own_file);
+    const Node own(*this, own_file);
+
+    //  The checkpoints that stand in the place of those of the other version.
+    std::map<std::string, const JsonValue*> others;
+    JsonValue base_file;
+    const bool has_base = own.has("like");
+    if (has_base){
+        base_file = parse_json(base);
+        check_format(base_file);
+        if (Node(*this, base_file).text("game") != own.text("like")){
+            fail("it is like the story of \"" + own.text("like") + "\", and that is another file");
+        }
+        for (const JsonValue& value : list(own.get("checkpoints"), "checkpoints")){
+            others[Node(*this, value).text("id")] = &value;
+        }
+    }
+    const Node node(*this, has_base ? base_file : own_file);
 
     StoryFile ret;
-    ret.game = node.text("game");
+    ret.game = own.text("game");
     ret.complete = node.flag("complete");
     const std::vector<uint16_t> starters = numbers(node.get("starters"), "starters");
     const uint16_t starter = number_in(m_starter);
@@ -902,7 +923,9 @@ StoryFile StoryReader::read(const std::string& json){
         }
     }
     for (const JsonValue& value : list(node.get("checkpoints"), "checkpoints")){
-        StoryCheckpoint next = checkpoint(Node(*this, value), ret.checkpoints.empty() ? nullptr : &ret.checkpoints.back());
+        const auto other = others.find(Node(*this, value).text("id"));
+        const JsonValue& used = other == others.end() ? value : *other->second;
+        StoryCheckpoint next = checkpoint(Node(*this, used), ret.checkpoints.empty() ? nullptr : &ret.checkpoints.back());
         if (ret.index_of(next.id) >= 0){
             fail("there are two of it");
         }
@@ -912,14 +935,19 @@ StoryFile StoryReader::read(const std::string& json){
     if (ret.checkpoints.empty()){
         fail("it has no checkpoints");
     }
+    for (const auto& other : others){
+        if (ret.index_of(other.first) < 0){
+            fail("the other story has no checkpoint " + other.first);
+        }
+    }
     return ret;
 }
 
 }
 
 
-StoryFile read_story(const std::string& json, uint16_t starter){
-    return StoryReader(starter).read(json);
+StoryFile read_story(const std::string& json, uint16_t starter, const std::string& base){
+    return StoryReader(starter).read(json, base);
 }
 
 

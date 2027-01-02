@@ -15,6 +15,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "DsStory_BattleData.h"
 #include "DsStory_Runner.h"
 #include "DsStory_StepPlayer.h"
 
@@ -616,6 +617,27 @@ bool party_fits(const std::vector<Pokemon>& party, const StoryCheckpoint& checkp
     return true;
 }
 
+//  A checkpoint that only trains and shops leaves no mark in the game but the
+//  levels and the bag, and HeartGold's fighter can have the levels before. Half
+//  of it will do: some was used. What there is no money for isn't missed.
+bool has_shopped(const Bag& bag, uint32_t money, const StoryCheckpoint& checkpoint){
+    const StoryState& change = checkpoint.change;
+    if (!change.vars.empty() || !change.flags.empty() || !change.beaten.empty()){
+        return true;
+    }
+    for (const StoryStep& step : checkpoint.steps){
+        if (step.kind != StepKind::BUY){
+            continue;
+        }
+        for (const StoryPurchase& purchase : step.list){
+            if (bag.count(purchase.item.item) * 2 < purchase.item.count && money >= purchase.price){
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 //  A checkpoint mostly ends in front of a Pokemon Center, and the player may
 //  have saved inside.
 bool ends_near(const StoryCheckpoint& checkpoint, uint16_t map){
@@ -668,6 +690,7 @@ StoryPosition find_position(const GameMemory& memory, const StoryFile& story, co
         return ret;
     }
     const std::vector<Pokemon> party = memory.party().value_or(std::vector<Pokemon>());
+    const Bag bag = memory.bag().value_or(Bag());
     if (player->starter != 0 && !same_line(player->starter, settings.starter)){
         ret.text =
             std::string("This game was started with ") + species_name(player->starter) + ", and the story is set to " +
@@ -700,7 +723,8 @@ StoryPosition find_position(const GameMemory& memory, const StoryFile& story, co
                 const bool same_map = end.map == player->place.map;
                 fits.emplace_back(Candidate{
                     c, same_map && end.x == player->place.x && end.z == player->place.z,
-                    same_map || ends_near(checkpoint, player->place.map), party_fits(party, checkpoint, settings.starter)
+                    same_map || ends_near(checkpoint, player->place.map),
+                    party_fits(party, checkpoint, settings.starter) && has_shopped(bag, player->money, checkpoint)
                 });
             }
         }
@@ -745,6 +769,7 @@ StoryPosition find_position(const GameMemory& memory, const StoryFile& story, co
 
 
 StoryEnd play_story(DsConsole& console, const StoryFile& story, const StorySettings& settings, StoryHost& host){
+    const BattleRules rules(battle_game(story.game));
     return Runner(console, story, settings, host).run();
 }
 

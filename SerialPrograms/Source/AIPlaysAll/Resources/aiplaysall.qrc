@@ -44,6 +44,8 @@
         <file>setup/Fredoka-SemiBold.ttf</file>
         <file>setup/Fredoka-Bold.ttf</file>
         <file>ds-story/platinum.json</file>
+        <file>ds-story/diamond.json</file>
+        <file>ds-story/pearl.json</file>
         <file>showdown/dex.json</file>
         <file>showdown/sets-1.json</file>
         <file>showdown/sets-2.json</file>

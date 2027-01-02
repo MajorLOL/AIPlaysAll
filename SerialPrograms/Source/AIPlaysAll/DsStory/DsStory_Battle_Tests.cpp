@@ -29,6 +29,7 @@
 #include "DsStory_Battle.h"
 #include "DsStory_BattleChoice.h"
 #include "DsStory_BattleData.h"
+#include "DsStory_Memory_Layout.h"
 #include "DsStory_PretendMemory.h"
 
 namespace PokemonAutomation{
@@ -40,6 +41,11 @@ namespace{
 
 class Failures{
 public:
+    explicit Failures(const Gen4Layout& the_game = gen4_layouts()[0]) : game(the_game){}
+
+    //  The game that is played.
+    const Gen4Layout& game;
+
     void check(bool ok, const std::string& what){
         if (!ok){
             m_text += m_where + what + "\n";
@@ -806,8 +812,9 @@ constexpr uint16_t STRUGGLE = 165;
 
 class PretendGame : public DsConsole{
 public:
-    explicit PretendGame(Setup setup)
-        : m_setup(std::move(setup))
+    PretendGame(const Gen4Layout& game, Setup setup)
+        : m_memory(game)
+        , m_setup(std::move(setup))
         , m_random(m_setup.seed)
         , m_bag(m_setup.bag)
     {
@@ -2115,20 +2122,33 @@ Played play(PretendGame& game, const BattlePlan& plan, Failures& failures){
     return played;
 }
 Played play_on(const Setup& setup, const BattlePlan& plan, Failures& failures){
-    PretendGame game(setup);
+    PretendGame game(failures.game, setup);
     Played played = play(game, plan, failures);
     failures.check(played.finished, "an error: " + played.error + "\n" + played.log);
     return played;
 }
 
 
-class Test_Battles : public UnitTest{
+//  The same test for each game that is known.
+class GameTest : public UnitTest{
 public:
-    Test_Battles()
-        : UnitTest("AIPlaysAll::DsStoryBattle: whole battles against a made-up game")
+    GameTest(const std::string& name, const Gen4Layout& game)
+        : UnitTest(&game == &gen4_layouts()[0] ? name : name + " (" + game.game_code + ")")
+        , m_game(game)
+    {}
+
+protected:
+    const Gen4Layout& m_game;
+};
+
+
+class Test_Battles : public GameTest{
+public:
+    explicit Test_Battles(const Gen4Layout& game)
+        : GameTest("AIPlaysAll::DsStoryBattle: whole battles against a made-up game", game)
     {}
     virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        Failures failures;
+        Failures failures(m_game);
         for (const Faults& faults : ALL_FAULTS){
             for (uint32_t seed = 1; seed <= 3; seed++){
                 failures.at(std::string(faults.name) + ", " + std::to_string(seed));
@@ -2292,7 +2312,7 @@ private:
         //  A shiny one for the player: not a touch.
         setup.shiny = true;
         plan.shiny = ShinyPolicy::STOP;
-        PretendGame game(setup);
+        PretendGame game(failures.game, setup);
         played = play(game, plan, failures);
         failures.check(played.finished && played.outcome.end == BattleOutcome::End::LEFT_OPEN && played.outcome.shiny && game.touches() == 0, "a shiny one\n" + played.log);
     }
@@ -2303,7 +2323,7 @@ private:
         setup.party = {pokemon_of(MONFERNO, 25, {FLAME_WHEEL, SCRATCH, LEER}), pokemon_of(BIDOOF, 5, {TACKLE})};
         setup.enemies = {pokemon_of(TURTWIG, 17, {TACKLE}), pokemon_of(SHINX, 17, {TACKLE})};
         setup.refuses = {FLAME_WHEEL};
-        PretendGame game(setup);
+        PretendGame game(failures.game, setup);
         Played played = play(game, BattlePlan(), failures);
         failures.check(played.finished && game.refused() > 0 && played.outcome.end == BattleOutcome::End::WON, "a move that is refused\n" + played.error + played.log);
         failures.check(game.refused() <= played.outcome.turns, "tries a move that is refused again in the same turn\n" + played.log);
@@ -2311,7 +2331,7 @@ private:
         //  Two of them: both are kept in mind.
         setup.party[0] = pokemon_of(MONFERNO, 25, {FLAME_WHEEL, MACH_PUNCH, SCRATCH, LEER});
         setup.refuses = {FLAME_WHEEL, MACH_PUNCH, LEER};
-        PretendGame twice(setup);
+        PretendGame twice(failures.game, setup);
         played = play(twice, BattlePlan(), failures);
         failures.check(played.finished && twice.refused() > 0 && twice.refused() <= played.outcome.turns * 2, "two moves that are refused\n" + played.error + played.log);
         setup.refuses = {FLAME_WHEEL};
@@ -2388,7 +2408,7 @@ private:
         for (const uint8_t flies : {(uint8_t)1, (uint8_t)3}){
             setup.enemies = {pokemon_of(GEODUDE, 17, {TACKLE}), pokemon_of(GEODUDE, 17, {TACKLE})};
             setup.enemies[flies / 2] = pokemon_of(STARLY, 40, {TACKLE});
-            PretendGame game(setup);
+            PretendGame game(failures.game, setup);
             const Played played = play(game, BattlePlan(), failures);
             failures.check(played.finished && !game.targets().empty() && game.targets()[0] == flies, "hits the wrong one\n" + played.error + played.log);
         }
@@ -2438,13 +2458,13 @@ private:
 
 
 //  Any battle at all: it must come to an end, and the driver must know which.
-class Test_ManyBattles : public UnitTest{
+class Test_ManyBattles : public GameTest{
 public:
-    Test_ManyBattles()
-        : UnitTest("AIPlaysAll::DsStoryBattle: any battle comes to an end")
+    explicit Test_ManyBattles(const Gen4Layout& game)
+        : GameTest("AIPlaysAll::DsStoryBattle: any battle comes to an end", game)
     {}
     virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        Failures failures;
+        Failures failures(m_game);
         std::mt19937 random(20261229);
         constexpr uint16_t SPECIES[] = {GEODUDE, SCYTHER, TURTWIG, CHIMCHAR, MONFERNO, PIPLUP, STARLY, BIDOOF, BIBAREL, SHINX, LUXIO, BRONZOR, GLACEON};
         constexpr uint16_t MOVES[] = {
@@ -2502,20 +2522,20 @@ public:
 
 
 //  When nothing helps it must say so, and soon enough.
-class Test_BattleErrors : public UnitTest{
+class Test_BattleErrors : public GameTest{
 public:
-    Test_BattleErrors()
-        : UnitTest("AIPlaysAll::DsStoryBattle: a battle that hangs is told")
+    explicit Test_BattleErrors(const Gen4Layout& game)
+        : GameTest("AIPlaysAll::DsStoryBattle: a battle that hangs is told", game)
     {}
     virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        Failures failures;
+        Failures failures(m_game);
         Setup setup;
         setup.party = {pokemon_of(CHIMCHAR, 10, {SCRATCH, EMBER})};
         setup.enemies = {pokemon_of(STARLY, 9, {TACKLE}), pokemon_of(BIDOOF, 9, {TACKLE})};
 
         const auto fails_with = [&](const Setup& with, const std::string& words, uint64_t pictures, const std::string& what){
             failures.at(what);
-            PretendGame game(with);
+            PretendGame game(failures.game, with);
             const Played played = play(game, BattlePlan(), failures);
             failures.check(!played.finished, "no error");
             failures.check(played.error.find(words) != std::string::npos, "another error: " + played.error);
@@ -2539,7 +2559,7 @@ public:
         failures.at("no battle");
         class Field : public DsConsole{
         public:
-            Field(){
+            explicit Field(const Gen4Layout& game) : m_memory(game){
                 FieldState field;
                 field.loaded = true;
                 field.player_free = true;
@@ -2557,7 +2577,7 @@ public:
             PretendMemory m_memory;
             uint64_t m_frames = 0;
         };
-        Field field;
+        Field field(m_game);
         std::string error;
         try{
             play_battle(field, BattlePlan());
@@ -2571,13 +2591,13 @@ public:
 
 
 //  It must not dawdle: a turn is the game's own time and little more.
-class Test_BattleSpeed : public UnitTest{
+class Test_BattleSpeed : public GameTest{
 public:
-    Test_BattleSpeed()
-        : UnitTest("AIPlaysAll::DsStoryBattle: a battle takes no longer than it must")
+    explicit Test_BattleSpeed(const Gen4Layout& game)
+        : GameTest("AIPlaysAll::DsStoryBattle: a battle takes no longer than it must", game)
     {}
     virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        Failures failures;
+        Failures failures(m_game);
         Setup setup;
         setup.party = {pokemon_of(BIBAREL, 30, {TACKLE})};
         setup.enemies = {pokemon_of(BIBAREL, 15, {GROWL}), pokemon_of(BIBAREL, 15, {GROWL}), pokemon_of(BIBAREL, 15, {GROWL})};
@@ -2596,10 +2616,15 @@ public:
 void add_tests_DsStoryBattle(UnitTestDatabase& database){
     database.add<Test_Rules>();
     database.add<Test_Choice>();
-    database.add<Test_Battles>();
-    database.add<Test_ManyBattles>();
-    database.add<Test_BattleErrors>();
-    database.add<Test_BattleSpeed>();
+    for (const Gen4Layout& game : gen4_layouts()){
+        //  Pearl's battles have the numbers of Diamond's.
+        if (std::string(game.game_code) != "APAE"){
+            database.add<Test_Battles>(game);
+            database.add<Test_ManyBattles>(game);
+            database.add<Test_BattleErrors>(game);
+            database.add<Test_BattleSpeed>(game);
+        }
+    }
 }
 
 

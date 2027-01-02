@@ -7,11 +7,13 @@
 #include "DsStoryJson.h"
 #include "Decomp_Platinum.h"
 #include "DistortionWorld.h"
+#include "GameFacts.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <initializer_list>
 #include <map>
 #include <memory>
@@ -45,11 +47,15 @@ static const char* field_move_of(int script){
     }
 }
 
-//  The height is only told where floors lie above each other and stand upright,
-//  the way the game keeps it for people: in half tiles.
+//  The Distortion World of Platinum: floors lie above each other and stand upright.
+static bool has_floors(const World& world, int map){
+    const PlatinumFiles* platinum = world.decomp().platinum();
+    return platinum != nullptr && platinum->distortion().floor(map) != nullptr;
+}
+//  The height is only told there, the way the game keeps it for people: in half tiles.
 static Json place(const World& world, int map, int x, int z, int32_t y){
     Json ret = Json{map, x, z};
-    if (world.decomp().platinum()->distortion().floor(map) != nullptr){
+    if (has_floors(world, map)){
         ret.push_back(static_cast<int>(y / HALF_TILE));
     }
     return ret;
@@ -68,7 +74,7 @@ static Json letter(Dir dir){
 }
 static Json stand(const World& world, const Stand& at){
     Json ret = Json{Json(at.map), Json(at.x), Json(at.z), letter(at.facing)};
-    if (world.decomp().platinum()->distortion().floor(at.map) != nullptr){
+    if (has_floors(world, at.map)){
         ret.push_back(static_cast<int>(at.y / HALF_TILE));
     }
     return ret;
@@ -101,7 +107,9 @@ static Json battle(const World& world, const Battle& fight){
     if (fight.trainer == 0){
         ret["species"] = fight.species;
         ret["level"] = fight.level;
-        ret["hard"] = true;
+        if (fight.kind != "first"){
+            ret["hard"] = true;
+        }
         return ret;
     }
     Json trainers = Json{fight.trainer};
@@ -120,7 +128,8 @@ static Json battle(const World& world, const Battle& fight){
     }
     //  Worth what is in the bag. PP have to last through the League, and for its
     //  last battle they are filled up.
-    if (is_class(world, fight, {"RIVAL", "LEADER_", "COMMANDER_", "GALACTIC_BOSS", "ELITE_FOUR_", "CHAMPION_"})){
+    //  (Diamond has the rival's class under his name.)
+    if (is_class(world, fight, {"RIVAL", "PKMN_TRAINER_BARRY", "LEADER_", "COMMANDER_", "GALACTIC_BOSS", "ELITE_FOUR_", "CHAMPION"})){
         ret["hard"] = true;
     }
     if (is_class(world, fight, {"ELITE_FOUR_"})){
@@ -499,7 +508,7 @@ static Json state_json(const World& world, const Checkpoint* before, const Check
         //  The program uses balls and medicine as it needs them, and decides
         //  which TMs the starter learns.
         const bool machine = world.decomp().names().item(item.first).rfind("TM", 0) == 0;
-        if (item.second != 0 && !machine && !world.decomp().platinum()->is_used_up(item.first)){
+        if (item.second != 0 && !machine && !world.decomp().facts()->is_used_up(item.first)){
             changed[std::to_string(item.first)] = item.second;
         }
     }
@@ -553,8 +562,8 @@ Json ds_story_json(Story& story){
     }
     return obj({
         {"format", "aiplaysall-ds-story/1"},
-        {"game", "platinum"},
-        {"source", obj({{"repository", "pret/pokeplatinum"}, {"revision", decomp.revision()}})},
+        {"game", decomp.facts()->game()},
+        {"source", obj({{"repository", decomp.facts()->repository()}, {"revision", decomp.revision()}})},
         {"starter", world.starter()},
         {"complete", world.finished()},
         {"maps", names},
@@ -678,6 +687,75 @@ std::string ds_story_text(const Json& story){
         ret += points[i].dump_ordered() + (i + 1 < points.size() ? ",\n" : "\n");
     }
     return ret + "]\n}\n";
+}
+
+
+static const char LIKE[] = "like";
+static const char CHECKPOINTS[] = "checkpoints";
+
+Json ds_story_like(const Json& first, const Json& story){
+    const std::vector<Json>& points = story.get(CHECKPOINTS)->items();
+    const std::vector<Json>& first_points = first.get(CHECKPOINTS)->items();
+    if (points.size() != first_points.size()){
+        throw WorldError("the two versions do not have the same checkpoints");
+    }
+    Json own = arr();
+    for (size_t i = 0; i < points.size(); i++){
+        if (*points[i].get("id") != *first_points[i].get("id")){
+            throw WorldError("the two versions do not have the same checkpoints");
+        }
+        if (points[i] != first_points[i]){
+            own.push_back(points[i]);
+        }
+    }
+    Json ret = Json::object();
+    for (const std::pair<std::string, Json>& member : story.members()){
+        const Json* same = first.get(member.first);
+        if (same == nullptr){
+            throw WorldError("only one of the two versions has \"" + member.first + "\"");
+        }
+        if (member.first == CHECKPOINTS){
+            ret[CHECKPOINTS] = own;
+        }else if (*same != member.second || member.first == "format"){
+            ret[member.first] = member.second;
+        }
+        if (member.first == "game"){
+            ret[LIKE] = *same;
+        }
+    }
+    return ret;
+}
+
+Json read_ds_story(const std::string& path){
+    const Json own = Json::parse(FRLGStoryGen::read_file(path));
+    const Json* like = own.get(LIKE);
+    if (like == nullptr){
+        return own;
+    }
+    const std::filesystem::path first = std::filesystem::path(path).parent_path() / (like->as_string() + ".json");
+    Json ret = Json::parse(FRLGStoryGen::read_file(first.string()));
+    for (const std::pair<std::string, Json>& member : own.members()){
+        if (member.first == LIKE){
+            continue;
+        }
+        if (member.first != CHECKPOINTS){
+            ret[member.first] = member.second;
+            continue;
+        }
+        for (const Json& point : member.second.items()){
+            bool found = false;
+            for (Json& other : ret[CHECKPOINTS].items()){
+                if (*other.get("id") == *point.get("id")){
+                    other = point;
+                    found = true;
+                }
+            }
+            if (!found){
+                throw WorldError("no checkpoint " + point.get("id")->as_string() + " in " + first.string());
+            }
+        }
+    }
+    return ret;
 }
 
 
@@ -1002,7 +1080,7 @@ void Replay::step(const Json& step){
         const Json* only = step.get("only");
         const int item = number(step, "item");
         if (only == nullptr || std::find(only->items().begin(), only->items().end(), Json(m_world.starter())) != only->items().end()){
-            if (m_world.item_count(item) == 0 || m_world.decomp().platinum()->move_of(item) != number(step, "move")){
+            if (m_world.item_count(item) == 0 || m_world.decomp().facts()->move_of(item) != number(step, "move")){
                 fail("cannot teach this");
             }
             if (m_world.decomp().names().item(item).rfind("HM", 0) != 0){
@@ -1258,8 +1336,7 @@ Json ds_story_any_hour(std::ostream& out, const Decomp& decomp, const Json& stor
     return ret;
 }
 
-bool check_ds_story(std::ostream& out, const Decomp& decomp, const std::string& text){
-    const Json story = Json::parse(text);
+bool check_ds_story(std::ostream& out, const Decomp& decomp, const Json& story){
     const Json* format = story.get("format");
     const Json* starters = story.get("starters");
     if (format == nullptr || format->as_string() != "aiplaysall-ds-story/1" || starters == nullptr){

@@ -5,6 +5,7 @@
  */
 
 #include "BattleData.h"
+#include "BattleData_Diamond.h"
 #include "Decomp.h"
 #include "Decomp_Platinum.h"
 #include "DsStoryJson.h"
@@ -185,7 +186,7 @@ void explore(Story& story, std::istream& in, std::ostream& out){
             }else if (command == "item"){
                 story.item(number(0));
             }else if (command == "catch"){
-                if (world.is_platinum()){
+                if (world.on_ds()){
                     story.catch_wild(args[0]);
                 }else{
                     story.catch_one(args[0]);
@@ -302,8 +303,9 @@ int run(const std::vector<std::string>& args){
         }
     }
     const bool plays_platinum = game == "platinum";
-    if (!plays_platinum && game != "diamond"){
-        std::cerr << "--game diamond or --game platinum\n";
+    const bool on_ds = plays_platinum || game == "diamond-ds" || game == "pearl-ds";
+    if (!on_ds && game != "diamond"){
+        std::cerr << "--game diamond, diamond-ds, pearl-ds or platinum\n";
         return 2;
     }
     if ((diamond.empty() && !plays_platinum) || platinum.empty() || command.empty() || starter == 0){
@@ -318,14 +320,17 @@ int run(const std::vector<std::string>& args){
             << "    explore [until | -]          steps from the keyboard after that checkpoint\n"
             << "    maps, map <map>, script <map> <number>, check-scripts\n"
             << "sinnoh_storygen --game platinum --platinum <pret/pokeplatinum> [--starter ...] [--hour 0..23] <command>\n"
+            << "sinnoh_storygen --game diamond-ds|pearl-ds --diamond <pret/pokediamond> --platinum <pret/pokeplatinum> [...] <command>\n"
             << "    play [until], explore [until | -], maps, map, script, check-scripts: as above\n"
-            << "    ds-story <file>              writes the story file for the DS\n"
+            << "    ds-story <file> [like <file>]  writes the story file for the DS; like: only what is not as in that one\n"
             << "    replay <file>                plays that file again in the model; exit code 1 when it does not hold\n"
-            << "    chapter-guide <page>         writes docs/PLATINUM-AUTOSTORY.md\n"
-            << "    battle-data <file>           writes the tables for the program's battles\n";
+            << "    chapter-guide <page>         writes docs/PLATINUM-AUTOSTORY.md or docs/DIAMOND-PEARL-AUTOSTORY.md\n"
+            << "    battle-data <file>           writes the tables for the program's battles; of Diamond what is not as in Platinum\n";
         return 2;
     }
-    const Decomp decomp = plays_platinum ? Decomp(platinum) : Decomp(diamond, platinum);
+    const Decomp::Edition edition =
+        game == "diamond-ds" ? Decomp::Edition::Diamond : game == "pearl-ds" ? Decomp::Edition::Pearl : Decomp::Edition::Remakes;
+    const Decomp decomp = plays_platinum ? Decomp(platinum) : Decomp(diamond, platinum, edition);
     if (plays_platinum && command == "check-scripts"){
         check_platinum_scripts(std::cout, decomp);
         return 0;
@@ -391,31 +396,33 @@ int run(const std::vector<std::string>& args){
         std::cout << rest[0] << ": " << story.checkpoints().size() << " checkpoints\n";
         return 0;
     }
-    if (plays_platinum && command == "ds-story" && !rest.empty()){
-        std::vector<std::pair<int, PokemonAutomation::FRLGStoryGen::Json>> stories;
+    if (on_ds && command == "ds-story" && !rest.empty()){
+        using PokemonAutomation::FRLGStoryGen::Json;
+        std::vector<std::pair<int, Json>> stories;
         for (int species : {390, 387, 393}){
             World world(decomp);
             world.set_starter(species);
             std::ostringstream report;
             Story story(world, report);
-            if (!play_story(story, rest.size() > 1 ? rest[1] : "", report)){
+            if (!play_story(story, rest.size() == 2 ? rest[1] : "", report)){
                 std::cerr << report.str();
                 return 1;
             }
             stories.emplace_back(species, ds_story_json(story));
         }
         std::ostringstream hours;
-        const std::string text = ds_story_text(ds_story_any_hour(hours, decomp, ds_story_for_all(stories)));
-        check_ds_story(std::cout, decomp, text);
-        write_file(rest[0], text);
+        const Json all = ds_story_any_hour(hours, decomp, ds_story_for_all(stories));
+        check_ds_story(std::cout, decomp, Json::parse(ds_story_text(all)));
+        write_file(rest[0], ds_story_text(rest.size() == 3 && rest[1] == "like" ? ds_story_like(read_ds_story(rest[2]), all) : all));
         return 0;
     }
-    if (plays_platinum && command == "battle-data" && !rest.empty()){
-        std::cout << rest[0] << (write_battle_data(platinum, rest[0]) ? ": written\n" : ": the same\n");
+    if (on_ds && command == "battle-data" && !rest.empty()){
+        const std::string text = plays_platinum ? battle_data_tables(platinum) : diamond_battle_data_tables(decomp, platinum);
+        std::cout << rest[0] << (write_battle_data(text, rest[0]) ? ": written\n" : ": the same\n");
         return 0;
     }
-    if (plays_platinum && command == "replay" && !rest.empty()){
-        return check_ds_story(std::cout, decomp, PokemonAutomation::FRLGStoryGen::read_file(rest[0])) ? 0 : 1;
+    if (on_ds && command == "replay" && !rest.empty()){
+        return check_ds_story(std::cout, decomp, read_ds_story(rest[0])) ? 0 : 1;
     }
     if (command == "gen-maps" && !rest.empty()){
         std::set<int> maps;
@@ -441,7 +448,7 @@ int run(const std::vector<std::string>& args){
         std::cout << rest[0] << ": " << maps.size() << " maps\n";
         return 0;
     }
-    if (plays_platinum && command == "chapter-guide" && !rest.empty()){
+    if (on_ds && command == "chapter-guide" && !rest.empty()){
         World world(decomp);
         world.set_starter(starter);
         std::ostringstream report;
@@ -450,7 +457,7 @@ int run(const std::vector<std::string>& args){
             std::cerr << report.str();
             return 1;
         }
-        std::string text = platinum_guide(story);
+        std::string text = ds_guide(story);
         for (size_t at = 0; (at = text.find('\n', at)) != std::string::npos; at += 2){
             text.insert(at, 1, '\r');
         }

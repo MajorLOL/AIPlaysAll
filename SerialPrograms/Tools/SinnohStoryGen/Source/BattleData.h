@@ -20,8 +20,8 @@ namespace SinnohStoryGen{
 //  The text of the file. Throws when the decompilation doesn't look as expected.
 std::string battle_data_tables(const std::string& platinum);
 
-//  Writes it. Returns false when the file already had this text.
-bool write_battle_data(const std::string& platinum, const std::string& output);
+//  Writes such a text. Returns false when the file already had it.
+bool write_battle_data(const std::string& text, const std::string& output);
 
 
 }

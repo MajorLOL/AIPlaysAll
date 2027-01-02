@@ -603,6 +603,9 @@ public:
                 enter(map);
             }
         }
+        if (on_step && on_step(*this)){
+            return;
+        }
         if (sees_him()){
             return;
         }
@@ -1496,6 +1499,9 @@ public:
     std::shared_ptr<std::vector<Everything>> states = std::make_shared<std::vector<Everything>>();
     bool hall_of_fame = true;
 
+    //  What a test has happen at the end of a step. True: something did.
+    std::function<bool(SmallGame&)> on_step;
+
     //  What happened, over all tries.
     int talks = 0;
     int bothered = 0;
@@ -1826,6 +1832,87 @@ UnitTestResult test_start(){
         wrong.start_at = "99";
         failures.check(play(fresh, host, wrong).error.find("no checkpoint 99") != std::string::npos, "It should see that.");
     }
+    return failures.result();
+}
+
+//  Checkpoint 02 only shops here: nothing but the bag tells whether it is done.
+UnitTestResult test_shopping_only(){
+    Failures failures;
+    Faults strong;
+    strong.strong = true;
+    SmallGame game(strong);
+    Host first;
+    StorySettings settings = from_the_start();
+    settings.stop_after = "01";
+    play(game, first, settings);
+
+    StoryFile story = read_story(STORY_TEXT, CHIMCHAR);
+    StoryCheckpoint shopping = story.checkpoints[0];
+    shopping.id = "01b";
+    shopping.start = shopping.end;
+    shopping.change = StoryState();
+    StoryStep step;
+    step.kind = StepKind::BUY;
+    step.from = step.to = shopping.end;
+    step.list = {StoryPurchase{ItemStack{POTION, 10}, 300}};
+    shopping.steps = {step};
+    story.checkpoints.insert(story.checkpoints.begin() + 1, shopping);
+
+    const auto is_after = [&](uint16_t potions, uint32_t money, size_t done){
+        failures.at(std::to_string(potions) + " Potions and " + std::to_string(money) + " of money");
+        game.now.bag[Pocket::MEDICINE] = {{POTION, potions}};
+        game.now.player.money = money;
+        game.show();
+        const StoryPosition position = find_position(GameMemory(game), story, StorySettings());
+        failures.check(position.done == done && position.at_its_end, "It is at another place: " + position.text);
+    };
+    is_after(2, 3000, 1);
+    is_after(10, 3000, 2);
+    is_after(5, 3000, 2);           //  some were used
+    is_after(2, 299, 2);            //  no money for more
+    return failures.result();
+}
+
+//  A floor with holes that can't be seen, as in the Gym of Ecruteak City: only
+//  the tiles of the story are safe.
+UnitTestResult test_holes(){
+    Failures failures;
+    Faults strong;
+    strong.strong = true;
+    SmallGame game(strong);
+    Host first;
+    StorySettings settings = from_the_start();
+    settings.stop_after = "01";
+    play(game, first, settings);
+
+    const StoryFile story = read_story(STORY_TEXT, CHIMCHAR);
+    std::set<std::pair<int, int>> safe;
+    for (const StoryCheckpoint& checkpoint : story.checkpoints){
+        for (const StoryStep& step : checkpoint.steps){
+            for (const Leg& leg : legs_of(step.path, step.from)){
+                if (leg.from.map == TOWN){
+                    safe.emplace(leg.from.x, leg.from.z);
+                }
+            }
+        }
+    }
+    int falls = 0;
+    game.on_step = [&](SmallGame& where){
+        const Place place = where.now.player.place;
+        if (place.map != TOWN || place.x < 9 || place.x > 13 || safe.contains({place.x, place.z})){
+            return false;
+        }
+        falls++;
+        where.run(9, {SmallGame::pause(20), SmallGame::call([](SmallGame& it){ it.now.player.place = Place{TOWN, 7, 6}; }), SmallGame::pause(20)});
+        return true;
+    };
+    game.now.player.place = Place{TOWN, 12, 6};
+    game.enter(TOWN);
+    game.show();
+    Host host;
+    const Played played = play(game, host, StorySettings());
+    failures.check(played.end == StoryEnd::HALL_OF_FAME, "It didn't get to the end. " + played.error + host.all());
+    failures.check(falls > 0 && falls < 4, "He fell " + std::to_string(falls) + " times." + host.all());
     return failures.result();
 }
 
@@ -2163,6 +2250,11 @@ UnitTestResult test_find_way(){
         is(room.way(3, 2, true), "S2 E2");
         room.search.avoid = {{1, 3}};
         is(room.way(5, 1), "E4");
+        room.search.avoid.clear();
+        room.search.known = {{2, 1}, {3, 1}, {4, 1}, {5, 1}};
+        is(room.way(5, 1), "E4");                   //  rather the grass than a floor that may have holes
+        room.search.known.clear();
+        room.search.avoid = {{1, 3}};
         room.search.no_use = {{1, 1, Facing::RIGHT}};
         is(room.way(5, 1), "-");
         is(room.way(1, 3), "S2");                   //  the goal itself is no scene to avoid
@@ -2403,6 +2495,8 @@ void add_tests_DsStoryRunner(UnitTestDatabase& database){
     database.add<StoryTest>("Lost battles", test_lost_battles);
     database.add<StoryTest>("Another state than it should be", test_wrong_state);
     database.add<StoryTest>("Where the story goes on", test_start);
+    database.add<StoryTest>("A checkpoint that only shops", test_shopping_only);
+    database.add<StoryTest>("Holes that can't be seen", test_holes);
     database.add<StoryTest>("Somebody in the way", test_in_the_way);
     database.add<StoryTest>("Surprises", test_surprises);
     database.add<StoryTest>("A player who stops it", test_stop);

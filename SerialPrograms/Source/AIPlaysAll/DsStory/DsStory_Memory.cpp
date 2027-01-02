@@ -6,6 +6,8 @@
  */
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <iterator>
 #include <limits>
 #include <utility>
@@ -192,6 +194,30 @@ constexpr PartyActionEntry PLATINUM_PARTY_ACTIONS[] = {
     {0x020849FC, PartyAction::SOFTBOILED},
 };
 
+constexpr PartyStepEntry PLATINUM_PARTY_STEPS[] = {
+    {1, PartyPhase::CHOOSE_POKEMON},
+    {4, PartyPhase::CHOOSE_POKEMON},
+    {8, PartyPhase::CHOOSE_POKEMON},
+    {21, PartyPhase::CHOOSE_POKEMON},
+    {2, PartyPhase::CONTEXT_MENU},
+    {15, PartyPhase::CONTEXT_MENU},
+    {6, PartyPhase::MOVE_LIST},
+    {3, PartyPhase::MESSAGE},
+    {7, PartyPhase::MESSAGE},
+    {11, PartyPhase::MESSAGE},
+    {12, PartyPhase::MESSAGE},
+    {17, PartyPhase::MESSAGE},
+    {18, PartyPhase::MESSAGE},
+    {20, PartyPhase::MESSAGE},
+    {22, PartyPhase::MESSAGE},
+    {23, PartyPhase::MESSAGE},
+    {25, PartyPhase::MESSAGE},
+    {10, PartyPhase::YES_NO},
+    {27, PartyPhase::YES_NO},
+    {28, PartyPhase::SWITCH_TARGET},
+    {30, PartyPhase::HP_TRANSFER},
+};
+
 constexpr HealSpot PLATINUM_HEAL_SPOTS[] = {
     {414, 8, 8},    //  the player's house
     {420, 8, 6},    //  Sandgem
@@ -217,7 +243,7 @@ constexpr HealSpot PLATINUM_HEAL_SPOTS[] = {
 
 //  Revision 0 and 1 differ in the search of the GTS only: in the whole main
 //  program and in all the overlays that count here every address is the same.
-constexpr Gen4Layout platinum_us(){
+Gen4Layout platinum_us(){
     Gen4Layout at;
     at.name = "Pokemon Platinum (US)";
     at.game_code = "CPUE";
@@ -227,23 +253,25 @@ constexpr Gen4Layout platinum_us(){
     at.script_waits = PLATINUM_SCRIPT_WAITS;
     at.bag_actions = PLATINUM_BAG_ACTIONS;
     at.party_actions = PLATINUM_PARTY_ACTIONS;
+    at.party_steps = PLATINUM_PARTY_STEPS;
     at.heal_spots = PLATINUM_HEAL_SPOTS;
     return at;
 }
 
-constexpr Gen4Layout LAYOUTS[] = {
-    platinum_us(),
-};
-
 }
 
 std::span<const Gen4Layout> gen4_layouts(){
+    static const Gen4Layout LAYOUTS[] = {
+        platinum_us(),
+        diamond_us(),
+        pearl_us(),
+    };
     return LAYOUTS;
 }
 const Gen4Layout* find_layout(const char* game_code, uint8_t revision){
     const std::string code(game_code);
-    for (const Gen4Layout& layout : LAYOUTS){
-        if (code == layout.game_code && revision <= layout.last_revision){
+    for (const Gen4Layout& layout : gen4_layouts()){
+        if (code == layout.game_code && revision >= layout.first_revision && revision <= layout.last_revision){
             return &layout;
         }
     }
@@ -714,11 +742,15 @@ std::string GameMemory::problem() const{
             return "";  //  the DS has only just been turned on
         }
         const int revision = read_u8(HeaderAt::ADDRESS + HeaderAt::REVISION);
-        for (const Gen4Layout& layout : LAYOUTS){
+        for (const Gen4Layout& layout : gen4_layouts()){
             const std::string known(layout.game_code);
             if (code == known){
+                std::string revisions = std::to_string((int)layout.first_revision);
+                if (layout.last_revision != layout.first_revision){
+                    revisions += " to " + std::to_string((int)layout.last_revision);
+                }
                 return "This is revision " + std::to_string(revision) + " of " + layout.name +
-                    ". Auto Story only knows revision 0 to " + std::to_string((int)layout.last_revision) + " of it.";
+                    ". Auto Story only knows revision " + revisions + " of it.";
             }
             //  The last letter is the language.
             if (code.substr(0, 3) == known.substr(0, 3)){
@@ -1337,7 +1369,7 @@ std::optional<DrawnDoor> GameMemory::drawn_door() const{
     if (at == nullptr || !ready()){
         return std::nullopt;
     }
-    const uint32_t block = save_block(*at, at->save.misc.id, at->save.misc.bytes);
+    const uint32_t block = at->map_puzzle.dark_rooms == Gen4Layout::NOT_THERE ? 0 : save_block(*at, at->save.misc.id, at->save.misc.bytes);
     if (block == 0 || read_u32(block + at->map_puzzle.id) != at->map_puzzle.dark_rooms || read_u16(block + at->map_puzzle.drawn) == 0){
         return std::nullopt;
     }
@@ -1380,13 +1412,15 @@ uint32_t GameMemory::loaded_map(const Gen4Layout& at, uint32_t field, int x, int
     if (land == 0 || !on_a_map(x) || !on_a_map(z)){
         return 0;
     }
-    const int32_t offset_x = as_signed(read_u32(land + at.land.offset_x));
-    const int32_t offset_z = as_signed(read_u32(land + at.land.offset_z));
-    if (!on_a_map(offset_x) || !on_a_map(offset_z)){
-        return 0;
+    if (at.land.offset_x != Gen4Layout::NOT_THERE){
+        const int32_t offset_x = as_signed(read_u32(land + at.land.offset_x));
+        const int32_t offset_z = as_signed(read_u32(land + at.land.offset_z));
+        if (!on_a_map(offset_x) || !on_a_map(offset_z)){
+            return 0;
+        }
+        x -= offset_x;
+        z -= offset_z;
     }
-    x -= offset_x;
-    z -= offset_z;
     const uint32_t width = read_u32(land + at.land.width);
     const uint32_t height = read_u32(land + at.land.height);
     if (x < 0 || z < 0 || (uint32_t)(x / 32) >= width || (uint32_t)(z / 32) >= height || width > 64){
@@ -1448,15 +1482,21 @@ std::optional<double> GameMemory::height(int x, int z, double beside, double off
     int local_z = 0;
     const uint32_t map = loaded_map(*at, field, x, z, &local_x, &local_z);
     const uint32_t land = read_pointer(field + at->field.land, at->land.bytes);
+    //  All of it is measured from the middle of the piece.
+    const double middle_x = local_x * 16 + 8 - 256 + off_x;
+    const double middle_z = local_z * 16 + 8 - 256 + off_z;
+    if (at->triangles.used){
+        const uint32_t triangles = map == 0 ? 0 : read_pointer(map + at->loaded_map.heights, at->triangles.bytes);
+        return triangles == 0 ? std::nullopt : height_on_triangles(*at, triangles, middle_x, middle_z, beside);
+    }
+
     const uint32_t floor = map == 0 ? 0 : read_pointer(map + at->loaded_map.heights, at->heights.bytes);
     if (floor == 0 || land == 0 || read_u32(floor + at->heights.loaded) == 0){
         return std::nullopt;
     }
 
     //  A piece of the map is cut in strips from north to south, each with a list
-    //  of sloping plates. All of it is measured from the middle of the piece.
-    const double middle_x = local_x * 16 + 8 - 256 + off_x;
-    const double middle_z = local_z * 16 + 8 - 256 + off_z;
+    //  of sloping plates.
     const uint32_t strip_count = read_u32(floor + at->heights.strip_count);
     if (strip_count == 0 || strip_count > 4096){
         return std::nullopt;
@@ -1503,10 +1543,94 @@ std::optional<double> GameMemory::height(int x, int z, double beside, double off
             continue;
         }
         const double y = -(fixed_point(read_u32(normal)) * middle_x + fixed_point(read_u32(normal + 8)) * middle_z + fixed_point(read_u32(constant))) / up
-            + fixed_point(read_u32(land + at->land.offset_height));
+            + (at->land.offset_height == Gen4Layout::NOT_THERE ? 0 : fixed_point(read_u32(land + at->land.offset_height)));
         const double distance = y < beside ? beside - y : y - beside;
         const double best_distance = !best ? std::numeric_limits<double>::max() : *best < beside ? beside - *best : *best - beside;
         if (distance < best_distance){
+            best = y;
+        }
+    }
+    return best;
+}
+
+//  A product of two numbers in 4096ths, rounded as the game does it.
+constexpr int32_t fixed_product(int32_t a, int32_t b){
+    return (int32_t)(((int64_t)a * b + 0x800) >> 12);
+}
+
+//  Diamond and Pearl: a grid of cells, in each cell strips from north to south,
+//  and for each strip a list of triangles. Followed step by step, rounding too,
+//  since a tile's middle often lies exactly on an edge.
+std::optional<double> GameMemory::height_on_triangles(const Gen4Layout& at, uint32_t floor, double x, double z, double beside) const{
+    const auto& places = at.triangles;
+    const uint32_t grid = read_pointer(floor + places.grid, places.grid_bytes);
+    if (grid == 0 || read_u32(floor + places.loaded) == 0){
+        return std::nullopt;
+    }
+    //  Nothing of a piece lies further from its middle than 256.
+    constexpr int64_t OUTSIDE = 1024 * 4096;
+    const int32_t at_x = (int32_t)std::lround(x * 4096);
+    const int32_t at_z = (int32_t)std::lround(z * 4096);
+    auto cell_of = [this](int32_t place, uint32_t first, uint32_t size, uint32_t count) -> uint32_t{
+        const int64_t into = std::max<int64_t>((int64_t)place - as_signed(read_u32(first)), 0);
+        const int32_t width = as_signed(read_u32(size));
+        const uint32_t cells = read_u16(count);
+        return width <= 0 || cells == 0 ? 0 : (uint32_t)std::min<int64_t>(into / width, (int64_t)cells - 1);
+    };
+    const uint32_t column = cell_of(at_x, grid + places.min_x, grid + places.cell_x, grid + places.columns);
+    const uint32_t row = cell_of(at_z, grid + places.min_z, grid + places.cell_z, grid + places.rows);
+
+    //  A cell: how many strips, and the first one. A strip has 10 bytes: how many
+    //  plates, where it ends in the south, where its list starts.
+    const uint32_t cell = read_u32(floor + places.cells) + (row * read_u16(grid + places.columns) + column) * 4;
+    const uint32_t strip_count = read_u16(cell);
+    const uint32_t strips = read_u32(floor + places.strips) + read_u16(cell + 2) * 10u;
+    if (strip_count == 0 || !has(cell, 4) || !has(strips, strip_count * 10)){
+        return std::nullopt;
+    }
+    uint32_t strip = strips;
+    while (strip + 10 < strips + strip_count * 10 && as_signed(read_u32(strip + 2)) <= at_z){
+        strip += 10;
+    }
+    const uint32_t count = read_u16(strip);
+    const uint32_t access = read_u32(floor + places.access) + read_u32(strip + 6) * 2;
+    const uint32_t plates = read_u32(floor + places.plates);
+    const uint32_t points = read_u32(floor + places.points);
+    const uint32_t normals = read_u32(floor + places.normals);
+
+    std::optional<double> best;
+    for (uint32_t c = 0; c < count; c++){
+        const uint32_t entry = access + c * 2;
+        const uint32_t plate = plates + read_u16(entry) * 12u;
+        if (!has(entry, 2) || !has(plate, 12)){
+            break;
+        }
+        std::array<int32_t, 3> px{};
+        std::array<int32_t, 3> pz{};
+        bool good = true;
+        for (uint32_t p = 0; p < 3; p++){
+            const uint32_t point = points + read_u16(plate + p * 2) * 12u;
+            px[p] = as_signed(read_u32(point));
+            pz[p] = as_signed(read_u32(point + 8));
+            good = good && has(point, 12) && std::max(std::abs((int64_t)px[p]), std::abs((int64_t)pz[p])) <= OUTSIDE;
+        }
+        const uint32_t normal = normals + read_u16(plate + 6) * 12u;
+        if (!good || !has(normal, 12)){
+            continue;
+        }
+        //  On which side of the line from one corner to the next a place lies.
+        auto side = [&](size_t a, size_t b, int32_t to_x, int32_t to_z) -> int64_t{
+            return (int64_t)fixed_product(pz[a], px[b] - to_x) + fixed_product(pz[b], to_x - px[a]) + fixed_product(to_z, px[a] - px[b]);
+        };
+        if (side(0, 1, px[2], pz[2]) < 0 || side(0, 1, at_x, at_z) < 0 || side(1, 2, at_x, at_z) < 0 || side(2, 0, at_x, at_z) < 0){
+            continue;
+        }
+        const double up = fixed_point(read_u32(normal + 4));
+        if (up == 0){
+            continue;
+        }
+        const double y = -(fixed_point(read_u32(normal)) * x + fixed_point(read_u32(normal + 8)) * z + fixed_point(read_u32(plate + 8))) / up;
+        if (!best || std::abs(y - beside) < std::abs(*best - beside)){
             best = y;
         }
     }
@@ -2273,45 +2397,24 @@ std::optional<PartyMenuState> GameMemory::party_menu() const{
     if (state.slot > PartyMenuState::CANCEL_SLOT){
         return std::nullopt;
     }
-    switch (step){
-    case 1: case 4: case 8: case 21:
-        state.phase = PartyPhase::CHOOSE_POKEMON;
-        break;
-    case 2: case 15:
-        state.phase = PartyPhase::CONTEXT_MENU;
-        break;
-    case 6:
-        state.phase = PartyPhase::MOVE_LIST;
-        break;
-    case 3: case 7: case 11: case 12: case 17: case 18: case 20: case 22: case 23: case 25:
-        state.phase = PartyPhase::MESSAGE;
-        break;
-    case 5:{
+    for (const PartyStepEntry& entry : at->party_steps){
+        if (entry.step == step){
+            state.phase = entry.phase;
+        }
+    }
+    if (step == at->party_menu.step_item){
         //  What an item does: first a bar that moves, then texts and boxes.
         const uint32_t now = function_of(read_u32(data + at->party_menu.callback));
         if (now == at->functions.party_message || now == at->functions.party_level_up){
             state.phase = PartyPhase::MESSAGE;
         }
-        break;
-    }
-    case 10: case 27:
-        state.phase = PartyPhase::YES_NO;
-        break;
-    case 28:
-        state.phase = PartyPhase::SWITCH_TARGET;
-        break;
-    case 30:
-        state.phase = PartyPhase::HP_TRANSFER;
-        break;
-    default:
-        break;
     }
     if (state.phase == PartyPhase::CONTEXT_MENU || state.phase == PartyPhase::MOVE_LIST || state.phase == PartyPhase::YES_NO){
         state.menu = read_menu(*at, read_u32(data + at->party_menu.menu));
     }
-    if (step == 10){
+    if (step == at->party_menu.step_swap_items){
         state.question = PartyQuestion::SWAP_ITEMS;
-    }else if (step == 27){
+    }else if (step == at->party_menu.step_question){
         const uint32_t if_yes = function_of(read_u32(data + at->party_menu.if_yes));
         if (if_yes == at->functions.party_forget[0] || if_yes == at->functions.party_forget[1]){
             state.question = PartyQuestion::FORGET_MOVE;
@@ -2361,7 +2464,8 @@ std::optional<OptionsState> GameMemory::options() const{
     OptionsState state;
     const uint32_t step = read_u32(data + at->options.state);
     state.accepts_input = step == 2;
-    state.asks_to_save = step == 5;
+    state.asks_to_save = at->options.asks_to_save && step == 5;
+    state.b_forgets = !at->options.asks_to_save;
     state.cursor = (int)bits(read_u32(data + at->options.cursor), 2, 3);
     if (state.cursor > OptionsState::CLOSE_ROW){
         return std::nullopt;
@@ -2371,7 +2475,8 @@ std::optional<OptionsState> GameMemory::options() const{
         bits(saved, 0, 4), bits(saved, 4, 2), bits(saved, 6, 1), bits(saved, 7, 1), bits(saved, 8, 2), bits(saved, 10, 5),
     };
     for (uint32_t c = 0; c < 6; c++){
-        state.values[c] = (uint8_t)read_u16(data + at->options.entries + c * at->options.entry_bytes + 2);
+        state.rows[c] = at->options.rows[c];
+        state.values[c] = (uint8_t)read_u16(data + at->options.entries + state.rows[c] * at->options.entry_bytes + 2);
         state.changed = state.changed || state.values[c] != old_values[c];
     }
     return state;
@@ -2436,11 +2541,11 @@ std::optional<MainMenuState> GameMemory::main_menu() const{
     }
     MainMenuState state;
     const uint32_t cursor = read_u32(data + at->main_menu.cursor);
-    if (cursor >= state.present.size()){
+    if (cursor >= at->main_menu.option_count){
         return std::nullopt;
     }
     state.cursor = (int)cursor;
-    for (uint32_t c = 0; c < state.present.size(); c++){
+    for (uint32_t c = 0; c < at->main_menu.option_count && c < state.present.size(); c++){
         state.present[c] = read_u32(data + at->main_menu.options + c * 4) != 0;
     }
     const uint32_t alert = read_u32(data + at->main_menu.alert);

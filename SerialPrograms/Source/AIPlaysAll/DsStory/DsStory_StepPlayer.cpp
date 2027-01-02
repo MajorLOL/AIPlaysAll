@@ -398,14 +398,19 @@ void StepPlayer::follow(Track& track, const Enough& enough){
         }
         forget_beaten(track);
         switch (walk(track)){
-        case Walked::BUSY:
+        case Walked::BUSY:{
+            const Place place = player().place;
             settle(track);
+            if (m_progress.battles == battles){
+                look_where_it_led(track, place);
+            }
             look_after(track);
             track.since = m_console.frames();
             if (enough && enough()){
                 return;
             }
             break;
+        }
         case Walked::HERE:
             act(track);
             break;
@@ -487,6 +492,71 @@ bool StepPlayer::ends_beside(Track& track) const{
     track.next = 0;
     track.end = StorySpot{player.place.map, player.place.x, player.place.z, std::nullopt};
     return true;
+}
+
+//  A trainer who walks about met the player earlier than in the story file, and
+//  stands in a narrow way now. Nobody else waits at its end.
+bool StepPlayer::ends_early(Track& track) const{
+    const PlayerState player = this->player();
+    const std::vector<StoryRival>& rivals = m_story.checkpoints[m_checkpoint].steps[m_step].beat;
+    if (!track.beside_will_do || rivals.empty() || track.end.level || !is_loaded(track.end, player) || now() != Now::FREE){
+        return false;
+    }
+    for (size_t c = track.next; c < track.legs.size(); c++){
+        if (track.legs[c].gate){
+            return false;
+        }
+    }
+    for (const StoryRival& rival : rivals){
+        if (!memory().trainer_defeated(rival.trainer).value_or(false)){
+            return false;
+        }
+    }
+    track.legs.clear();
+    track.next = 0;
+    track.end = StorySpot{player.place.map, player.place.x, player.place.z, std::nullopt};
+    return true;
+}
+
+//  The dark Gym of Ecruteak City drops who steps beside its way, back to its
+//  door. Nothing in the memory that is read tells where: the program learns it.
+void StepPlayer::look_where_it_led(Track& track, const Place& from){
+    const PlayerState player = this->player();
+    if (player.place.map != from.map || std::abs(player.place.x - from.x) + std::abs(player.place.z - from.z) <= 3){
+        return;
+    }
+    track.detours += 10;
+    const std::pair<int, int> tile(from.x, from.z);
+    std::set<std::pair<int, int>> walked;
+    for (const StoryCheckpoint& checkpoint : m_story.checkpoints){
+        for (const StoryStep& step : checkpoint.steps){
+            for (const Leg& leg : legs_of(step.path, step.from)){
+                for (const StorySpot& spot : {leg.from, leg.to}){
+                    if (spot.map == from.map && !spot.level){
+                        walked.emplace(spot.x, spot.z);
+                    }
+                }
+            }
+        }
+    }
+    if (walked.contains(tile)){
+        return;
+    }
+    detail("There is no floor at (" + std::to_string(from.x) + ", " + std::to_string(from.z) + ").");
+    m_known[from.map] = std::move(walked);
+    m_holes[from.map].emplace(tile);
+    //  The way that led over it was found by the program.
+    size_t first = track.next;
+    for (size_t c = track.next; c < track.legs.size() && !track.legs[c].gate; c++){
+        const Leg& leg = track.legs[c];
+        if ((leg.from.x == from.x && leg.from.z == from.z) || (leg.to.x == from.x && leg.to.z == from.z)){
+            first = c + 1;
+        }
+    }
+    if (first > track.next){
+        track.legs.erase(track.legs.begin(), track.legs.begin() + (ptrdiff_t)first);
+        track.next = 0;
+    }
 }
 
 void StepPlayer::got_on(Track& track){
@@ -781,6 +851,14 @@ WaySearch StepPlayer::search_from(const PlayerState& player) const{
             }
         }
     }
+    const auto known = m_known.find(player.place.map);
+    if (known != m_known.end()){
+        search.known = known->second;
+    }
+    const auto holes = m_holes.find(player.place.map);
+    if (holes != m_holes.end()){
+        search.avoid.insert(holes->second.begin(), holes->second.end());
+    }
     return search;
 }
 
@@ -819,7 +897,8 @@ bool StepPlayer::rejoin(Track& track, bool around){
 
     std::optional<Way> way = find_way(memory(), search);
     if (!way){
-        search.avoid.clear();
+        const auto holes = m_holes.find(player.place.map);
+        search.avoid = holes == m_holes.end() ? std::set<std::pair<int, int>>() : holes->second;
         way = find_way(memory(), search);
     }
     if (!way && !around){
@@ -888,6 +967,9 @@ void StepPlayer::blocked(Track& track){
             return;
         }
         if (rejoin(track, true)){
+            return;
+        }
+        if (ends_early(track)){
             return;
         }
         if (track.waits < 5){
@@ -1169,7 +1251,7 @@ void StepPlayer::push(Track& track){
         for (const MapObject& object : memory().objects()){
             const auto found = before.find({object.id, object.map});
             if (
-                object.id != MapObject::PLAYER && found != before.end() &&
+                object.id != MapObject::PLAYER && object.id != MapObject::FOLLOWER && found != before.end() &&
                 found->second != std::make_pair(object.x, object.z) &&
                 std::abs(found->second.first - place.x) + std::abs(found->second.second - place.z) <= 2
             ){
@@ -1491,7 +1573,7 @@ const StoryBattle* StepPlayer::battle_of(const BattleState& state) const{
             }
             const std::vector<uint16_t>& trainers = entry.battle.trainers;
             const bool is_it = state.kind == BattleKind::WILD ?
-                entry.battle.kind == StoryBattle::Kind::LEGENDARY :
+                entry.battle.kind == StoryBattle::Kind::LEGENDARY || entry.battle.kind == StoryBattle::Kind::FIRST :
                 std::any_of(state.trainers.begin(), state.trainers.end(), [&](uint16_t trainer){
                     return trainer != 0 && std::find(trainers.begin(), trainers.end(), trainer) != trainers.end();
                 });
@@ -1535,7 +1617,7 @@ BattlePlan StepPlayer::plan_for(const BattleState& state) const{
     }
     plan.save_pp = battle != nullptr && battle->save_pp;
     plan.save_pp = plan.save_pp || (!plan.hard && !m_training && tiles_to_nurse() > 300);
-    if (battle != nullptr && battle->kind == StoryBattle::Kind::LEGENDARY){
+    if (battle != nullptr && (battle->kind == StoryBattle::Kind::LEGENDARY || battle->kind == StoryBattle::Kind::FIRST)){
         plan.wild = WildPolicy::FIGHT;
     }
     return plan;
@@ -2402,6 +2484,8 @@ void StepPlayer::go_to(const StorySpot& spot){
         Track track;
         track.end = spot;
         if (is_loaded(spot, player)){
+            //  The trainer who came up to him before the save may stand there.
+            track.beside_will_do = true;
             follow(track, nullptr);
             return;
         }

@@ -8,7 +8,7 @@
  */
 
 #include "World.h"
-#include "Decomp_Platinum.h"
+#include "GameFacts.h"
 #include "Tiles.h"
 
 #include <algorithm>
@@ -96,12 +96,12 @@ int World::item_count(int item) const{
 }
 
 bool World::can_use(FieldMove move) const{
-    if (is_platinum()){
+    if (on_ds()){
         switch (move){
         case FieldMove::Cut:       return badge(1) && has_move(15);
-        case FieldMove::Surf:      return badge(3) && has_move(57) && !m_partner;
+        case FieldMove::Surf:      return badge(m_decomp->facts()->surf_badge()) && has_move(57) && !m_partner;
         case FieldMove::Strength:  return badge(5) && has_move(70);
-        case FieldMove::Defog:     return badge(4) && has_move(432);
+        case FieldMove::Defog:     return badge(m_decomp->facts()->defog_badge()) && has_move(432);
         case FieldMove::RockSmash: return badge(0) && has_move(249);
         case FieldMove::Waterfall: return badge(7) && has_move(127) && !m_partner;
         case FieldMove::RockClimb: return badge(6) && has_move(431) && !m_partner;
@@ -335,10 +335,10 @@ void World::change_map(int map, int x, int z, Dir dir, bool by_warp){
     if (by_warp && !m_decomp->map(map).bike){
         m_bike = false;
     }
-    if (by_warp && is_platinum()){
+    if (by_warp && on_ds()){
         m_forced_bike = false;
-        m_flags.erase(m_decomp->platinum()->constant("FLAG_FORCE_BIKING_IN_GATE"));
-        m_flags.erase(m_decomp->platinum()->constant("FLAG_ON_CYCLING_ROAD"));
+        m_flags.erase(m_decomp->facts()->constant("FLAG_FORCE_BIKING_IN_GATE"));
+        m_flags.erase(m_decomp->facts()->constant("FLAG_ON_CYCLING_ROAD"));
     }
     if (is_platinum()){
         platinum_room();

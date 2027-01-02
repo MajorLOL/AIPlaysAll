@@ -14,6 +14,7 @@
 #include "Assembler.h"
 #include "Decomp.h"
 #include "DistortionWorld.h"
+#include "GameFacts.h"
 #include "../../FRLGStoryGen/Source/Json.h"
 
 #include <cstddef>
@@ -29,19 +30,19 @@ namespace PokemonAutomation{
 namespace SinnohStoryGen{
 
 
-//  An item that lies hidden: what its script number stands for.
-struct HiddenItem{
-    int item = 0;
-    int count = 0;
-};
-
-class PlatinumFiles{
+class PlatinumFiles : public GameFacts{
 public:
     explicit PlatinumFiles(std::string root);
 
     const std::string& root() const{ return m_root; }
     const Constants& constants() const{ return m_constants; }
-    int constant(const std::string& name) const;
+    std::string game() const override{ return "platinum"; }
+    std::string repository() const override{ return "pret/pokeplatinum"; }
+    int version() const override{ return 12; }
+    //  field_move_tasks.c
+    int surf_badge() const override{ return 3; }
+    int defog_badge() const override{ return 4; }
+    int constant(const std::string& name) const override;
 
     std::vector<MapHeader> headers() const;
     Names names() const;
@@ -58,30 +59,16 @@ public:
     std::vector<std::string> messages(int bank) const;
     std::vector<Trainer> trainers() const;
     WildEncounters encounters(int map) const;
-    //  How many of a hundred wild battles in the grass of a map are with this
-    //  species, by day and by night, and its levels there.
-    struct Wild{
-        int chance = 0;
-        int low = 0, high = 0;
-    };
-    Wild wild(int map, const std::string& species) const;
-    //  "BIDOOF" and "HM06"
-    bool can_learn(const std::string& species, const std::string& machine) const;
-    //  The move of a TM or an HM.
-    int move_of(int item) const;
-    //  What it has become at this level, if it evolves by level.
-    std::string grown(std::string species, int level) const;
-    //  Balls, medicine and so on: used up on the way.
-    bool is_used_up(int item) const;
-    //  What the prize money of a class is multiplied with ("YOUNGSTER": 4).
-    int prize_factor(const std::string& trainer_class) const;
-    int price(int item) const;
-    //  What the usual clerk sells with so many badges.
-    std::vector<int> shop(int badges) const;
-    //  And what one of the other clerks sells, by the number in his script.
-    const std::vector<int>& special_shop(int number) const;
-    //  By the script number, counted from 8000.
-    const std::map<int, HiddenItem>& hidden_items() const{ return m_hidden_items; }
+    Wild wild(int map, const std::string& species) const override;
+    bool can_learn(const std::string& species, const std::string& machine) const override;
+    int move_of(int item) const override;
+    std::string grown(std::string species, int level) const override;
+    bool is_used_up(int item) const override;
+    int prize_factor(const std::string& trainer_class) const override;
+    int price(int item) const override;
+    std::vector<int> shop(int badges) const override;
+    const std::vector<int>& special_shop(int number) const override;
+    const std::map<int, HiddenItem>& hidden_items() const override{ return m_hidden_items; }
     //  The label of an event in its map's file, as "LOCALID_RIVAL".
     std::string object_label(int map, int id) const;
     //  The label of a script of a map ("TwinleafTown_Guitarist"), or empty.

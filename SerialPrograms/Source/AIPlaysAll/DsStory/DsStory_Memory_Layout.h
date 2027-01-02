@@ -62,6 +62,12 @@ struct PartyActionEntry{
     uint32_t function;
     PartyAction action;
 };
+//  What the party menu waits for in one of its steps, by number. The steps that
+//  are not in the table don't wait for the player.
+struct PartyStepEntry{
+    uint32_t step;
+    PartyPhase phase;
+};
 //  A block of the save: its number in the list of blocks and its bytes.
 struct SaveBlock{
     uint32_t id;
@@ -70,9 +76,14 @@ struct SaveBlock{
 
 
 struct Gen4Layout{
+    //  For a place or a function that a game does not have. No function is ever
+    //  this one: their addresses are even.
+    static constexpr uint32_t NOT_THERE = 0xffffffff;
+
     const char* name = "";
     const char* game_code = "";
-    //  The revisions that these numbers are right for: 0 to this one.
+    //  The revisions that these numbers are right for, from this one to that one.
+    uint8_t first_revision = 0;
     uint8_t last_revision = 0;
 
     //
@@ -123,7 +134,7 @@ struct Gen4Layout{
     } functions;
 
     //
-    //  Tables (in DsStory_Memory.cpp)
+    //  Tables (in DsStory_Memory.cpp, and in a file for each other game)
     //
 
     std::span<const ApplicationEntry> applications;
@@ -131,6 +142,7 @@ struct Gen4Layout{
     std::span<const ScriptWaitEntry> script_waits;
     std::span<const BagActionEntry> bag_actions;
     std::span<const PartyActionEntry> party_actions;
+    std::span<const PartyStepEntry> party_steps;
     //  Where the player wakes up after losing, by number, the first one is 1.
     std::span<const HealSpot> heal_spots;
 
@@ -281,7 +293,8 @@ struct Gen4Layout{
     } field_save;
 
     //  What a map with a puzzle keeps: which map it belongs to, then its data.
-    //  Here the dark rooms of the Gym of Hearthome City.
+    //  Here the dark rooms of the Gym of Hearthome City. "dark_rooms" NOT_THERE:
+    //  that Gym is another one.
     struct{
         uint32_t id                 = 0x700;
         uint32_t dark_rooms         = 2;
@@ -402,6 +415,8 @@ struct Gen4Layout{
         uint32_t maps               = 0x90;         //  4 pointers
         uint32_t width              = 0xC0;
         uint32_t height             = 0xC4;
+        //  How far the land lies from where the map says. All three NOT_THERE: in
+        //  that game it never does.
         uint32_t offset_x           = 0x10C;
         uint32_t offset_z           = 0x114;
         uint32_t offset_height      = 0x11C;        //  fixed point
@@ -435,6 +450,29 @@ struct Gen4Layout{
         uint32_t strip_count        = 0x1C;
         uint32_t bytes              = 0x20;
     } heights;
+
+    //  The same in Diamond and Pearl, where a plate is a triangle and where the
+    //  strips belong to the cells of a grid. Only when "used".
+    struct{
+        bool used                   = false;
+        uint32_t grid               = 0x00;
+        uint32_t plates             = 0x04;         //  three points, a normal, a constant
+        uint32_t cells              = 0x08;
+        uint32_t strips             = 0x0C;
+        uint32_t points             = 0x10;
+        uint32_t normals            = 0x14;
+        uint32_t access             = 0x18;
+        uint32_t loaded             = 0x1C;
+        uint32_t bytes              = 0x20;
+        //  In the grid.
+        uint32_t columns            = 0x00;
+        uint32_t rows               = 0x02;
+        uint32_t min_x              = 0x04;
+        uint32_t min_z              = 0x08;
+        uint32_t cell_x             = 0x14;
+        uint32_t cell_z             = 0x18;
+        uint32_t grid_bytes         = 0x1C;
+    } triangles;
 
     struct{
         uint32_t width              = 0x00;
@@ -532,6 +570,10 @@ struct Gen4Layout{
         uint32_t item               = 0x24;
         uint32_t move               = 0x26;
         uint32_t arguments_bytes    = 0x40;
+        //  Steps that need a look at more than their number.
+        uint32_t step_item          = 5;            //  what "callback" does
+        uint32_t step_swap_items    = 10;
+        uint32_t step_question      = 27;           //  for "if_yes"
     } party_menu;
 
     struct{
@@ -552,10 +594,14 @@ struct Gen4Layout{
         uint32_t state              = 0x04;
         uint32_t cursor             = 0x10;         //  bits 2-4
         uint32_t saved              = 0x18;
-        uint32_t entries            = 0x5C;
+        uint32_t entries            = 0x5C;         //  by row
         uint32_t entry_bytes        = 0x54;
+        uint8_t rows[6]             = {0, 1, 2, 3, 4, 5};   //  in the order of OptionsState::values
         uint32_t yes_no             = 0x2A8;
         uint32_t bytes              = 0x2BC;
+        //  B asks whether to keep the changes. False: it forgets them, and only A
+        //  on the last row keeps them.
+        bool asks_to_save           = true;
     } options;
 
     struct{
@@ -582,6 +628,7 @@ struct Gen4Layout{
     struct{
         uint32_t cursor             = 0x54;
         uint32_t options            = 0xDC;
+        uint32_t option_count       = 8;
         uint32_t alert              = 0x12C;
         uint32_t bytes              = 0x174;
     } main_menu;
@@ -793,6 +840,10 @@ struct Gen4Layout{
         uint32_t bytes              = 0x10;
     } battle_cursor;
 };
+
+//  The games that have a file of their own (DsStory_Memory_Diamond.cpp).
+Gen4Layout diamond_us();
+Gen4Layout pearl_us();
 
 //  All the games that are known.
 std::span<const Gen4Layout> gen4_layouts();

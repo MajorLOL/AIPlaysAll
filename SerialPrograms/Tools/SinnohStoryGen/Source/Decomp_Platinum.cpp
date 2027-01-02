@@ -901,7 +901,7 @@ WildEncounters PlatinumFiles::encounters(int id) const{
 }
 
 
-PlatinumFiles::Wild PlatinumFiles::wild(int id, const std::string& species) const{
+GameFacts::Wild PlatinumFiles::wild(int id, const std::string& species) const{
     static const int CHANCES[] = {20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1};
     const Json data = json("res/field/maps/" + map(id).stem + "/encounters.json");
     Wild ret;

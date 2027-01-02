@@ -1,4 +1,4 @@
-/*  Sinnoh Story Generator: the guide to the checkpoints of Platinum
+/*  Sinnoh Story Generator: the guides to the checkpoints of the games on the DS
  *
  *  From: https://github.com/PokemonAutomation/
  *
@@ -21,8 +21,8 @@ namespace SinnohStoryGen{
 namespace{
 
 
-//  Written by hand: the page up to the list of the checkpoints.
-const char* const HEAD = R"MD(# Platinum Auto Story: the chapters
+//  Written by hand: the page of Platinum up to the list of the checkpoints.
+const char* const PLATINUM_HEAD = R"MD(# Platinum Auto Story: the chapters
 
 <!-- Made by sinnoh_storygen chapter-guide (SerialPrograms/Tools/SinnohStoryGen). Do not edit by hand: change PlatinumGuide.cpp or the story there and run it again. -->
 
@@ -84,6 +84,14 @@ struct Starter{
 };
 const Starter STARTERS[] = {{387, "Turtwig"}, {390, "Chimchar"}, {393, "Piplup"}};
 
+//  Else it is Diamond or Pearl.
+bool is_platinum(const Decomp& decomp){
+    return decomp.platinum() != nullptr;
+}
+int level_for(const Decomp& decomp, const std::string& fight, const Starter& starter){
+    return is_platinum(decomp) ? platinum_level(fight, starter.species) : diamond_level(fight, starter.species);
+}
+
 
 void replace_all(std::string& text, const std::string& from, const std::string& to){
     for (size_t at = 0; (at = text.find(from, at)) != std::string::npos; at += to.size()){
@@ -119,9 +127,11 @@ std::string words(const std::string& name){
         at = end + 1;
     }
     replace_all(ret, "Pokecenter 1F", "Pokémon Center");
+    replace_all(ret, " Dp ", " ");      //  Rooms that are others in Platinum
     return with_accents(ret);
 }
-std::string item_name(const std::string& item){
+std::string item_name(std::string item){
+    replace_all(item, "__", "_");       //  Diamond's own names have two for a dot
     for (const ItemName& one : ITEMS){
         if (item == one.item){
             return one.name;
@@ -154,7 +164,7 @@ std::string joined(const std::vector<std::string>& list, const std::string& betw
 //  Who it is, for those that have a part in the story; "" for the others.
 std::string known_trainer(const Trainer& trainer){
     const std::string& kind = trainer.trainer_class;
-    if (kind == "RIVAL"){
+    if (kind == "RIVAL" || kind == "PKMN_TRAINER_BARRY"){
         return "the rival";
     }
     if (kind == "GALACTIC_BOSS"){
@@ -169,16 +179,20 @@ std::string known_trainer(const Trainer& trainer){
     if (kind.rfind("ELITE_FOUR_", 0) == 0){
         return trainer.name + " of the Elite Four";
     }
-    if (kind.rfind("CHAMPION_", 0) == 0){
+    if (kind.rfind("CHAMPION", 0) == 0){
         return "Champion " + trainer.name;
     }
-    if (kind.rfind("DP_PLAYER_", 0) == 0){
+    if (kind.rfind("DP_PLAYER_", 0) == 0 || kind == "PKMN_TRAINER_LUCAS" || kind == "PKMN_TRAINER_DAWN"){
         return "Rowan's other assistant";
     }
-    if (kind.rfind("TRAINER_", 0) == 0){
+    if (kind.rfind("TRAINER_", 0) == 0 || kind.rfind("PKMN_TRAINER_", 0) == 0){
         return trainer.name;
     }
     return "";
+}
+bool is_grunt(const Trainer& trainer){
+    const std::string& kind = trainer.trainer_class;
+    return kind.find("GRUNT") != std::string::npos || kind == "GALACTIC" || kind == "GALACTIC_F";
 }
 int top_level(const Trainer& trainer){
     int ret = 0;
@@ -190,10 +204,10 @@ int top_level(const Trainer& trainer){
 
 
 //  "Turtwig 11, Chimchar and Piplup 9"
-std::string levels_text(const std::string& fight){
+std::string levels_text(const Decomp& decomp, const std::string& fight){
     std::vector<std::pair<int, std::vector<std::string>>> levels;
     for (const Starter& starter : STARTERS){
-        const int level = platinum_level(fight, starter.species);
+        const int level = level_for(decomp, fight, starter);
         const auto same = std::find_if(levels.begin(), levels.end(), [=](const auto& item){ return item.first == level; });
         if (same == levels.end()){
             levels.emplace_back(level, std::vector<std::string>{starter.name});
@@ -219,7 +233,10 @@ std::string battles_text(const Decomp& decomp, const Journal& journal, const std
     for (const Battle& battle : journal.battles){
         if (battle.trainer == 0){
             const std::string& species = decomp.names().species_name(battle.species);
-            known.emplace_back("**" + words(species) + "**, level " + std::to_string(battle.level));
+            //  The one thing that is not the same in Diamond and in Pearl.
+            const std::string who = !is_platinum(decomp) && (species == "DIALGA" || species == "PALKIA")
+                ? "**Dialga** in Diamond, **Palkia** in Pearl" : "**" + words(species) + "**";
+            known.emplace_back(who + ", level " + std::to_string(battle.level));
             continue;
         }
         std::vector<int> sides{battle.trainer};
@@ -242,7 +259,7 @@ std::string battles_text(const Decomp& decomp, const Journal& journal, const std
             continue;
         }
         std::string text = names.empty() ? (sides.size() == 2 ? "two Grunts" : "a Grunt") : joined(names, " and ");
-        if (names.empty() && decomp.trainers().at(static_cast<size_t>(battle.trainer)).trainer_class.find("GRUNT") == std::string::npos){
+        if (names.empty() && !is_grunt(decomp.trainers().at(static_cast<size_t>(battle.trainer)))){
             text = sides.size() == 2 ? "two trainers" : "a trainer";
         }
         text = "**" + text + "**";
@@ -279,7 +296,7 @@ std::string what_happens(const World& world, const Checkpoint& point){
         }else if (step.kind == "catch"){
             parts.emplace_back("Catches a " + words(step.what) + " in " + words(decomp.map(step.from.map).name));
         }else if (step.kind == "train"){
-            parts.emplace_back("Trains in " + words(decomp.map(step.to.map).name) + ": " + levels_text(step.what));
+            parts.emplace_back("Trains in " + words(decomp.map(step.to.map).name) + ": " + levels_text(decomp, step.what));
         }else if (step.kind == "teach"){
             std::vector<std::string> who;
             for (const Starter& starter : STARTERS){
@@ -326,12 +343,13 @@ std::string what_happens(const World& world, const Checkpoint& point){
 }
 
 
-std::string platinum_guide(Story& story){
+std::string ds_guide(Story& story){
     const World& world = story.world();
     const Decomp& decomp = world.decomp();
     const std::vector<Checkpoint>& points = story.checkpoints();
+    const std::vector<Chapter>& all_chapters = is_platinum(decomp) ? platinum_chapters() : diamond_chapters();
 
-    std::string ret = HEAD;
+    std::string ret = is_platinum(decomp) ? PLATINUM_HEAD : diamond_guide_head();
     ret += "| Before | Trains in |";
     for (const Starter& starter : STARTERS){
         ret += std::string(" ") + starter.name + " |";
@@ -342,7 +360,7 @@ std::string platinum_guide(Story& story){
             if (step.kind == "train"){
                 ret += "| " + with_accents(step.what) + " | " + words(decomp.map(step.to.map).name) + " |";
                 for (const Starter& starter : STARTERS){
-                    ret += " " + std::to_string(platinum_level(step.what, starter.species)) + " |";
+                    ret += " " + std::to_string(level_for(decomp, step.what, starter)) + " |";
                 }
                 ret += "\n";
             }
@@ -352,12 +370,12 @@ std::string platinum_guide(Story& story){
     auto count = [&](const std::string& chapter){
         return std::count_if(points.begin(), points.end(), [&](const Checkpoint& point){ return point.id.rfind(chapter + ".", 0) == 0; });
     };
-    for (const Chapter& chapter : platinum_chapters()){
+    for (const Chapter& chapter : all_chapters){
         const std::string id = chapter.id;
         ret += "- [Chapter " + std::to_string(std::stoi(id)) + ": " + with_accents(chapter.title) + "](#chapter-" + std::to_string(std::stoi(id)) + ") ("
             + std::to_string(count(id)) + " checkpoints)\n";
     }
-    for (const Chapter& chapter : platinum_chapters()){
+    for (const Chapter& chapter : all_chapters){
         const std::string id = chapter.id;
         const std::string number = std::to_string(std::stoi(id));
         ret += "\n<a id=\"chapter-" + number + "\"></a>\n\n## Chapter " + number + ": " + with_accents(chapter.title) + "\n\n"

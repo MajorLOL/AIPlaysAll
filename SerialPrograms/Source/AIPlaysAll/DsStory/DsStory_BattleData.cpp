@@ -10,13 +10,44 @@
 #include <algorithm>
 #include <array>
 #include <iterator>
+#include <string>
 #include <vector>
 #include "DsStory_BattleData.h"
 #include "DsStory_BattleData_Tables.h"
+#include "DsStory_BattleData_Diamond.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 namespace DsStory{
+
+
+//
+//  Of which game
+//
+
+namespace{
+
+thread_local BattleGame current_game = BattleGame::PLATINUM;
+
+bool is_diamond(){
+    return current_game == BattleGame::DIAMOND_PEARL;
+}
+
+}
+
+BattleGame battle_game(const std::string& name){
+    return name == "diamond" || name == "pearl" ? BattleGame::DIAMOND_PEARL : BattleGame::PLATINUM;
+}
+
+BattleRules::BattleRules(BattleGame game)
+    : m_before(current_game)
+{
+    current_game = game;
+}
+BattleRules::~BattleRules(){
+    current_game = m_before;
+}
+
 
 
 //
@@ -77,6 +108,13 @@ int type_chart(uint8_t attack, uint8_t defense){
 //
 
 const MoveFacts& move_facts(uint16_t move){
+    if (is_diamond()){
+        for (const Tables::Diamond::ChangedMove& changed : Tables::Diamond::MOVES){
+            if (changed.move == move){
+                return changed.facts;
+            }
+        }
+    }
     return Tables::MOVES[move < std::size(Tables::MOVES) ? move : 0];
 }
 const char* move_name(uint16_t move){
@@ -186,13 +224,28 @@ bool same_line(uint16_t species, uint16_t other){
     return first_of(species) == first_of(other);
 }
 
-std::vector<LevelMove> level_moves(uint16_t species){
+namespace{
+
+template <size_t Count>
+std::vector<LevelMove> level_moves_at(const uint16_t (&table)[Count], size_t first){
     std::vector<LevelMove> ret;
-    for (size_t c = species_facts(species).first_move; c < std::size(Tables::LEVEL_MOVES) && Tables::LEVEL_MOVES[c] != 0; c++){
-        const uint16_t entry = Tables::LEVEL_MOVES[c];
-        ret.emplace_back(LevelMove{(uint8_t)(entry / 512), (uint16_t)(entry % 512)});
+    for (size_t c = first; c < Count && table[c] != 0; c++){
+        ret.emplace_back(LevelMove{(uint8_t)(table[c] / 512), (uint16_t)(table[c] % 512)});
     }
     return ret;
+}
+
+}
+
+std::vector<LevelMove> level_moves(uint16_t species){
+    if (is_diamond()){
+        for (const Tables::Diamond::ChangedLevelMoves& changed : Tables::Diamond::SPECIES){
+            if (changed.species == species){
+                return level_moves_at(Tables::Diamond::LEVEL_MOVES, changed.first_move);
+            }
+        }
+    }
+    return level_moves_at(Tables::LEVEL_MOVES, species_facts(species).first_move);
 }
 
 uint32_t experience_for(GrowthRate rate, int level){
@@ -273,6 +326,9 @@ const char* ability_name(uint8_t ability){
 }
 
 const ItemFacts& item_facts(uint16_t item){
+    if (is_diamond() && is_one_of(item, Tables::Diamond::MISSING_ITEMS)){
+        item = 0;
+    }
     return Tables::ITEMS[item < std::size(Tables::ITEMS) ? item : 0];
 }
 const char* item_name(uint16_t item){

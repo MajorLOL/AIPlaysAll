@@ -100,7 +100,7 @@ struct ItemGot{
     int count = 0;
     int map = 0;
 };
-//  Platinum: who is in the party, and the field moves it was taught.
+//  On the DS: who is in the party, and the field moves it was taught.
 struct PartyMon{
     int species = 0;
     std::set<int> moves;
@@ -136,10 +136,11 @@ struct Happening{
         Badge,      //  value
         Fly,        //  value: the map
         Fame,       //  The Hall of Fame: the end
-        Shop,       //  Platinum: the clerk opens his shop
-        Starter,    //  Platinum: the briefcase opens: value: the starter to choose
-        Egg,        //  Platinum: an egg joins the party: value: the species
-        Bicycle,    //  Platinum: count 1: gets on it, 0: off it
+        //  Only on the DS.
+        Shop,       //  The clerk opens his shop
+        Starter,    //  The briefcase opens: value: the starter to choose
+        Egg,        //  An egg joins the party: value: the species
+        Bicycle,    //  Count 1: gets on it, 0: off it
         //  Only in Platinum's Distortion World (World_Distortion.cpp).
         Hop,        //  One press of the D-pad, dir: onto another side of the world
         Ride,       //  The tile stepped on carries the player over a gap
@@ -184,7 +185,7 @@ public:
     void set_starter(int species){ m_starter = species; }
     int starter() const{ return m_starter; }
     //  Noon on a Monday, unless the story is tried at another time. `chance` is
-    //  where Platinum's random numbers start.
+    //  where the random numbers start on the DS.
     struct Clock{
         int time = 1;       //  0 morning, 1 day, 2 twilight, 3 night, 4 late at night
         int hour = 12;
@@ -210,9 +211,10 @@ public:
     int party_size() const{ return m_party_size; }
     void set_party_size(int size){ m_party_size = size; }
     bool can_use(FieldMove move) const;
-    //  Platinum only (World_Platinum.cpp): a field move needs a Pokemon that
-    //  knows it, and money is counted.
     bool is_platinum() const{ return m_decomp->platinum() != nullptr; }
+    //  A cartridge for the DS, not the remakes (World_Platinum.cpp): a field move
+    //  needs a Pokemon that knows it, and money is counted.
+    bool on_ds() const{ return m_decomp->facts() != nullptr; }
     const std::vector<PartyMon>& party() const{ return m_party; }
     void join_party(int species);
     void set_species(size_t slot, int species);
@@ -303,10 +305,10 @@ public:
     void walk_to_map(int map);
     //  Next to a person or a thing, facing it, and A (or only up to it).
     void talk_to(int local_id, bool press = true);
-    //  Platinum: a battle with this trainer, who sees the player, or else gets an
+    //  On the DS: a battle with this trainer, who sees the player, or else gets an
     //  A. Returns everyone who fought: number on the map, and trainer.
     std::vector<std::pair<int, int>> beat(int local_id);
-    //  Platinum: the player has made sure of the last battle with this trainer.
+    //  And: the player has made sure of the last battle with this trainer.
     void settle(int trainer);
     void talk_to_tile(int x, int z);
     //  Onto the tiles of a trigger of this map.
@@ -455,8 +457,9 @@ private:
         int depth = 0;
     };
     void execute(Context& context);
-    //  What Platinum does in another way, and what only Platinum has.
-    bool command_platinum(Context& context, const Instruction& instruction);
+    //  What the games on the DS do in another way than the remakes, and what only
+    //  Platinum has.
+    bool command_ds(const Instruction& instruction);
     bool command_platinum_room(const Instruction& instruction);
     void check_platinum_numbers() const;
     int eterna_clock() const;

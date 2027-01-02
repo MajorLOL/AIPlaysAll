@@ -27,6 +27,7 @@
 #include <vector>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "DsStory_Menus.h"
+#include "DsStory_Memory_Layout.h"
 #include "DsStory_PretendMemory.h"
 
 namespace PokemonAutomation{
@@ -38,6 +39,11 @@ namespace{
 
 class Failures{
 public:
+    explicit Failures(const Gen4Layout& the_game) : game(the_game){}
+
+    //  The game that is played.
+    const Gen4Layout& game;
+
     void check(bool ok, const std::string& what){
         if (!ok){
             m_text += m_where + what + "\n";
@@ -318,8 +324,9 @@ protected:
 
 class MadeUpGame : public DsConsole{
 public:
-    explicit MadeUpGame(const Faults& the_faults = Faults())
-        : faults(the_faults)
+    explicit MadeUpGame(const Gen4Layout& game, const Faults& the_faults = Faults())
+        : memory(game)
+        , faults(the_faults)
         , m_random(12345)
     {
         for (uint32_t c = 0; c < 4; c++){
@@ -1567,6 +1574,7 @@ public:
     }
     virtual void loop(const Keys& keys) override{
         static constexpr int CHOICES[] = {3, 2, 2, 2, 3, 20};
+        const auto& facts = m_game.memory.layout().options;
         if (m_asks){
             if (!m_text.loop(keys)){
                 return;
@@ -1575,22 +1583,29 @@ public:
             m_ready = true;
             if (ready && keys.a_or_b()){
                 if ((keys.fresh & BUTTON_A) != 0){
-                    m_game.player.options = GameOptions{m_values[0], m_values[1], m_values[2], m_values[3], m_values[4], m_values[5]};
+                    keep();
                 }
                 m_game.change(m_then);
             }
             return;
         }
-        if (m_row < 6 && (keys.fresh & (BUTTON_LEFT | BUTTON_RIGHT)) != 0){
-            const int step = (keys.fresh & BUTTON_RIGHT) != 0 ? 1 : CHOICES[m_row] - 1;
-            m_values[(size_t)m_row] = (uint8_t)((m_values[(size_t)m_row] + step) % CHOICES[m_row]);
+        for (size_t c = 0; c < 6; c++){
+            if (facts.rows[c] == m_row && (keys.fresh & (BUTTON_LEFT | BUTTON_RIGHT)) != 0){
+                const int step = (keys.fresh & BUTTON_RIGHT) != 0 ? 1 : CHOICES[c] - 1;
+                m_values[c] = (uint8_t)((m_values[c] + step) % CHOICES[c]);
+            }
         }
         if ((keys.fresh & BUTTON_UP) != 0){
             m_row = (m_row + 6) % 7;
         }else if ((keys.fresh & BUTTON_DOWN) != 0){
             m_row = (m_row + 1) % 7;
         }else if ((keys.fresh & BUTTON_B) != 0 || ((keys.fresh & BUTTON_A) != 0 && m_row == 6)){
-            if (m_values == m_before){
+            if (!facts.asks_to_save){
+                if ((keys.fresh & BUTTON_A) != 0){
+                    keep();
+                }
+                m_game.change(m_then);
+            }else if (m_values == m_before){
                 m_game.change(m_then);
             }else{
                 m_asks = true;
@@ -1609,6 +1624,10 @@ public:
     }
 
 private:
+    void keep(){
+        m_game.player.options = GameOptions{m_values[0], m_values[1], m_values[2], m_values[3], m_values[4], m_values[5]};
+    }
+
     MadeUpGame& m_game;
     std::function<void()> m_then;
     int m_row = 0;
@@ -2382,12 +2401,25 @@ void MadeUpGame::turn_on(){
 
 using Play = std::function<void(MadeUpGame& game, FieldMenus& menus, Failures& failures)>;
 
+//  The same test for each game that is known.
+class GameTest : public UnitTest{
+public:
+    GameTest(const std::string& name, const Gen4Layout& game)
+        : UnitTest(&game == &gen4_layouts()[0] ? name : name + " (" + game.game_code + ")")
+        , m_game(game)
+    {}
+
+protected:
+    const Gen4Layout& m_game;
+};
+
+
 //  Plays it with everything that can go wrong. "prepare" makes the game as it is
 //  at the start.
 void play(Failures& failures, const std::string& what, const Play& prepare, const Play& run, bool walks_at_the_end = true){
     for (const Faults& faults : ALL_FAULTS){
         failures.at(what + ", " + faults.name);
-        MadeUpGame game(faults);
+        MadeUpGame game(failures.game, faults);
         FieldMenus menus(game);
         if (prepare){
             prepare(game, menus, failures);
@@ -2408,7 +2440,7 @@ void play(Failures& failures, const std::string& what, const Play& run){
 //  It has to give up, and to say why.
 void refuse(Failures& failures, const std::string& what, const Play& prepare, const Play& run, const std::string& why){
     failures.at(what);
-    MadeUpGame game;
+    MadeUpGame game(failures.game);
     FieldMenus menus(game);
     menus.set_patience(400, 400);
     if (prepare){
@@ -2422,11 +2454,11 @@ void refuse(Failures& failures, const std::string& what, const Play& prepare, co
 }
 
 
-class Test_NewGame : public UnitTest{
+class Test_NewGame : public GameTest{
 public:
-    Test_NewGame() : UnitTest("AIPlaysAll::DsStory::Menus - A new game"){}
+    explicit Test_NewGame(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - A new game", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         const Play without_save = [](MadeUpGame& game, FieldMenus&, Failures&){
             game.save = SaveInfo();
             game.tasks.clear();
@@ -2492,11 +2524,11 @@ public:
 };
 
 
-class Test_Continue : public UnitTest{
+class Test_Continue : public GameTest{
 public:
-    Test_Continue() : UnitTest("AIPlaysAll::DsStory::Menus - Going on with a save"){}
+    explicit Test_Continue(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - Going on with a save", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         const Play go_on = [](MadeUpGame& game, FieldMenus& menus, Failures& f){
             f.check(menus.has_save(), "There is a save.");
             menus.continue_game();
@@ -2526,11 +2558,11 @@ public:
 };
 
 
-class Test_OptionsAndSave : public UnitTest{
+class Test_OptionsAndSave : public GameTest{
 public:
-    Test_OptionsAndSave() : UnitTest("AIPlaysAll::DsStory::Menus - Options and saving"){}
+    explicit Test_OptionsAndSave(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - Options and saving", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         play(failures, "options", [](MadeUpGame& game, FieldMenus&, Failures&){
             GameOptions& options = game.player.options;
             options.text_speed = 0;
@@ -2592,11 +2624,11 @@ public:
 };
 
 
-class Test_Items : public UnitTest{
+class Test_Items : public GameTest{
 public:
-    Test_Items() : UnitTest("AIPlaysAll::DsStory::Menus - Using things"){}
+    explicit Test_Items(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - Using things", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         play(failures, "healing", [](MadeUpGame& game, FieldMenus&, Failures&){
             game.party[3].hp = 7;
             game.party[1].hp = 0;
@@ -2660,11 +2692,11 @@ public:
 };
 
 
-class Test_Teach : public UnitTest{
+class Test_Teach : public GameTest{
 public:
-    Test_Teach() : UnitTest("AIPlaysAll::DsStory::Menus - Teaching moves"){}
+    explicit Test_Teach(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - Teaching moves", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         play(failures, "machines", [](MadeUpGame& game, FieldMenus& menus, Failures& f){
             f.check(menus.teach(HIDDEN_1, 2, forget_nothing()) == TeachResult::LEARNED, "The third one had a free place.");
             f.check(game.party[2].moves[3].id == MOVE_CUT, "The third one doesn't know Cut.");
@@ -2685,11 +2717,11 @@ public:
 };
 
 
-class Test_BagAndParty : public UnitTest{
+class Test_BagAndParty : public GameTest{
 public:
-    Test_BagAndParty() : UnitTest("AIPlaysAll::DsStory::Menus - Bag and party"){}
+    explicit Test_BagAndParty(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - Bag and party", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         play(failures, "the bicycle on Y", [](MadeUpGame& game, FieldMenus& menus, Failures& f){
             f.check(menus.register_item(BICYCLE), "It wasn't there before.");
             f.check(game.bag.registered == BICYCLE, "The bicycle isn't on Y.");
@@ -2760,11 +2792,11 @@ std::string text_of(const std::vector<ItemStack>& stacks){
     return text.empty() ? "nothing" : text;
 }
 
-class Test_Shop : public UnitTest{
+class Test_Shop : public GameTest{
 public:
-    Test_Shop() : UnitTest("AIPlaysAll::DsStory::Menus - Shops"){}
+    explicit Test_Shop(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - Shops", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         const Play open = [](MadeUpGame& game, FieldMenus&, Failures&){
             game.shop({POKE_BALL, POTION, ANTIDOTE, REVIVE, REPEL, 91, 92, 93, 94, MACHINE_1});
         };
@@ -2841,11 +2873,11 @@ public:
 };
 
 
-class Test_Texts : public UnitTest{
+class Test_Texts : public GameTest{
 public:
-    Test_Texts() : UnitTest("AIPlaysAll::DsStory::Menus - Texts and questions"){}
+    explicit Test_Texts(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - Texts and questions", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         using Why = TextEnd::Why;
 
         play(failures, "a long talk", [](MadeUpGame& game, FieldMenus& menus, Failures& f){
@@ -2864,7 +2896,7 @@ public:
         {
             //  A letter takes two loops of two pictures, or one while a button is
             //  held that went down during this text.
-            MadeUpGame game;
+            MadeUpGame game(failures.game);
             game.run(40, {say(1, {60, 40}), say(2, {100}), wait_for(ScriptWait::BUTTON)});
             game.show();
             FieldMenus menus(game);
@@ -2996,11 +3028,11 @@ public:
 };
 
 
-class Test_SingleScreens : public UnitTest{
+class Test_SingleScreens : public GameTest{
 public:
-    Test_SingleScreens() : UnitTest("AIPlaysAll::DsStory::Menus - Single screens"){}
+    explicit Test_SingleScreens(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - Single screens", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         for (const uint16_t species : {(uint16_t)387, (uint16_t)390, (uint16_t)393}){
             int taken = -1;
             play(failures, "starter " + std::to_string(species), [&](MadeUpGame& game, FieldMenus&, Failures&){
@@ -3095,11 +3127,11 @@ public:
 
 
 //  Whatever is going on, close_all() leads out of it.
-class Test_CloseAll : public UnitTest{
+class Test_CloseAll : public GameTest{
 public:
-    Test_CloseAll() : UnitTest("AIPlaysAll::DsStory::Menus - Out of everything"){}
+    explicit Test_CloseAll(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - Out of everything", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         play(failures, "from walking", [](MadeUpGame& game, FieldMenus& menus, Failures& f){
             menus.close_all();
             f.check(!game.any_button, "It pressed a button for nothing.");
@@ -3109,6 +3141,14 @@ public:
             f.check(!game.walks(), "The menu isn't open.");
             menus.close_all();
         });
+        {
+            failures.at("a trainer who saw the player");
+            MadeUpGame game(failures.game);
+            game.change([&game]{ game.open<Page>(Scene::BATTLE, (uint16_t)0, nullptr); });
+            FieldMenus menus(game);
+            const std::string error = error_of([&]{ menus.close_all(); });
+            failures.check(error.empty(), error);
+        }
 
         struct Scenario{
             const char* name;
@@ -3144,7 +3184,7 @@ public:
             for (uint64_t stop_at = 40; !over && stop_at < 20000; stop_at += 61){
                 const Faults& faults = ALL_FAULTS[stop_at % std::size(ALL_FAULTS)];
                 failures.at(std::string(scenario.name) + ", " + faults.name + ", left at picture " + std::to_string(stop_at));
-                MadeUpGame game(faults);
+                MadeUpGame game(failures.game, faults);
                 game.stop_at = stop_at;
                 {
                     FieldMenus menus(game);
@@ -3172,11 +3212,11 @@ public:
 };
 
 
-class Test_Trouble : public UnitTest{
+class Test_Trouble : public GameTest{
 public:
-    Test_Trouble() : UnitTest("AIPlaysAll::DsStory::Menus - Trouble"){}
+    explicit Test_Trouble(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Menus - Trouble", game){}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        Failures failures;
+        Failures failures(m_game);
         refuse(failures, "a game that hangs", [](MadeUpGame& game, FieldMenus&, Failures&){
             game.block(1000000);
         }, [](MadeUpGame&, FieldMenus& menus, Failures&){ menus.save(); }, "nothing happens any more");
@@ -3188,7 +3228,7 @@ public:
         }, [](MadeUpGame&, FieldMenus& menus, Failures&){ menus.save(); }, "this screen can't just be closed");
 
         failures.at("a player who stops the program");
-        MadeUpGame game;
+        MadeUpGame game(failures.game);
         game.stop_at = 100;
         FieldMenus menus(game);
         bool stopped = false;
@@ -3207,17 +3247,19 @@ public:
 }
 
 void add_tests_DsStoryMenus(UnitTestDatabase& database){
-    database.add<Test_NewGame>();
-    database.add<Test_Continue>();
-    database.add<Test_OptionsAndSave>();
-    database.add<Test_Items>();
-    database.add<Test_Teach>();
-    database.add<Test_BagAndParty>();
-    database.add<Test_Shop>();
-    database.add<Test_Texts>();
-    database.add<Test_SingleScreens>();
-    database.add<Test_CloseAll>();
-    database.add<Test_Trouble>();
+    for (const Gen4Layout& game : gen4_layouts()){
+        database.add<Test_NewGame>(game);
+        database.add<Test_Continue>(game);
+        database.add<Test_OptionsAndSave>(game);
+        database.add<Test_Items>(game);
+        database.add<Test_Teach>(game);
+        database.add<Test_BagAndParty>(game);
+        database.add<Test_Shop>(game);
+        database.add<Test_Texts>(game);
+        database.add<Test_SingleScreens>(game);
+        database.add<Test_CloseAll>(game);
+        database.add<Test_Trouble>(game);
+    }
 }
 
 
