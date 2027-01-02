@@ -63,6 +63,7 @@
 #include "PokemonFRLG_AutoStoryTools.h"
 #include "PokemonFRLG_AutoStoryActions.h"
 #include "PokemonFRLG_AutoStoryBoxes.h"
+#include "PokemonFRLG_AutoStoryCutHelper.h"
 #include "PokemonFRLG_AutoStoryDexCollection.h"
 #include "PokemonFRLG_AutoStoryFishing.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
@@ -388,7 +389,8 @@ AutoStory::AutoStory()
     , WILD_BATTLES(
         "<b>Wild battles on the way:</b><br>What to do when a wild Pokemon appears while walking "
         "(training spots always fight). With \"Fight\" the program still runs where the team needs its HP: "
-        "when it is worn out, in Viridian Forest and Mt. Moon with Bulbasaur or Squirtle, and on the way to a battle it lost before.",
+        "when it is worn out, in Viridian Forest and Mt. Moon with Bulbasaur or Squirtle, and on the way to a battle it lost before. "
+        "It also runs once it catches for the POKeDEX, after the Elite Four: the team has little to gain from them there.",
         {
             {WildBattles::FIGHT, "fight", "Fight (gains experience)"},
             {WildBattles::FLEE,  "flee",  "Run away"},
@@ -733,7 +735,8 @@ using AutoStoryDex::Type;
 //  FLY_SLOT(): their party's fifth and sixth place), so it is kept in its
 //  place like the others. It is only carried along (fights = false), as the
 //  Cut helper: the team battles are as team-sim played them, and before it
-//  is caught its place may be empty.
+//  is caught its place may be empty. From chapter 20 on Squirtle's Cut helper is
+//  behind the team (place_cut_helper()).
 std::vector<StoryTeamMember> team_for(AutoStory::Starter starter){
     StoryTeamMember voltorb{{"voltorb", "electrode"}, Type::ELECTRIC, Type::ELECTRIC, {Type::ELECTRIC, Type::NORMAL}, 1.0, true};
     StoryTeamMember lapras{{"lapras"}, Type::WATER, Type::ICE, {Type::WATER, Type::ICE, Type::NORMAL}, 1.0, true};
@@ -899,12 +902,14 @@ bool sixth_place_segment(const StoryScript& script, const StorySegment& segment)
         segment_has(script, segment, StepType::STONES) ||
         segment_has(script, segment, StepType::EGG_ROOM);
 }
-//  SQUIRTLE's team has six members (ZAPDOS, the sixth, is the one that flies
-//  there and back): none of them is put into a box, so such a segment has
-//  nothing to do. Known only at the PC, each of them cost the flight there and
-//  a save: some 80 segments of 80 seconds in the run of 30 December 2026.
+//  SQUIRTLE's team has six members, and none of them is put into a box. From
+//  chapter 20 on it is five, with the Cut helper behind it, as Bulbasaur's
+//  (place_cut_helper()). Only when that one has to stay where it is, such a
+//  segment has nothing to do. Known only at the PC, each of them cost the flight
+//  there and a save: some 80 segments of 80 seconds in the run of 30 December 2026.
 bool no_sixth_place(const StoryRuntime& rt, const StoryScript& script, const StorySegment& segment){
-    return rt.team.size() >= 6 && sixth_place_segment(script, segment);
+    return rt.team.size() >= 6 && !(story_has_cut_helper(rt.team) && !rt.helper_stays) &&
+        sixth_place_segment(script, segment);
 }
 //  The same for anything that the segment gets: the trip to the Day Care needs
 //  two places, and the vitamins of C20_79B are for the egg of the segment after
@@ -945,7 +950,7 @@ bool check_birds(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, bool six
         return rt.birds_ready;
     }
     rt.birds_ready = false;
-    const StoryBirdPlaces places = story_bird_places(rt.starter);
+    const StoryBirdPlaces places = story_bird_places(rt.starter, rt.helper_last);
     bool there = true;
     for (const auto& [slug, place] : {
         std::pair<std::string, int>("zapdos", places.zapdos), std::pair<std::string, int>("articuno", places.articuno)
@@ -1000,7 +1005,7 @@ bool story_bird_is_here(StoryRuntime& rt, const std::string& slug){
     if (rt.birds_caught_early.count(slug) != 0){
         return true;
     }
-    const StoryBirdPlaces places = story_bird_places(rt.starter);
+    const StoryBirdPlaces places = story_bird_places(rt.starter, rt.helper_last);
     const int place = slug == "zapdos" ? places.zapdos : slug == "articuno" ? places.articuno : 0;
     std::string species;
     if (place == 0 || story_read_slot(rt, place, &species) < 0 || species != slug){
@@ -1022,7 +1027,127 @@ std::vector<StoryTeamMember> fighting_team(
     SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const std::string& segment
 ){
     const bool sixth_away = exp_segment(segment);
-    return check_birds(env, rt, sixth_away) ? story_birds_team(rt.team, rt.starter, sixth_away) : rt.team;
+    return check_birds(env, rt, sixth_away)
+        ? story_birds_team(rt.team, rt.starter, sixth_away, rt.helper_last) : rt.team;
+}
+
+//  From this chapter on (the POKeDEX collection) wild Pokemon on the way are run
+//  from: 35 seconds less each, some 140 of them in a run.
+constexpr int STORY_WILD_RUN_FROM = 14;
+
+//  The team with SQUIRTLE's Cut helper behind it ("last"), or in its second place
+//  as the story caught it. What is known of the HP goes along with each of them.
+void set_helper_last(StoryRuntime& rt, bool last){
+    if (rt.helper_last == last){
+        return;
+    }
+    if (last){
+        if (!story_has_cut_helper(rt.team) || !story_has_cut_helper(rt.whole_team)){
+            return;
+        }
+        rt.cut_helper.assign(1, rt.team[1]);
+        rt.team = story_team_without_helper(std::move(rt.team));
+        rt.whole_team = story_team_without_helper(std::move(rt.whole_team));
+        std::set<int> down;
+        double hp[6];
+        for (int slot = 1; slot <= 6; slot++){
+            const int now = story_slot_helper_last(slot);
+            hp[now - 1] = rt.memory.team_hp[slot - 1];
+            if (rt.memory.team_down.count(slot - 1) != 0){
+                down.insert(now - 1);
+            }
+        }
+        rt.memory.team_down = std::move(down);
+        std::copy(hp, hp + 6, rt.memory.team_hp);
+    }else{
+        //  (After a reset: the HP is the save's.)
+        rt.team.insert(rt.team.begin() + 1, rt.cut_helper.front());
+        rt.whole_team.insert(rt.whole_team.begin() + 1, rt.cut_helper.front());
+        rt.cut_helper.clear();
+    }
+    rt.helper_last = last;
+    rt.battle.team.clear();
+}
+
+//  Where a step's Pokemon of the team is: the steps name the party places the
+//  team was caught in.
+int team_slot(const StoryRuntime& rt, int slot){
+    return rt.helper_last ? story_slot_helper_last(slot) : slot;
+}
+
+//  SQUIRTLE, at the start of a segment (the player is free): where is the Cut
+//  helper? From chapter 20 on it goes behind the team, so that the party's sixth
+//  place is free for a Pokemon of the boxes, or for an egg
+//  (PokemonFRLG_AutoStoryCutHelper.h). ZAPDOS tells where it is now: it is in the
+//  sixth place, or in the fifth when the helper is behind the team already.
+void place_cut_helper(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const StorySegment& segment){
+    constexpr int TRIES = 3;
+    const bool wanted = segment.chapter >= STORY_HELPER_LAST_FROM;
+    if (rt.starter != "SQUIRTLE" || segment.chapter < 13 || rt.helper_stays ||
+        (rt.helper_known && (rt.helper_last || !wanted))
+    ){
+        return;
+    }
+    if (!rt.helper_known){
+        std::string sixth;
+        std::string fifth;
+        story_read_slot(rt, 6, &sixth);
+        if (sixth != "zapdos"){
+            story_read_slot(rt, 5, &fifth);
+        }
+        if (fifth == "zapdos"){
+            const bool helper = rt.team.size() > 1 && rt.team[1].line.count(sixth) != 0;
+            env.log(
+                "The team is in party slots 1 to 5 already, with ZAPDOS in 5. Party slot 6 is " +
+                (sixth.empty() ? std::string("not read") : sixth) +
+                (helper ? std::string(", the one that knows CUT.") : std::string(
+                    ": the one that knows CUT waits in the PC, and comes back at the end of the trip that is under way. "
+                    "If you started at a part that you chose yourself, and no trip was under way, put it in party slot 6 "
+                    "by hand: small trees cannot be cut without it."
+                )),
+                helper ? COLOR_BLUE : COLOR_ORANGE
+            );
+            set_helper_last(rt, true);
+            rt.helper_known = true;
+            return;
+        }
+        if (sixth != "zapdos"){
+            env.log(
+                "Party slots 5 and 6 are " + (fifth.empty() ? std::string("not read") : fifth) + " and " +
+                (sixth.empty() ? std::string("not read") : sixth) + ", and ZAPDOS was expected in one of them: the team "
+                "stays as it is.",
+                COLOR_ORANGE
+            );
+            if (wanted && ++rt.helper_tries >= TRIES){
+                rt.helper_stays = true;
+            }
+            return;
+        }
+        rt.helper_known = true;
+        if (!wanted){
+            return;
+        }
+    }
+    env.log(
+        "The Cut helper goes behind the team, to party slot 6: what is trained, traded or hatched from here on needs "
+        "that place, and the helper waits in the PC for as long as that takes (experimental).",
+        COLOR_BLUE
+    );
+    set_helper_last(rt, true);
+    rt.party_order_final = false;
+    story_fix_party_order(rt, true);
+    if (rt.party_order_final){
+        return;
+    }
+    if (++rt.helper_tries >= TRIES){
+        rt.helper_stays = true;
+    }
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "place_cut_helper(): The team of five was not found in party slots 1 to 5 after the change. Going back to the "
+        "last save" + std::string(rt.helper_stays ? ", and the team stays as it is from now on." : "."),
+        rt.console
+    );
 }
 
 //  A legendary Pokemon that was left where it is (too few balls) in a round or a
@@ -1583,6 +1708,23 @@ void AutoStory::run_segment(
     //  the steps before set it. Without this the rooms after such a start
     //  were fought by the lead alone.
     {
+        place_cut_helper(env, rt, segment);
+        //  After the Hall of Fame and the prize money rounds: what a wild
+        //  Pokemon on the way gives a level 80 team is next to nothing.
+        const bool run_from_all = WILD_BATTLES == WildBattles::FLEE || segment.chapter >= STORY_WILD_RUN_FROM;
+        if (rt.always_wild_run != run_from_all){
+            rt.always_wild_run = run_from_all;
+            if (!rt.flee_until_heal && !rt.sparing_hp){
+                rt.battle.wild_run = rt.laps.on || run_from_all;
+            }
+            rt.laps.saved.wild_run = run_from_all;
+            env.log(
+                run_from_all
+                    ? "From here on the program runs from the wild Pokemon on the way: they give this team next to nothing."
+                    : "The wild Pokemon on the way are fought again.",
+                COLOR_BLUE
+            );
+        }
         int team_play = -1;
         for (size_t k = 0; k < first_step && k < segment.step_count; k++){
             const StoryStep& earlier = script.step(segment, k);
@@ -2081,7 +2223,7 @@ void AutoStory::run_segment(
             story_grind(rt, script, step, EXTRA_LEVELS);
             break;
         case StepType::TEACH_HM:
-            story_teach_hm(rt, step.p0, step.p1, step.p2, step.text, step.p3 == 1);
+            story_teach_hm(rt, step.p0, team_slot(rt, step.p1), step.p2, step.text, step.p3 == 1);
             break;
         case StepType::CATCH:
             story_catch(rt, step);
@@ -2673,7 +2815,9 @@ void AutoStory::run_segment(
                 );
                 i += skip;
                 trip_skipped = true;
-            }else if (!story_box_out(rt, label, step.text, story_trade_after(script, segment, i))){
+            }else if (!story_box_out(
+                rt, label, step.text, story_trade_after(script, segment, i), story_cuts_with_box_out(script, segment, i)
+            )){
                 if (rt.out_made_before){
                     rt.out_made_before = false;
                     env.log(
@@ -2811,13 +2955,15 @@ void AutoStory::run_segment(
             story_coins(rt, step, label);
             break;
         case StepType::DAYCARE_END:
-            //  BULBASAUR's ZAPDOS back into its place, out of a parent's cell.
+            //  ZAPDOS back into its place, out of a parent's cell, and SQUIRTLE's
+            //  Cut helper.
             story_daycare_home(rt, label);
             env.log(
-                label + ": " + rt.dc_baby + " hatched and lies in a box; the party has the team and " +
+                label + ": " + rt.dc_baby + " hatched and lies in a box; the party has the team" +
+                (rt.dc_parents[0].empty() && rt.dc_parents[1].empty() ? std::string(" again.") : " and " +
                 rt.dc_parents[0] + (rt.dc_parents[0].empty() || rt.dc_parents[1].empty() ? "" : " and ") +
                 rt.dc_parents[1] + " (" +
-                (rt.dc_parents[0].empty() || rt.dc_parents[1].empty() ? "a parent" : "the parents") + ").",
+                (rt.dc_parents[0].empty() || rt.dc_parents[1].empty() ? "a parent" : "the parents") + ")."),
                 COLOR_BLUE
             );
             //  The parents that are still in the party are not of the team.
@@ -3069,7 +3215,7 @@ void AutoStory::run_segment(
         case StepType::STOP:
             throw UserSetupError(env.console, std::string(step.text) + " (" + label + ")");
         case StepType::FIELD_MOVE:
-            story_field_move(rt, step.p0, step.text, step.dir, label);
+            story_field_move(rt, team_slot(rt, step.p0), step.text, step.dir, label);
             break;
         case StepType::ROAM:
             story_roam(rt, script, step);
@@ -3238,10 +3384,10 @@ void AutoStory::run_segment(
             break;
         }
         case StepType::FLY:
-            story_fly(rt, step.p1, step.p0, label);
+            story_fly(rt, team_slot(rt, step.p1), step.p0, label);
             break;
         case StepType::SKIP_IF_FLY:
-            if (story_knows_fly(rt, step.p1)){
+            if (story_knows_fly(rt, team_slot(rt, step.p1))){
                 env.log("FLY known: the next " + std::to_string(step.p0) + " steps (getting HM02) are skipped.", COLOR_BLUE);
                 i += (size_t)std::max(0, (int)step.p0);
             }
@@ -3787,9 +3933,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         size_t train_first = (size_t)-1;
         size_t train_last = (size_t)-1;
         AutoStoryBoxes::BoxCensus census;
-        //  (A team of six has no place for one of them: no_sixth_place().)
-        const bool trains = story_last_level_block(script, train_first, train_last) && boxes_segment < train_first &&
-            team_for(starter).size() < 6;
+        const bool trains = story_last_level_block(script, train_first, train_last) && boxes_segment < train_first;
         const bool list = trains && read_boxes_file(census);
         if (trains && !list && !census.pokemon.empty()){
             //  The last reading did not come round to the box it began with
@@ -4549,6 +4693,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         rt.out_box = -1;
         rt.out_cell = -1;
+        rt.out_stands_in = 0;
         rt.out_extra.clear();
         rt.out_give.clear();
         rt.out_now.clear();
@@ -4572,6 +4717,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.dc_member_for.clear();
         rt.dc_member_box = -1;
         rt.dc_member_cell = -1;
+        rt.dc_helper.clear();
+        rt.dc_helper_for.clear();
+        rt.dc_helper_box = -1;
+        rt.dc_helper_cell = -1;
         rt.daycare_waits = false;
         rt.money_seen = rt.money_seen_at_save;
         if (rt.friend_known){
@@ -4586,6 +4735,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.party_order_final = rt.party_order_final_at_save;
         rt.party_looks_left = rt.party_looks_left_at_save;
         rt.party_count_seen = 0;
+        set_helper_last(rt, rt.helper_last_at_save);
+        rt.helper_known = rt.helper_known_at_save;
         //  A team member may have been training in front.
         story_training_over(rt);
         rt.memory.no_heal_items = false;
@@ -6264,8 +6415,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 : " The POKeDEX table still wants " + std::to_string(missing_count) +
                     " species: " + missing + "." +
                     (missing_no_room.empty() ? std::string() :
-                        " Not with this starter, as they need a free place in the party (an egg, a trade) and its "
-                        "team takes it: " + missing_no_room + ".")) +
+                        " Not in this run, as they need a free place in the party (an egg, a trade) and the Cut helper "
+                        "could not go behind the team: " + missing_no_room + ".")) +
             (to_evolve_count == 0 ? std::string() :
                 " " + std::to_string(to_evolve_count) + " more only come by evolving one that was caught: " + to_evolve + "."),
             COLOR_BLUE

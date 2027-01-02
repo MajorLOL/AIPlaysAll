@@ -444,9 +444,11 @@ int story_stones(StoryRuntime& rt, const std::string& label, const std::function
 //  back with StoryRuntime::out_made_before set. story_box_in():
 //  what the sixth place holds now (StoryRuntime::out_now) goes into that
 //  cell, the party's own sixth one comes back. The game must not be saved
-//  between the two.
+//  between the two. "cuts": there is a small tree on the way. SQUIRTLE's Cut
+//  helper, the party's sixth one, comes along then, and a member of the team
+//  waits in the cell (PokemonFRLG_AutoStoryCutHelper.h).
 bool story_box_out(
-    StoryRuntime& rt, const std::string& label, const std::string& give, const std::string& trade_get
+    StoryRuntime& rt, const std::string& label, const std::string& give, const std::string& trade_get, bool cuts
 );
 void story_box_in(StoryRuntime& rt, const std::string& label);
 
@@ -475,7 +477,8 @@ void story_egg_back(StoryRuntime& rt, const std::string& label);
 //  place, the team and the baby) goes into an empty cell of the boxes.
 //  story_daycare_home(): after the trip, in front of the same PC: the member
 //  that waited comes back into its place of the party, the parent goes back
-//  into its cell. An error (the game is then reset) when it is not there.
+//  into its cell. So does SQUIRTLE's Cut helper, for the small trees of the
+//  segments after it. An error (the game is then reset) when one is not there.
 AutoStoryBoxes::DaycareRoom story_daycare_room(const StoryRuntime& rt);
 bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::string& baby, int hatch_steps);
 void story_daycare_store(StoryRuntime& rt, const std::string& label);

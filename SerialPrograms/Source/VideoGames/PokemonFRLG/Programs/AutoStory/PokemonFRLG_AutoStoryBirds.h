@@ -44,13 +44,14 @@ constexpr const char* STORY_BIRDS_SEGMENT = "C7_06_EARLY_BIRDS";
 
 //  The party places (1 to 6) the birds take when they are caught there; 0: it
 //  goes to the PC. Squirtle's team has one place left (ODDISH's line is in it as
-//  the Cut helper): ZAPDOS.
+//  the Cut helper): ZAPDOS. "helper_last": that one is behind the team now
+//  (PokemonFRLG_AutoStoryCutHelper.h), and ZAPDOS one place further to the front.
 struct StoryBirdPlaces{
     int zapdos = 0;
     int articuno = 0;
 };
-inline StoryBirdPlaces story_bird_places(const std::string& starter){
-    return starter == "SQUIRTLE" ? StoryBirdPlaces{6, 0} : StoryBirdPlaces{5, 6};
+inline StoryBirdPlaces story_bird_places(const std::string& starter, bool helper_last = false){
+    return starter == "SQUIRTLE" ? StoryBirdPlaces{helper_last ? 5 : 6, 0} : StoryBirdPlaces{5, 6};
 }
 
 //  Is the segment that catches them this one, or still ahead?
@@ -161,11 +162,12 @@ inline bool story_birds_change(const StoryStep& step){
 //  some 25 levels above the others: it counts for more, so that they only come
 //  in where it is weak. Venusaur attacks with EARTHQUAKE too then.
 //  "sixth_away": another Pokemon is in the sixth place (a round for experience).
+//  "helper_last": as for story_bird_places().
 inline std::vector<StoryTeamMember> story_birds_team(
-    std::vector<StoryTeamMember> team, const std::string& starter, bool sixth_away = false
+    std::vector<StoryTeamMember> team, const std::string& starter, bool sixth_away = false, bool helper_last = false
 ){
     using Type = AutoStoryDex::Type;
-    const StoryBirdPlaces places = story_bird_places(starter);
+    const StoryBirdPlaces places = story_bird_places(starter, helper_last);
     if (team.empty()){
         return team;
     }

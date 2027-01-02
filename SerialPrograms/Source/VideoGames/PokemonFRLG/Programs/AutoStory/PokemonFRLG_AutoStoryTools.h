@@ -364,6 +364,9 @@ struct StoryRuntime{
     int out_cell = -1;
     std::string out_extra;
     std::string out_give;
+    //  Not the party's own sixth one waits in the cell, but the team's member of
+    //  this party place, and the Cut helper is in its place (0: the sixth one waits).
+    int out_stands_in = 0;
     std::string out_now;
     //  Evolving by level (build 43): the same, but across saves (the
     //  training heals at a nurse, which saves). What it evolves into and the
@@ -450,6 +453,12 @@ struct StoryRuntime{
     std::string dc_member_for;
     int dc_member_box = -1;
     int dc_member_cell = -1;
+    //  SQUIRTLE's Cut helper, the party's sixth one, comes back after the trip as
+    //  well: what it is ("": nobody), the parent whose cell it waits in, and the cell.
+    std::string dc_helper;
+    std::string dc_helper_for;
+    int dc_helper_box = -1;
+    int dc_helper_cell = -1;
     //  What the woman will ask for the two, at most (AutoStoryBoxes::daycare_fee()).
     int dc_fee = 0;
     //  Evolution stones (build 35), by their names in the POKeDEX table
@@ -561,6 +570,19 @@ struct StoryRuntime{
     int party_looks_left_at_save = PARTY_LOOKS;
     bool party_team_joins = false;
     int party_count_seen = 0;
+    //  SQUIRTLE's Cut helper (PokemonFRLG_AutoStoryCutHelper.h). "helper_last": it
+    //  is behind the team, in the party's sixth place, and "team" and "whole_team"
+    //  are without it ("cut_helper" holds it then). "helper_known": the party was
+    //  looked at for that. Both as the last save has them, too. "helper_stays": the
+    //  party is not as the story left it (or the places could not be changed
+    //  twice): the team of six stays, and the boxes have no room in this run.
+    bool helper_last = false;
+    bool helper_last_at_save = false;
+    bool helper_known = false;
+    bool helper_known_at_save = false;
+    bool helper_stays = false;
+    int helper_tries = 0;
+    std::vector<StoryTeamMember> cut_helper;
 
     //  Save the game after every heal at a Pokemon Center.
     bool save_after_heal = true;

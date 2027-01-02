@@ -323,6 +323,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"nibble", "no pican"},
     {"not even", "no pican"},
     {"got away", "se escapo|se ha escapado"},
+    {"away safely", "escapaste sin|sin problemas"},
     {"fishing rod", "para pescar|todo tipo de aguas"},
     {"body of water", "todo tipo de aguas|para pescar"},
     {"to fish for", "pesca pok|para pescar"},

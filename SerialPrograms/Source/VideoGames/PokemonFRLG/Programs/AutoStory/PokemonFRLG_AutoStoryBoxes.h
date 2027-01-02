@@ -1359,7 +1359,9 @@ inline std::string friend_targets_text(const std::vector<LevelTarget>& targets){
 //  parent came out of. (20 to 23 December 2026: every one of the Day Care's
 //  segments stopped at the PC with "party slot 5 is ZAPDOS, one of the team":
 //  23 minutes in each run, and never an egg.) SQUIRTLE's has LAPRAS in the
-//  fifth, which the trip needs for SURF: no room.
+//  fifth, which the trip needs for SURF: no room as the story caught it. In the
+//  collection its Cut helper is behind the team, and the team is as BULBASAUR's
+//  (PokemonFRLG_AutoStoryCutHelper.h).
 struct DaycareRoom{
     bool fits = false;
     int waits = 0;      //  The party slot of the member that waits in the PC (0: nobody does).

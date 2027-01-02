@@ -47,6 +47,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Box/PokemonFRLG_BoxSelectionModeDetector.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "PokemonFRLG_AutoStoryBirds.h"
+#include "PokemonFRLG_AutoStoryCutHelper.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryBoxes.h"
@@ -1268,8 +1269,33 @@ int story_stones(StoryRuntime& rt, const std::string& label, const std::function
 
 //  ---- A Pokemon of a box into the party for a while (build 36) -------------
 
+//  The member of the team that waited in the box is the party's sixth one again:
+//  it changes places with the Cut helper.
+static void story_stands_in_over(StoryRuntime& rt, const std::string& label){
+    const int place = rt.out_stands_in;
+    if (place <= 0){
+        return;
+    }
+    story_swap_party(rt, place, 6);
+    std::string there;
+    story_read_slot(rt, place, &there);
+    if (rt.team[(size_t)place - 1].line.count(there) == 0){
+        fail(
+            rt,
+            label + ": party slot " + std::to_string(place) + " is " + (there.empty() ? "not read" : upper(there)) +
+            ", not the member of the team that waited in the box. Nothing is saved: the game is reset."
+        );
+    }
+    rt.console.log(
+        label + ": " + upper(there) + " is in party slot " + std::to_string(place) + " again, and the one that knows "
+        "CUT is the sixth.",
+        COLOR_BLUE
+    );
+    rt.out_stands_in = 0;
+}
+
 bool story_box_out(
-    StoryRuntime& rt, const std::string& label, const std::string& give, const std::string& trade_get
+    StoryRuntime& rt, const std::string& label, const std::string& give, const std::string& trade_get, bool cuts
 ){
     ConsoleHandle& console = rt.console;
     rt.out_made_before = false;
@@ -1277,6 +1303,7 @@ bool story_box_out(
     rt.out_watch.clear();
     rt.out_box = -1;
     rt.out_cell = -1;
+    rt.out_stands_in = 0;
     rt.out_extra.clear();
     rt.out_give.clear();
     rt.out_now.clear();
@@ -1307,7 +1334,7 @@ bool story_box_out(
     }
     //  The one that makes room: the party's sixth, when it is not of the team.
     std::string extra;
-    const int extra_level = story_read_slot(rt, 6, &extra);
+    int extra_level = story_read_slot(rt, 6, &extra);
     if (extra_level < 0 || extra.empty()){
         console.log(
             label + ": party slot 6 has no Pokemon (or it was not read): with fewer than six in the party, "
@@ -1327,6 +1354,34 @@ bool story_box_out(
     }
     const int box = pick->box;
     const int cell = pick->cell;
+    if (cuts && rt.helper_last){
+        //  The helper is needed on the way: a member of the team waits for it.
+        constexpr int place = STORY_HELPER_STANDS_IN;
+        if (rt.cut_helper.empty() || rt.cut_helper.front().line.count(extra) == 0){
+            console.log(
+                label + ": there is a small tree on the way, and party slot 6 is " + upper(extra) +
+                ", not the one that knows CUT: nothing is taken out.",
+                COLOR_ORANGE
+            );
+            return false;
+        }
+        const std::string helper = extra;
+        story_swap_party(rt, place, 6);
+        rt.out_stands_in = place;
+        extra_level = story_read_slot(rt, 6, &extra);
+        if (extra_level < 0 || rt.team[(size_t)place - 1].line.count(extra) == 0){
+            fail(
+                rt,
+                label + ": party slot 6 is " + (extra.empty() ? std::string("not read") : upper(extra)) +
+                " after the change with party slot " + std::to_string(place) + ". Nothing is saved: the game is reset."
+            );
+        }
+        console.log(
+            label + ": there is a small tree on the way: " + upper(helper) + " comes along in party slot " +
+            std::to_string(place) + ", and " + upper(extra) + " waits in the box for it.",
+            COLOR_BLUE
+        );
+    }
     console.log(
         label + ": " + upper(give) + " (" + cell_text(box, cell) + ") comes into the party; " + upper(extra) +
         " waits in its cell (experimental).",
@@ -1359,6 +1414,7 @@ bool story_box_out(
             COLOR_BLUE
         );
         story_note(rt, "Got " + trade_get, COLOR_GREEN);
+        story_stands_in_over(rt, label);
         return false;
     }
     rt.out_box = box;
@@ -1384,6 +1440,7 @@ void story_box_in(StoryRuntime& rt, const std::string& label){
         upper(rt.out_extra) + " is back in the party.",
         COLOR_BLUE
     );
+    story_stands_in_over(rt, label);
     rt.out_box = -1;
     rt.out_cell = -1;
     rt.out_extra.clear();
@@ -1554,8 +1611,9 @@ std::vector<std::string> daycare_family(const std::string& baby){
 }
 
 AutoStoryBoxes::DaycareRoom story_daycare_room(const StoryRuntime& rt){
+    //  (SQUIRTLE's Cut helper is behind the team by then, place_cut_helper().)
     std::vector<bool> fights;
-    for (const StoryTeamMember& member : rt.team){
+    for (const StoryTeamMember& member : rt.helper_stays ? rt.team : story_team_without_helper(rt.team)){
         fights.push_back(member.fights);
     }
     return daycare_room(fights);
@@ -1575,6 +1633,10 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
     rt.dc_member_for.clear();
     rt.dc_member_box = -1;
     rt.dc_member_cell = -1;
+    rt.dc_helper.clear();
+    rt.dc_helper_for.clear();
+    rt.dc_helper_box = -1;
+    rt.dc_helper_cell = -1;
     rt.dc_fee = 0;
     const std::vector<std::string> family = daycare_family(baby);
     if (family.empty()){
@@ -1638,11 +1700,15 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
         //  rounds for experience after this trip want it in its place, as one of
         //  the team. (ARTICUNO's is the sixth: the rounds put another one there.)
         if (rt.early_birds && room.fits && rt.dc_member_slot == 0 && slot[k] == "zapdos" &&
-            k == story_bird_places(rt.starter).zapdos
+            k == story_bird_places(rt.starter, rt.helper_last).zapdos
         ){
             rt.dc_member_slot = k;
             rt.dc_member = slot[k];
         }
+    }
+    //  SQUIRTLE's Cut helper is wanted back after the trip, too.
+    if (rt.helper_last && !rt.cut_helper.empty() && rt.cut_helper.front().line.count(slot[6]) != 0){
+        rt.dc_helper = slot[6];
     }
     //  What the party's fifth and sixth place hold of the parents already
     //  (the parents of the segment before are still there).
@@ -1755,6 +1821,19 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
     if (!have_parent){
         picks.push_back(parent_pick);
     }
+    //  The team's parent is looked at before anything changes places with the
+    //  PC: from here on nothing may be left out any more.
+    std::string name;
+    int team_level = -1;
+    if (team_slot > 0){
+        team_level = story_read_slot(rt, team_slot, &name);
+        if (team_level < 0 || name.empty() || !is_family(name)){
+            return skip(
+                "party slot " + std::to_string(team_slot) + " is " + (name.empty() ? std::string("not read") : upper(name)) +
+                ", not a Pokemon of the line of " + upper(baby)
+            );
+        }
+    }
     for (const BoxPokemon& pick : picks){
         //  The place that is not kept; the sixth, as a box takes the one
         //  that is there (the fifth changes places with it first).
@@ -1783,6 +1862,11 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
                 COLOR_BLUE
             );
         }
+        if (!rt.dc_helper.empty() && rt.dc_helper_for.empty() && slot[6] == rt.dc_helper){
+            rt.dc_helper_for = pick.slug;
+            rt.dc_helper_box = pick.box;
+            rt.dc_helper_cell = pick.cell;
+        }
         slot[6] = pick.slug;
         level[6] = pick.level;
         keep[6] = true;
@@ -1792,14 +1876,6 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
         //  member: both parents are the party's fifth and sixth then (the
         //  woman is given those two).
         const int other = slot[5] == "ditto" ? 6 : 5;
-        std::string name;
-        const int team_level = story_read_slot(rt, team_slot, &name);
-        if (team_level < 0 || name.empty() || !is_family(name)){
-            return skip(
-                "party slot " + std::to_string(team_slot) + " is " + (name.empty() ? std::string("not read") : upper(name)) +
-                ", not a Pokemon of the line of " + upper(baby)
-            );
-        }
         console.log(
             label + ": " + upper(name) + " (party slot " + std::to_string(team_slot) + ", the team's) is the "
             "parent of " + upper(baby) + ": it changes places with " + upper(slot[other]) + " (party slot " +
@@ -1882,8 +1958,39 @@ void story_daycare_store(StoryRuntime& rt, const std::string& label){
     );
 }
 
+//  SQUIRTLE's Cut helper comes back for the parent whose cell it waits in.
+static void daycare_helper_home(StoryRuntime& rt, const std::string& label){
+    if (rt.dc_helper_for.empty()){
+        return;
+    }
+    std::string there;
+    const int level = story_read_slot(rt, 6, &there);
+    if (there != rt.dc_helper_for){
+        fail(
+            rt,
+            label + ": party slot 6 is " + (there.empty() ? "not read" : upper(there)) + ", not the parent " +
+            upper(rt.dc_helper_for) + " that " + upper(rt.dc_helper) + " comes back for. The game is reset."
+        );
+    }
+    rt.console.log(
+        label + ": " + upper(rt.dc_helper) + ", for the small trees, comes back into the party out of " +
+        cell_text(rt.dc_helper_box, rt.dc_helper_cell) + "; " + upper(there) + " goes back there (experimental).",
+        COLOR_BLUE
+    );
+    const int back = box_swap(rt, label, rt.dc_helper_box, rt.dc_helper_cell, rt.dc_helper, there);
+    rt.boxes.put(rt.dc_helper_box, rt.dc_helper_cell, there, back > 0 ? back : level);
+    for (std::string& parent : rt.dc_parents){
+        if (parent == there){
+            parent.clear();
+        }
+    }
+    rt.dc_helper.clear();
+    rt.dc_helper_for.clear();
+}
+
 void story_daycare_home(StoryRuntime& rt, const std::string& label){
     if (rt.dc_member_slot <= 0){
+        daycare_helper_home(rt, label);
         return;     //  The party's fifth and sixth place are nobody's of the team.
     }
     const int home = rt.dc_member_slot;
@@ -1949,6 +2056,7 @@ void story_daycare_home(StoryRuntime& rt, const std::string& label){
     }
     rt.dc_member_slot = 0;
     rt.dc_member.clear();
+    daycare_helper_home(rt, label);
 }
 
 
