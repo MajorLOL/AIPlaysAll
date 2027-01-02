@@ -12,6 +12,7 @@
 #include <cmath>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -32,7 +33,6 @@
 #include "Common/PABotBase2/ReliableConnectionLayer/PABotBase2CC_ReliableStreamConnection.h"
 #include "Common/SerialPABotBase/SerialPABotBase_Protocol_IDs.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
-#include "CommonFramework/StaticGlobals.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "Controllers/ControllerSession.h"
 #include "Controllers/PABotBase2/PABotBase2_Connection.h"
@@ -40,6 +40,7 @@
 #include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
 #include "Controllers/RumbleListener.h"
 #include "Controllers/SerialPort/SerialPABotBase.h"
+#include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_Joycon.h"
 #include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_ProController.h"
 #include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_ProController.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
@@ -141,6 +142,13 @@ public:
         return count;
     }
 
+    //  The last message with this opcode, with its header. Empty: none.
+    std::string last(uint8_t opcode) const{
+        std::lock_guard<Mutex> lg(m_lock);
+        auto iter = m_last.find(opcode);
+        return iter == m_last.end() ? "" : iter->second;
+    }
+
 
 public:
     virtual void reliable_send_all_or_nothing(
@@ -169,6 +177,7 @@ private:
         {
             std::lock_guard<Mutex> lg(m_lock);
             m_sent.emplace_back(header.opcode);
+            m_last[header.opcode] = std::string((const char*)data, bytes);
             if (header.opcode == PABB2_MESSAGE_OPCODE_REQUEST_STATUS){
                 m_say.emplace_back(status_answer(header.id));
             }else if (header.opcode == PABB2_MESSAGE_REQ_NS1_OEM_CONTROLLER_READ_SPI){
@@ -179,7 +188,9 @@ private:
                 ));
             }else if (
                 header.opcode == PABB2_MESSAGE_CMD_NS1_OEM_CONTROLLER_BUTTONS ||
-                header.opcode == PABB2_MESSAGE_CMD_NS1_OEM_CONTROLLER_FULL_STATE
+                header.opcode == PABB2_MESSAGE_CMD_NS1_OEM_CONTROLLER_FULL_STATE ||
+                header.opcode == PABB2_MESSAGE_CMD_NS2_OEM_CONTROLLER_BUTTONS_0X07 ||
+                header.opcode == PABB2_MESSAGE_CMD_NS2_OEM_CONTROLLER_BUTTONS_0X08
             ){
                 m_commands++;
                 if (m_player_after && m_commands >= *m_player_after){
@@ -238,6 +249,7 @@ private:
     size_t m_commands = 0;
     std::deque<std::string> m_say;
     std::vector<uint8_t> m_sent;
+    std::map<uint8_t, std::string> m_last;
     std::atomic<bool> m_confirms{true};
     std::thread m_thread;
 };
@@ -614,6 +626,14 @@ public:
         if (!error.empty()){
             return "Rejected (NS2): " + error;
         }
+        error = check_error_line<NintendoSwitch2::PABotBase2_RightJoycon>(
+            logger, scope,
+            ControllerType::NintendoSwitch2_WirelessRightJoycon, PABB_CID_NintendoSwitch2_WirelessRightJoycon,
+            rejected, rejected_text
+        );
+        if (!error.empty()){
+            return "Rejected (Joy-Con 2): " + error;
+        }
         return true;
     }
 };
@@ -795,11 +815,9 @@ public:
             PABB_CID_NintendoSwitch_WirelessRightJoycon,
             PABB_CID_NintendoSwitch2_WiredController,
             PABB_CID_NintendoSwitch2_WiredProController,
-            PABB_CID_NintendoSwitch2_WirelessProController,
-        };
-        const uint32_t NOT_MADE[] = {
             PABB_CID_NintendoSwitch2_WiredLeftJoycon,
             PABB_CID_NintendoSwitch2_WiredRightJoycon,
+            PABB_CID_NintendoSwitch2_WirelessProController,
             PABB_CID_NintendoSwitch2_WirelessLeftJoycon,
             PABB_CID_NintendoSwitch2_WirelessRightJoycon,
         };
@@ -817,16 +835,154 @@ public:
                 return "Offered, but it cannot be made: 0x" + tostr_hex(id);
             }
         }
-        for (uint32_t id : NOT_MADE){
-            const ControllerType type = SerialPABotBase::id_to_controller_type(id);
-            const bool shown = !ControllerSession::filter_controllers_for_display({type}).empty();
-            if (SerialPABotBase::controller_is_valid(id) != STATIC_GLOBALS.DEVELOPER_MODE ||
-                shown != STATIC_GLOBALS.DEVELOPER_MODE
-            ){
-                return "Offered without developer mode, but it cannot be made: 0x" + tostr_hex(id);
+        return true;
+    }
+};
+
+
+
+//  The Joy-Cons of the Switch 2: what a program gets, and the bytes that leave
+//  for each button and the stick.
+class Test_Joycon2 : public UnitTest{
+public:
+    Test_Joycon2()
+        : UnitTest("PABotBase2: the Joy-Cons of the Switch 2")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        for (bool wired : {false, true}){
+            std::string error = check<NintendoSwitch::LeftJoycon, NintendoSwitch::RightJoycon>(
+                logger, scope,
+                wired ? ControllerType::NintendoSwitch2_WiredLeftJoycon : ControllerType::NintendoSwitch2_WirelessLeftJoycon,
+                PABB2_MESSAGE_CMD_NS2_OEM_CONTROLLER_BUTTONS_0X07,
+                {
+                    {NintendoSwitch::BUTTON_DOWN,       0x0001},
+                    {NintendoSwitch::BUTTON_RIGHT,      0x0002},
+                    {NintendoSwitch::BUTTON_LEFT,       0x0004},
+                    {NintendoSwitch::BUTTON_UP,         0x0008},
+                    {NintendoSwitch::BUTTON_L,          0x0010},
+                    {NintendoSwitch::BUTTON_ZL,         0x0020},
+                    {NintendoSwitch::BUTTON_MINUS,      0x0040},
+                    {NintendoSwitch::BUTTON_LCLICK,     0x0080},
+                    {NintendoSwitch::BUTTON_CAPTURE,    0x0100},
+                    {NintendoSwitch::BUTTON_LEFT_SR,    0x4000},
+                    {NintendoSwitch::BUTTON_LEFT_SL,    0x8000},
+                }
+            );
+            if (!error.empty()){
+                return "Left: " + error;
+            }
+            error = check<NintendoSwitch::RightJoycon, NintendoSwitch::LeftJoycon>(
+                logger, scope,
+                wired ? ControllerType::NintendoSwitch2_WiredRightJoycon : ControllerType::NintendoSwitch2_WirelessRightJoycon,
+                PABB2_MESSAGE_CMD_NS2_OEM_CONTROLLER_BUTTONS_0X08,
+                {
+                    {NintendoSwitch::BUTTON_B,          0x0001},
+                    {NintendoSwitch::BUTTON_A,          0x0002},
+                    {NintendoSwitch::BUTTON_Y,          0x0004},
+                    {NintendoSwitch::BUTTON_X,          0x0008},
+                    {NintendoSwitch::BUTTON_R,          0x0010},
+                    {NintendoSwitch::BUTTON_ZR,         0x0020},
+                    {NintendoSwitch::BUTTON_PLUS,       0x0040},
+                    {NintendoSwitch::BUTTON_RCLICK,     0x0080},
+                    {NintendoSwitch::BUTTON_HOME,       0x0100},
+                    {NintendoSwitch::BUTTON_C,          0x1000},
+                    {NintendoSwitch::BUTTON_RIGHT_SR,   0x4000},
+                    {NintendoSwitch::BUTTON_RIGHT_SL,   0x8000},
+                }
+            );
+            if (!error.empty()){
+                return "Right: " + error;
             }
         }
         return true;
+    }
+
+private:
+    template <typename Side, typename OtherSide>
+    static std::string check(
+        Logger& logger, CancellableScope& scope,
+        ControllerType type, uint8_t opcode,
+        const std::vector<std::pair<NintendoSwitch::Button, uint16_t>>& buttons
+    ){
+        using namespace std::chrono_literals;
+
+        FakeBoard board;
+        FakeConnection connection(logger, board, type);
+        const SerialPABotBase::SerialPABotBase2_Descriptor descriptor("Fake board");
+        const std::unique_ptr<AbstractController> made = descriptor.make_controller(logger, connection, type);
+
+        //  The programs ask for the one side (Pokemon Let's Go) or for any.
+        Side* controller = dynamic_cast<Side*>(made.get());
+        if (controller == nullptr || dynamic_cast<NintendoSwitch::JoyconController*>(made.get()) == nullptr){
+            return "It is not the Joy-Con that the programs ask for.";
+        }
+        if (dynamic_cast<OtherSide*>(made.get()) != nullptr){
+            return "It is also the other Joy-Con.";
+        }
+
+        //  The buttons as one number (byte 1 first), the fixed byte, the stick.
+        auto sent = [&]{
+            NintendoSwitch2::OemController_State0x07_Buttons state{};
+            static_assert(sizeof(state) == sizeof(NintendoSwitch2::OemController_State0x08_Buttons));
+            const std::string message = board.last(opcode);
+            if (message.size() == sizeof(Message_Command_NS2_OemController_Buttons0x07)){
+                memcpy(&state, message.data() + message.size() - sizeof(state), sizeof(state));
+            }
+            return state;
+        };
+        auto pressed = [&]{
+            const auto state = sent();
+            return (uint16_t)(state.buttons[0] | (state.buttons[1] << 8));
+        };
+
+        for (const auto& item : buttons){
+            //  No wait behind the press: the last message is the press.
+            controller->issue_buttons(&scope, 50ms, 50ms, 0ms, item.first);
+            controller->wait_for_all(&scope);
+            if (pressed() != item.second){
+                return
+                    NintendoSwitch::button_to_string(item.first) + " is 0x" + tostr_hex(pressed()) +
+                    " instead of 0x" + tostr_hex(item.second);
+            }
+            if (sent().unknown_0x04 != 0x07){
+                return "The fixed byte is 0x" + tostr_hex(sent().unknown_0x04);
+            }
+        }
+
+        //  The stick: two values of 12 bits. Up is more.
+        auto stick = [&](const JoystickPosition& position){
+            controller->issue_joystick(&scope, 50ms, 50ms, 0ms, position);
+            controller->wait_for_all(&scope);
+            const auto state = sent();
+            return std::pair<int, int>(
+                state.stick[0] | ((state.stick[1] & 0x0f) << 8),
+                (state.stick[1] >> 4) | (state.stick[2] << 4)
+            );
+        };
+        auto middle = [](int value){
+            return value >= 2040 && value <= 2056;
+        };
+        const std::pair<int, int> up = stick({0, +1});
+        if (!middle(up.first) || up.second < 3500){
+            return "The stick up is " + std::to_string(up.first) + ", " + std::to_string(up.second);
+        }
+        const std::pair<int, int> left = stick({-1, 0});
+        if (left.first > 600 || !middle(left.second)){
+            return "The stick to the left is " + std::to_string(left.first) + ", " + std::to_string(left.second);
+        }
+        if (pressed() != 0){
+            return "A button with the stick.";
+        }
+        if (board.sent(opcode) == 0 ||
+            board.sent(opcode == PABB2_MESSAGE_CMD_NS2_OEM_CONTROLLER_BUTTONS_0X07
+                ? PABB2_MESSAGE_CMD_NS2_OEM_CONTROLLER_BUTTONS_0X08
+                : PABB2_MESSAGE_CMD_NS2_OEM_CONTROLLER_BUTTONS_0X07
+            ) != 0
+        ){
+            return "It sends the reports of the other side.";
+        }
+        return "";
     }
 };
 
@@ -843,6 +999,7 @@ void add_tests_DeviceHandle(UnitTestDatabase& database){
     database.add<Test_RequirePlayer_NotTaken>();
     database.add<Test_OemController_Rumble>();
     database.add<Test_OfferedControllers>();
+    database.add<Test_Joycon2>();
 }
 
 

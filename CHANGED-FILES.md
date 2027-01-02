@@ -1226,6 +1226,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`
 
+## The Joy-Cons of the Switch 2 (1 January 2027)
+
+- Pokémon Automation's #2316, #2320, #2328, #2329 and #2332: A `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_Joycon.h`, M `NintendoSwitch_PABotBase2_Joycon.h` there, `SerialPrograms/Source/NintendoSwitch/Controllers/Joycon/NintendoSwitch_Joycon.h`, `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Descriptor.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`, `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp`
+
 ## A virtual controller on this computer, instead of a board (23 December 2026)
 
 - M `Common/Cpp/Sockets/ClientSocket_POSIX.cpp`, `ClientSocket_WinSocket.cpp` (small packets go out at once)
@@ -1313,6 +1318,13 @@ Not counted in the table above.
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
 - M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026; `get_status` with the story, the badges, the resets and what failed, 28 December 2026)
+
+## An AI agent starts and stops the program (1 January 2027)
+
+- M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`start_program` presses Start in the window first, `get_status` names the picked program)
+- M `SerialPrograms/Source/Integrations/ProgramTracker.cpp`, `ProgramTracker.h` (#2235 and #2263 on this fork's tracker; no buttons from outside while AI Plays runs)
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the window for `AIPlaysAll_PaMcpServer`)
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp` (the text of `MCP_SERVER`)
 
 ## An own JPEG encoder (23 December 2026)
 
