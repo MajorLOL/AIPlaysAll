@@ -6615,6 +6615,31 @@ int check_money_trip(Logger& logger){
         "a run that starts at the end goes round once; not when short of money or balls, not for ever"
     );
 
+    //  The end of the route, and Pokemon in the boxes that still evolve by a
+    //  level: train on?
+    check(
+        //  1 January 2027: started again behind the segments that train.
+        story_end_training(12, true, false, 0, false, false) == StoryEndTraining::ROUND &&
+        //  A round of the Elite Four was lost: at Victory Road, also the
+        //  ones with a lot of experience to go.
+        story_end_training(5, true, true, 0, false, false) == StoryEndTraining::SLOW &&
+        //  Nothing left, or six of the team in the party.
+        story_end_training(0, true, false, 0, false, false) == StoryEndTraining::NONE &&
+        story_end_training(0, true, true, 1, true, true) == StoryEndTraining::NONE &&
+        story_end_training(12, false, false, 0, false, false) == StoryEndTraining::NONE,
+        "what still evolves by a level at the end of the route is trained, also in a run that started behind its segments"
+    );
+    check(
+        //  Once more after one that brought a species, slowly after one that
+        //  did not, and no more when that brings nothing either.
+        story_end_training(2, true, false, 1, false, true) == StoryEndTraining::ROUND &&
+        story_end_training(2, true, false, 1, false, false) == StoryEndTraining::SLOW &&
+        story_end_training(2, true, false, STORY_MOST_END_PASSES, false, true) == StoryEndTraining::SLOW &&
+        story_end_training(2, true, true, 1, true, true) == StoryEndTraining::SLOW &&
+        story_end_training(2, true, true, 1, true, false) == StoryEndTraining::NONE,
+        "the trainings at the end go on as long as they bring a species"
+    );
+
     //  The story's data: the walk of each REMATCH step (100 steps or more
     //  for the VS SEEKER, back to where it starts, facing the trainer), and
     //  the steps a Safari Game not joined skips (the game itself: one DEX

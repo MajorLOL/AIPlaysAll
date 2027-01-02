@@ -3754,6 +3754,30 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             story_played = false;
         }
     }
+    //  Nothing of that kind, but a Pokemon in the PC's boxes still evolves by a
+    //  level into a species the table does not have (an earlier run was stopped
+    //  behind the segments that train them): on from the first of those.
+    if (story_played && start_is_save && !new_game){
+        size_t train_first = (size_t)-1;
+        size_t train_last = (size_t)-1;
+        AutoStoryBoxes::BoxCensus census;
+        if (story_last_level_block(script, train_first, train_last) && read_boxes_file(census)){
+            const std::vector<AutoStoryBoxes::LevelTarget> targets =
+                AutoStoryBoxes::level_targets(AutoStoryBoxes::evolve_plan(story_evolve_table(COLLECTION), census));
+            if (!targets.empty()){
+                env.log(
+                    "The game was saved at the end of the story's last segment, but " + std::to_string(targets.size()) +
+                    " of the PC's boxes can still evolve by a level into a species the POKeDEX table does not have: " +
+                    AutoStoryBoxes::level_targets_text(targets) + ". Starting with the first segment that trains one, " +
+                    script.segments[train_first].id + " (it starts with FLY, from where the game was saved).",
+                    COLOR_BLUE
+                );
+                start_segment = train_first;
+                start_step = 0;
+                story_played = false;
+            }
+        }
+    }
     if (story_played){
         throw UserSetupError(
             env.console,
@@ -4716,11 +4740,13 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     size_t collect_first = (size_t)-1;
     size_t collect_last = (size_t)-1;
     std::set<std::string> collect_species;
-    //  The trainings at the end of a run that lost a round of the Elite Four
-    //  for experience (StoryRuntime::heavy_training).
+    //  The trainings at the end of the route (story_end_training(),
+    //  StoryRuntime::heavy_training).
     size_t heavy_first = (size_t)-1;
     size_t heavy_last = (size_t)-1;
     const bool heavy_block = story_last_level_block(script, heavy_first, heavy_last);
+    int end_passes = 0;
+    size_t end_registered = 0;
     //  The money trip of chapter 20 (the VS SEEKER, prize money, POKe
     //  BALLs): once in the order of the story, before the first town; and
     //  again from the end of a town's segment when a Safari Game was
@@ -4755,6 +4781,56 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
     int collect_rounds = 1;
+    //  The end of the route: is there a Pokemon in the PC's boxes that still
+    //  evolves by a level into a species the table does not have? Then on from
+    //  the first segment that trains one. (The run of 23 December 2026 lost a
+    //  round of the Elite Four for experience and ended with DRAGONAIR,
+    //  RHYHORN, SLUGMA, GRIMER and LARVITAR in the boxes and hours of the
+    //  night to go; the one of 1 January 2027 was started again behind those
+    //  segments and never came by them.) Victory Road is slow for the ones with
+    //  a lot of experience to go, some 20000 points an hour, but nothing else
+    //  is left to do. False: the run ends.
+    auto train_at_the_end = [&]{
+        if (!heavy_block || heavy_last >= collect_last || rt.collection == nullptr ||
+            !boxes_list_known(env, rt, "The end of the route")
+        ){
+            return false;
+        }
+        const std::vector<AutoStoryBoxes::LevelTarget> left = story_all_level_targets(rt);
+        size_t registered, total, to_catch;
+        COLLECTION.counts_summary(registered, total, to_catch);
+        const bool rounds_out = rt.places.place_out(story_exp_rounds_place());
+        const StoryEndTraining next = story_end_training(
+            left.size(), !no_sixth_place(rt, script, script.segments[heavy_first]), rounds_out,
+            end_passes, rt.heavy_training, registered > end_registered
+        );
+        if (next == StoryEndTraining::NONE){
+            return false;
+        }
+        end_registered = registered;
+        if (next == StoryEndTraining::ROUND){
+            end_passes++;
+        }else{
+            rt.heavy_training = true;
+        }
+        env.log(
+            "The route is through, and " + std::to_string(left.size()) + " of the PC's boxes can still evolve by a level "
+            "into a species the POKeDEX table does not have: " + AutoStoryBoxes::level_targets_text(left) + ". " +
+            (next == StoryEndTraining::ROUND
+                ? "They are trained now"
+                : std::string(rounds_out ? "The rounds of the Elite Four for experience are left out (one was lost): " :
+                    "The rounds of the Elite Four did not bring them: ") +
+                    "they are trained at Victory Road now, hours for the ones with the most to go") +
+            ", on from " + script.segments[heavy_first].id + ". The program can be stopped at any time: the game is "
+            "saved at every nurse.",
+            COLOR_BLUE
+        );
+        current_segment = heavy_first;
+        //  (Each of these segments starts with FLY: from any save outdoors.)
+        resume_segment = current_segment;
+        resume_step = 0;
+        return true;
+    };
     //  What the table still wants at the places of the route where it is
     //  looked for: how many catches, and of which species.
     auto left_on_route = [&](std::string& names){
@@ -5304,38 +5380,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         COLOR_BLUE
                     );
                 }
-                //  The run would end here. A round of the Elite Four for
-                //  experience was lost in it, so the ones with the most
-                //  experience to go were trained by nobody: the segments by
-                //  level leave them to the rounds, and those are left out. (The
-                //  run of 23 December 2026 ended with DRAGONAIR, RHYHORN,
-                //  SLUGMA, GRIMER and LARVITAR in the boxes and hours of the
-                //  night to go.) Victory Road is slow for them, some 20000
-                //  points an hour, but nothing else is left to do.
-                if (current_segment == collect_last + 1 && heavy_block && heavy_last < collect_last &&
-                    !rt.heavy_training && rt.boxes_known && rt.places.place_out(story_exp_rounds_place())
-                ){
-                    const std::vector<AutoStoryBoxes::LevelTarget> heavy = story_exp_targets(rt);
-                    if (!heavy.empty()){
-                        rt.heavy_training = true;
-                        env.log(
-                            "The route is through, and the rounds of the Elite Four for experience are left out (one was "
-                            "lost). What was left to them is trained at Victory Road now, hours for each: " +
-                            AutoStoryBoxes::exp_targets_text(heavy) + ". On from " +
-                            script.segments[heavy_first].id + ". The program can be stopped at any time: the game is "
-                            "saved at every nurse.",
-                            COLOR_BLUE
-                        );
-                        current_segment = heavy_first;
-                        //  (Each of these segments starts with FLY: from any save outdoors.)
-                        resume_segment = current_segment;
-                        resume_step = 0;
-                    }
+                if (current_segment == collect_last + 1){
+                    train_at_the_end();
                 }
             }
             if (rt.heavy_training && current_segment == heavy_last + 1){
-                env.log("The trainings at the end of the run are through.", COLOR_BLUE);
-                current_segment = collect_last + 1;
+                if (!train_at_the_end()){
+                    env.log("The trainings at the end of the run are through.", COLOR_BLUE);
+                    current_segment = collect_last + 1;
+                }
             }
             //  Nothing but looks since the last save (a segment that is passed
             //  over, its option being off): that save is the start of the next
@@ -6048,6 +6101,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         std::string missing;
         std::string missing_no_room;
         size_t missing_count = 0;
+        //  The ones that only come by evolving: nothing to catch for them.
+        std::string to_evolve;
+        size_t to_evolve_count = 0;
         //  What only segments bring that have no room in the party for it.
         std::set<std::string> no_room;
         std::set<std::string> with_room;
@@ -6068,6 +6124,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     if (no_room.count(info.slug) != 0){
                         missing_no_room += (missing_no_room.empty() ? "" : ", ") + std::string(info.name);
                     }
+                }else if (!rt.collect_shiny && COLLECTION.needed(info.slug) == 0 && COLLECTION.caught(info.slug) == 0 &&
+                    !story_fossil_excluded(info.slug, COLLECTION.fossil())
+                ){
+                    to_evolve += (to_evolve.empty() ? "" : ", ") + std::string(info.name);
+                    to_evolve_count++;
                 }
             }
         }
@@ -6090,12 +6151,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 : std::string("Segments that were done in an earlier run are skipped by the save they were done from, "
                     "so a start from this save ends here again (choose a later end segment to go on).")) +
             (missing_count == 0
-                ? std::string(" The POKeDEX table has everything it wants.")
+                ? std::string(to_evolve_count == 0 ? " The POKeDEX table has everything it wants." :
+                    " The POKeDEX table has everything that is to be caught.")
                 : " The POKeDEX table still wants " + std::to_string(missing_count) +
                     " species: " + missing + "." +
                     (missing_no_room.empty() ? std::string() :
                         " Not with this starter, as they need a free place in the party (an egg, a trade) and its "
-                        "team takes it: " + missing_no_room + ".")),
+                        "team takes it: " + missing_no_room + ".")) +
+            (to_evolve_count == 0 ? std::string() :
+                " " + std::to_string(to_evolve_count) + " more only come by evolving one that was caught: " + to_evolve + "."),
             COLOR_BLUE
         );
     }

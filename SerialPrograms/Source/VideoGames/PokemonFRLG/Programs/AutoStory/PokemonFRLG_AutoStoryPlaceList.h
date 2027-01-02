@@ -130,6 +130,44 @@ inline bool story_another_round(
     return caught || (!visited && !start_round_used);
 }
 
+//  The end of the route, and Pokemon in the PC's boxes that still evolve by a
+//  level into a species the POKeDEX table does not have. Train on?
+//    NONE: no, the run ends.
+//    ROUND: once more from the first segment of the last ones that train by
+//        level, with the rounds of the Elite Four for experience after them.
+//    SLOW: the same segments, and the ones with the most experience to go are
+//        trained there as well (Victory Road, hours for each).
+//  (The run of 1 January 2027 was stopped and started again behind those
+//  segments, and ended with DODUO, SENTRET, WOOPER and nine more in the boxes:
+//  only a run that had lost a round of the Elite Four itself trained on.)
+//    "left": how many can still evolve, without the ones that failed twice
+//        in this run.
+//    "room": the party has a place for one of them.
+//    "rounds_out": the rounds of the Elite Four are left out (one was lost).
+//    "passes": how often this run went back to them at the end (ROUND).
+//    "slow": SLOW is what just ended.
+//    "brought": what just ended brought a species that the table did not have.
+enum class StoryEndTraining{
+    NONE,
+    ROUND,
+    SLOW,
+};
+const int STORY_MOST_END_PASSES = 3;
+inline StoryEndTraining story_end_training(
+    size_t left, bool room, bool rounds_out, int passes, bool slow, bool brought
+){
+    if (left == 0 || !room){
+        return StoryEndTraining::NONE;
+    }
+    if (slow){
+        return brought ? StoryEndTraining::SLOW : StoryEndTraining::NONE;
+    }
+    if (!rounds_out && passes < STORY_MOST_END_PASSES && (passes == 0 || brought)){
+        return StoryEndTraining::ROUND;
+    }
+    return StoryEndTraining::SLOW;
+}
+
 //  A place of the collection is one trip from a nurse and back: its check
 //  ("FishViridian?", "FishViridian_Visit2?"), the way there, the place, the
 //  way back, the nurse, a save. The place a check is for: its label without
