@@ -1,0 +1,50 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "09.12",
+    "title": "Circhester: heal in the Pokémon Center",
+    "metadata": {
+      "notes": "Starts just inside Circhester, where 09.11 saves. The Pokémon Center is straight ahead on the left. Ends at its counter, healed. Guessed: how far its door is.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "to_center",
+        "action": "explore",
+        "why": "Straight on into the town, to the Pokémon Center with the red roof on the left-hand side, and north through its door, to the fade.",
+        "args": {
+          "id": "circhester_center",
+          "hints": [
+              {"toward": 0, "ms": 3000},
+              {"toward": 270, "ms": 1000},
+              {"toward": 0, "until": "wall"}
+          ],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_center",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the Pokémon Center.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter and the nurse in the middle of it: A, yes, until the party is healed and the player can walk again."
+      },
+      {
+        "id": "healed_in_town",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Circhester. The stadium has a counter too, but a name of its own.",
+        "args": {
+          "place": "Circhester"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

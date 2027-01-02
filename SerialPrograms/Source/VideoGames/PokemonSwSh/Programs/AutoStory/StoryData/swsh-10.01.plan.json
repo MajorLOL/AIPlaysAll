@@ -1,0 +1,66 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "10.01",
+    "title": "Circhester: to the stadium",
+    "metadata": {
+      "notes": "Starts at the counter of Circhester's Pokémon Center, where 09.12 saves. Out and north through the town: past the houses, past the boutique, and up the path left of the boutique to the stadium. Hop comes out of there with a League Card. Ends in control in the stadium's lobby. Guessed: the distances, and whether Hop stands outside or in the lobby (both work). The first hint is hardly a step: it only tells the search which way the whole walk goes.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "leave_center",
+        "action": "walk",
+        "why": "South from the counter along the carpet and out of the Pokémon Center's door, to its black fade.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade back to the street, in front of the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_stadium",
+        "action": "explore",
+        "why": "Round the right side of the Pokémon Center and north, past the houses and then past the boutique; from there take the path on its left side up to the stadium, and go through its doors, to the fade. If Hop talks on the way, read on.",
+        "args": {
+          "id": "circhester_to_stadium",
+          "hints": [
+              {"toward": 0, "ms": 100},
+              {"toward": 180, "ms": 600},
+              {"toward": 90, "ms": 1500},
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "ms": 2000},
+              {"toward": 0, "until": "wall"}
+          ],
+          "end": "fade_black",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "settle_lobby",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the stadium's lobby; A through Hop's words if he starts at once.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Circhester Stadium, and not a shop or a house of the town.",
+        "args": {
+          "place": "Circhester Stadium"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

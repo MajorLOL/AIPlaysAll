@@ -1,0 +1,54 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "13.06",
+    "title": "Route 10: the second trainer of the upper slope",
+    "metadata": {
+      "notes": "Starts on the upper slope of Route 10 after its first trainer. On north to the next one: Gentleman Glenn (Darmanitan, Falinks and Grapploct), or the two Interviewers with their double battle when 13.05 already met Glenn. Ends on the slope after that battle.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "This can be the double battle of the Interviewers already: the program presses A for the first move, turn after turn, which works for one and for two Pokémon.",
+        "args": {
+          "style": "press"
+        }
+      },
+      {
+        "id": "route_10_upper_slope_2",
+        "action": "explore",
+        "why": "On north up the slope to the next trainer (Gentleman Glenn, or the two Interviewers behind him), and win the battle.",
+        "args": {
+          "id": "route_10_upper_slope_2",
+          "hints": [
+            {"toward": 0, "until": "wall"},
+            {"toward": 0, "ms": 5000}
+          ],
+          "end": "battle",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "after_trainer",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk after the battle.",
+        "args": {
+          "b_after_a": true,
+          "timeout_ms": 180000
+        }
+      },
+      {
+        "id": "still_on_route_10",
+        "action": "expect_place",
+        "why": "The game says that this is still Route 10.",
+        "args": {
+          "place": "Route 10"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1011,6 +1011,18 @@ UnitTestResult check_plans(CancellableScope&){
         Chapter{7, 1, 9},
         Chapter{7, 10, 10},
         Chapter{8, 1, 4},
+        Chapter{9, 1, 6},
+        Chapter{9, 11, 2},
+        Chapter{10, 1, 9},
+        Chapter{11, 1, 2},
+        Chapter{11, 4, 9},
+        Chapter{12, 1, 10},
+        Chapter{13, 1, 8},
+        //  The training.
+        Chapter{13, 50, 10},
+        Chapter{14, 1, 9},
+        Chapter{15, 1, 7},
+        Chapter{16, 1, 5},
     }){
         for (size_t c = 0; c < chapter.checkpoints; c++){
             expected += std::format("{:02}.{:02} ", chapter.number, chapter.first + c);
@@ -1032,8 +1044,10 @@ UnitTestResult check_own_parts(CancellableScope&){
         if (!own_part_after(checkpoint.id).empty()){
             own_parts += checkpoint.id + " ";
         }
-        const bool badge = checkpoint.steps.back().action == "gym_leader_battle";
-        if (badge != !badge_of(checkpoint.id).empty()){
+        const std::string& last = checkpoint.steps.back().action;
+        const bool badge = !badge_of(checkpoint.id).empty();
+        //  Piers has no pitch in the north: the way to him ends in his battle.
+        if (badge != (last == "gym_leader_battle") && !(badge && last == "expect_new_goal")){
             return checkpoint.id + ": its badge is wrong";
         }
         if (badge){
@@ -1043,8 +1057,9 @@ UnitTestResult check_own_parts(CancellableScope&){
     if (own_parts != "" || !own_part_after(checkpoints.back().id).empty()){
         return "the parts of the player: " + own_parts;
     }
-    if (badges != "04.11 0 Grass, 05.14 1 Water, 06.14 2 Fire, 07.17 3 Fighting or Ghost, 08.04 4 Fairy, " ||
-        badges_before("00.00") != 0 || badges_before("07.09a") != 3 || badges_before("99.99") != 5
+    if (badges != "04.11 0 Grass, 05.14 1 Water, 06.14 2 Fire, 07.17 3 Fighting or Ghost, 08.04 4 Fairy, "
+        "10.06 5 Rock or Ice, 11.12 6 Dark, 12.08 7 Dragon, " ||
+        badges_before("00.00") != 0 || badges_before("07.09a") != 3 || badges_before("99.99") != 8
     ){
         return "the badges: " + badges;
     }
@@ -1156,6 +1171,8 @@ UnitTestResult check_step_args(CancellableScope&){
         Case{"grass_battles", R"({"enter": [0, 1000], "battles": 3, "max_legs": 40})"},
         Case{"deposit_party", R"({"party_rows": [0, 2, 4]})"},
         Case{"withdraw_party", R"({"box_slots": [[0, 0], [1, 0]], "party_size": 2})"},
+        Case{"train_in_grass", R"({"level": 78, "enter": [90, 2500], "sweep": [90, 270], "max_battles": 25})"},
+        Case{"skip_if_level", R"({"level": 78, "to": "expect_place"})"},
         Case{"fly_taxi", R"({"from": "motostoke_outskirts", "to": "motostoke"})"},
         Case{"press_switch", R"({"heading": 90, "step_ms": 200, "tries": 5})"},
         Case{"spin_cup", R"({"direction": "clockwise", "rounds": 12})"},
@@ -1181,6 +1198,9 @@ UnitTestResult check_step_args(CancellableScope&){
         Case{"deposit_party", R"({"party_rows": [0, 1, 2], "first_column": 4})"},
         Case{"withdraw_party", R"({"box_slots": [[6, 0]], "party_size": 2})"},
         Case{"withdraw_party", R"({"box_slots": [[0, 0], [1, 0]], "party_size": 5})"},
+        Case{"train_in_grass", R"({"level": 101, "enter": [90, 2500], "max_battles": 25})"},
+        Case{"train_in_grass", R"({"level": 78, "enter": [90, 2500]})"},
+        Case{"skip_if_level", R"({"level": 78})"},
         Case{"fly_taxi", R"({"from": "motostoke_outskirts", "to": "the_moon"})"},
         Case{"press_switch", R"({"heading": 90, "step_ms": 0, "tries": 5})"},
         Case{"spin_cup", R"({"direction": "up", "rounds": 12})"},
@@ -1550,10 +1570,14 @@ void add_tests_AutoStory(UnitTestDatabase& database){
 
     add_tests_AutoStoryBattle(database);
     add_tests_AutoStoryBike(database);
+    add_tests_AutoStoryToSpikemuth(database);
+    add_tests_AutoStoryToWyndon(database);
     add_tests_AutoStoryTravel(database);
     add_tests_AutoStoryBoxes(database);
     add_tests_AutoStoryWild(database);
     add_tests_AutoStoryGoal(database);
+    add_tests_AutoStoryLevels(database);
+    add_tests_AutoStoryTraining(database);
     add_tests_AutoStoryGyms(database);
     add_tests_AutoStoryPlaces(database);
     add_tests_AutoStoryJourney(database);

@@ -1,0 +1,85 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "10.02",
+    "title": "Circhester Gym mission: registered, and the first field to its trainer",
+    "metadata": {
+      "notes": "Starts in the lobby of Circhester Stadium, where 10.01 saves. At the desk at the back A signs the player up; the uniform, the Trap Detector and its explanation follow, up to the start of the Gym mission. One checkpoint with the first field, because only the battle there shows that the player was signed up. The floor has holes that nobody can see; they never move. Whoever falls comes back at the last solid platform. The way of the guides, in tiles of the floor: 2 up, 3 right to the rock in the lower right corner, 3 up, 3 left until opposite the entrance, 3 up onto the platform in the middle, where the trainer stands (in Sword Abigail with Boldore 38, in Shield Lewis with Snom 38). Ends there, after the battle. The rooms are the same in both versions. Guessed: whether Hop talks in the lobby (both work), that one tile is about 350 ms of walking, and how long the solid way before the field is.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "to_desk",
+        "action": "walk_clearing_battles",
+        "why": "North along the lobby's carpet to the desk at its back. If Hop talks on the way, read on.",
+        "args": {
+          "legs": [[0, 6000]],
+          "end": "done",
+          "stall_check": false,
+          "wait_first_ms": 3000
+        }
+      },
+      {
+        "id": "to_desk_again",
+        "action": "walk_clearing_battles",
+        "why": "North again: a text on the way uses up the rest of the walk before it. Who stands at the desk already stays there.",
+        "args": {
+          "legs": [[0, 6000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "talk_receptionist",
+        "action": "talk",
+        "why": "A at the desk: the first answer is yes to the Gym mission."
+      },
+      {
+        "id": "register",
+        "action": "mash_until_overworld",
+        "why": "A through the uniform, the Trap Detector and the explanation of the mission, until control returns in front of the first field.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 300000
+        }
+      },
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_first_trainer",
+        "action": "explore",
+        "why": "Over the hidden holes of the first field, in tiles of the floor: 2 up, right to the rock in the corner, 3 up, 3 left until the entrance is straight below, then 3 up onto the solid platform in the middle. The trainer there battles. After a fall start again from the last platform, one tile beside the hole.",
+        "args": {
+          "id": "circhester_gym_1",
+          "hints": [
+              {"toward": 0, "ms": 1200, "platform": true},
+              {"toward": 0, "ms": 700},
+              {"toward": 90, "until": "wall", "ms": 1050},
+              {"toward": 0, "ms": 1050},
+              {"toward": 270, "ms": 1050},
+              {"toward": 0, "ms": 1050, "platform": true}
+          ],
+          "end": "battle",
+          "holes": true,
+          "limit_s": 1800
+        }
+      },
+      {
+        "id": "after_battle",
+        "action": "mash_until_overworld",
+        "why": "A through what is left of the words after the battle, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

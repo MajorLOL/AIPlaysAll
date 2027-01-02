@@ -1,0 +1,68 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "12.02",
+    "title": "Route 9 Tunnel: through it to Hop on Route 7",
+    "metadata": {
+      "notes": "Starts at the east end of the Route 9 Tunnel. West through it and out on the east half of Route 7, where Hop talks to the player a little north of the tunnel. No battle. Ends beside Hop.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "The goal in the menu before it, to see afterwards that the story went on."
+      },
+      {
+        "id": "route_9_tunnel_to_hop",
+        "action": "explore",
+        "why": "Left (west) through the tunnel, a straight corridor with nothing in it, and out of it onto Route 7. Hop stands a little north of the tunnel at the grass and starts to talk when the player comes near.",
+        "args": {
+          "id": "route_9_tunnel_to_hop",
+          "hints": [
+            {"toward": 270, "until": "wall"},
+            {"toward": 270, "ms": 1500},
+            {"toward": 0, "ms": 2500},
+            {"toward": 270, "ms": 3000}
+          ],
+          "end": "scene"
+        }
+      },
+      {
+        "id": "hop_scene",
+        "action": "mash_until_overworld",
+        "why": "Through Hop's news about Leon, until the player can walk.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 300000
+        }
+      },
+      {
+        "id": "next_goal",
+        "action": "expect_new_goal",
+        "why": "Hop goes ahead to Hammerlocke: the menu gives the next goal.",
+        "args": {
+          "what": "Hop"
+        }
+      },
+      {
+        "id": "on_route_7",
+        "action": "expect_place",
+        "why": "The game says that this is Route 7.",
+        "args": {
+          "place": "Route 7"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

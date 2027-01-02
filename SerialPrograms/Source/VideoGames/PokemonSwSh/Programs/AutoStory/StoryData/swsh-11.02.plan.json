@@ -1,0 +1,57 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "11.02",
+    "title": "Route 9: over the bridge to Circhester Bay",
+    "metadata": {
+      "notes": "Starts on Route 9, just outside Circhester. South over the bridge, past the Fisher and through the grass with the Dancer to the coast. Ends where Circhester Bay starts, before Team Yell. Both trainers can be passed; they are fought when they see the player. Guessed: that the name Circhester Bay shows before Team Yell's battle (Serebii lists the Grunt under the bay).",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "route_9_bridge",
+        "action": "explore",
+        "why": "South on Route 9: over the wooden bridge, then keep to the right, because Fisher Harriet stands at the water on the left. On south past the sign of Route 9 and through the tall grass; Dancer Zoe walks up and down on the right side behind it, so keep to the left there. On to the coast, until the name Circhester Bay shows.",
+        "args": {
+          "id": "route_9_bridge",
+          "hints": [
+            {"toward": 180, "ms": 5000},
+            {"toward": 90, "ms": 700},
+            {"toward": 180, "ms": 8000},
+            {"toward": 135, "ms": 3000},
+            {"toward": 180, "until": "wall"}
+          ],
+          "end": "area",
+          "area": "Circhester Bay",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "at_bay",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk at the bay.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "in_circhester_bay",
+        "action": "expect_place",
+        "why": "The game says that this is Circhester Bay.",
+        "args": {
+          "place": "Circhester Bay"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

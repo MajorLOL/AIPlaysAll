@@ -1,0 +1,79 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "14.06",
+    "title": "The third League staff member",
+    "metadata": {
+      "notes": "Starts on the left side of Wyndon's square after the second battle there, where 14.05 saves. The third one (Ferroseed 47, Steelix 47) stands at a red phone box further left and up, below the start of the winding street that leads to the hotel. He has to be talked to. After the battle Piers sends the player to the station. Ends in control there, or already in front of Rose Tower: two guides say that the scene goes on to there, and 14.07 goes on from both. Guessed: the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "third_staff_member",
+        "action": "explore",
+        "why": "Further left (west) and then up (north) toward the start of the winding street, to the red phone box: the man in sunglasses beside it. Press A in front of him and win his battle.",
+        "args": {
+          "id": "wyndon_chase_3",
+          "hints": [
+            {"toward": 270, "ms": 3000},
+            {"toward": 0, "ms": 2500}
+          ],
+          "end": "battle",
+          "limit_s": 1800
+        }
+      },
+      {
+        "id": "after_chase",
+        "action": "mash_until_overworld",
+        "why": "A through what Piers and the others say after the battle, until you can walk again.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "in_station",
+        "action": "skip_if_in",
+        "why": "In the station already: that is right too.",
+        "args": {
+          "place": "Wyndon Station",
+          "to": "mash_until_overworld"
+        }
+      },
+      {
+        "id": "at_the_tower",
+        "action": "skip_if_in",
+        "why": "The scene can go on to the front of Rose Tower: that is right too.",
+        "args": {
+          "place": "Rose Tower",
+          "to": "mash_until_overworld"
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon: a search that goes too far south comes to the trainers of Route 10.",
+        "args": {
+          "place": "Wyndon"
+        }
+      },
+      {
+        "id": "walk_on",
+        "action": "mash_until_overworld",
+        "why": "Until you can walk.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

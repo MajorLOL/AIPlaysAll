@@ -1,0 +1,46 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "10.09",
+    "title": "Circhester: heal in the Pokémon Center after the Hero's Bath",
+    "metadata": {
+      "notes": "Starts at the Hero's Bath after Hop's battle, where 10.08 saves. The Flying Taxi to the Pokémon Center of Circhester, which saves the walk through the town. Ends at its counter, healed.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "taxi",
+        "action": "fly_to",
+        "why": "The Flying Taxi from the Town Map to Circhester itself. It lands in front of the door of the Pokémon Center. On foot: west and down through the town to the Pokémon Center with the red roof, near the way in from Route 8.",
+        "args": {
+          "place": "Circhester",
+          "stop": 1
+        }
+      },
+      {
+        "id": "enter_center",
+        "action": "walk",
+        "why": "North from the taxi through the Pokémon Center's door, to its black fade.",
+        "args": {
+          "legs": [[0, 2500]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_center",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the Pokémon Center.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter and the nurse in the middle of it: A, yes, until the party is healed and the player can walk again."
+      }
+    ]
+  },
+  "execution": {}
+}

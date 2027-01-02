@@ -1,0 +1,48 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "10.04",
+    "title": "Circhester Gym mission: the second field's other trainer",
+    "metadata": {
+      "notes": "Starts on the first platform of the second field, beside its trainer, where 10.03 saves. The floor has holes that nobody can see; they never move. Whoever falls comes back at the last solid platform. From the upper right corner of the platform 1 or 2 up, 2 right, 1 up, and right onto the next platform, where the third trainer stands (in Sword Oliver with Carkol 39, in Shield Alexander with Beartic 39). Another way from the lower right corner: 3 right, 2 down, 2 right, and up. Ends there, after the battle. Guessed: the size of a tile, and where on the platform the player stands.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_third_trainer",
+        "action": "explore",
+        "why": "Off the platform at its top, near its right corner: 2 tiles up, 2 right, 1 up, then right onto the next platform. The trainer there battles. If that way falls, go from the lower right corner of the platform: 3 right, 2 down, 2 right, and up.",
+        "args": {
+          "id": "circhester_gym_3",
+          "hints": [
+              {"toward": 0, "ms": 700},
+              {"toward": 90, "ms": 700},
+              {"toward": 0, "ms": 350},
+              {"toward": 90, "ms": 1050, "platform": true}
+          ],
+          "end": "battle",
+          "holes": true,
+          "limit_s": 1800
+        }
+      },
+      {
+        "id": "after_battle",
+        "action": "mash_until_overworld",
+        "why": "A through what is left of the words after the battle, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

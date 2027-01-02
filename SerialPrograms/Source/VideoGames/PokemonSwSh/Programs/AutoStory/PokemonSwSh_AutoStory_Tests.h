@@ -19,10 +19,14 @@ void add_tests_AutoStory(UnitTestDatabase& database);
 //  Its parts.
 void add_tests_AutoStoryBattle(UnitTestDatabase& database);
 void add_tests_AutoStoryBike(UnitTestDatabase& database);
+void add_tests_AutoStoryToSpikemuth(UnitTestDatabase& database);
+void add_tests_AutoStoryToWyndon(UnitTestDatabase& database);
 void add_tests_AutoStoryTravel(UnitTestDatabase& database);
 void add_tests_AutoStoryBoxes(UnitTestDatabase& database);
 void add_tests_AutoStoryWild(UnitTestDatabase& database);
 void add_tests_AutoStoryGoal(UnitTestDatabase& database);
+void add_tests_AutoStoryLevels(UnitTestDatabase& database);
+void add_tests_AutoStoryTraining(UnitTestDatabase& database);
 void add_tests_AutoStoryGyms(UnitTestDatabase& database);
 void add_tests_AutoStoryPlaces(UnitTestDatabase& database);
 void add_tests_AutoStoryJourney(UnitTestDatabase& database);

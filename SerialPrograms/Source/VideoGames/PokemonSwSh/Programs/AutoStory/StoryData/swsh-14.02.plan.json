@@ -1,0 +1,146 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "14.02",
+    "title": "Semifinal against Marnie",
+    "metadata": {
+      "notes": "Starts in the lobby of Wyndon Stadium, where 14.01 saves. Straight north to the desk, where Hop has signed up already: the staff member checks the badges and brings the player to the locker room. Through the door at its north end and the tunnel onto the pitch, and the match against Marnie (Liepard 47, Toxicroak 47, Scrafty 47, Morpeko 48, Grimmsnarl 49, which Gigantamaxes). Ends in control in the locker room, which heals the party. The texts of the game have a night in the hotel between the desk and the match, but no guide tells of one. If it comes after all, the way north ends without a match: then the other steps go out of the hotel, by taxi back to the stadium and on to the match. Guessed: that the desk, the locker room's door and the tunnel all lie to the north.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_marnie",
+        "action": "go_on",
+        "why": "Go straight up (north) through the lobby to the desk where Hop stands, and press A in front of the staff member there: you are signed up and brought to the locker room. In the locker room go straight up through the door at the far end and on through the tunnel onto the pitch. The first answer to every question is right. When you wake up in a hotel instead, go on with the steps for that.",
+        "args": {
+          "toward": 0,
+          "until": "battle",
+          "limit_s": 420,
+          "or_skip_to": "explore"
+        }
+      },
+      {
+        "id": "beat_marnie",
+        "action": "mash_until_overworld",
+        "why": "Win the match against Marnie, and press A until you can walk again in the locker room.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 2400000
+        }
+      },
+      {
+        "id": "match_won",
+        "action": "skip_unless_in",
+        "why": "With the match against Marnie won, this part is done. The next steps are only for a night in the hotel before the match.",
+        "args": {
+          "place": "Wyndon",
+          "to": "expect_place"
+        }
+      },
+      {
+        "id": "leave_hotel",
+        "action": "explore",
+        "why": "Only after a night in the hotel: down (south) through the hotel's lobby and out of its door, to the fade.",
+        "args": {
+          "id": "wyndon_hotel_night",
+          "hints": [
+            {"toward": 180, "until": "wall"}
+          ],
+          "end": "fade_black",
+          "limit_s": 300
+        }
+      },
+      {
+        "id": "settle_street",
+        "action": "mash_until_overworld",
+        "why": "Only after a night in the hotel: wait out the fade to the street; A through what is said there.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "taxi_after_night",
+        "action": "fly_to",
+        "why": "Only after a night in the hotel. Open the Town Map from the X menu, put the cursor on the taxi place at Wyndon Stadium (to the upper right of the point that is Wyndon itself) and press A twice. The taxi lands in front of the Pokemon Center beside the stadium's stairs.",
+        "args": {
+          "place": "Wyndon",
+          "stop": 2
+        }
+      },
+      {
+        "id": "back_into_stadium",
+        "action": "explore_to_place",
+        "why": "Only after a night in the hotel. The door right behind you is the Pokemon Center: not that one. Wyndon Stadium, which looks like a rose, is to the right of it. Go right (east) along the street until you stand below the wide stairs, then up (north) the stairs and through the stadium's door. Done in the lobby of the stadium.",
+        "args": {
+          "explore": {
+            "id": "wyndon_stadium_2",
+            "hints": [
+              {"toward": 90, "ms": 5000},
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "ms": 2500},
+              {"toward": 0, "until": "wall"}
+            ],
+            "end": "fade_black",
+            "limit_s": 480
+          },
+          "places": ["Wyndon Stadium", "Pokemon League HQ", "Locker Room"],
+          "from_wrong_door": [
+            {
+              "toward": 90,
+              "ms": 7000
+            },
+            {
+              "toward": 0,
+              "until": "wall"
+            },
+            {
+              "toward": 270,
+              "ms": 2000
+            },
+            {
+              "toward": 0,
+              "until": "wall"
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_marnie_after_night",
+        "action": "go_on",
+        "why": "Only after a night in the hotel: straight up (north) to the desk, from the locker room through the door at its far end, and onto the pitch.",
+        "args": {
+          "toward": 0,
+          "until": "battle",
+          "limit_s": 600
+        }
+      },
+      {
+        "id": "beat_marnie_after_night",
+        "action": "mash_until_overworld",
+        "why": "Only after a night in the hotel: win the match against Marnie, and press A until you can walk again in the locker room.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 2400000
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon Stadium: whoever loses is brought to a Pokemon Center.",
+        "args": {
+          "place": "Wyndon Stadium"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

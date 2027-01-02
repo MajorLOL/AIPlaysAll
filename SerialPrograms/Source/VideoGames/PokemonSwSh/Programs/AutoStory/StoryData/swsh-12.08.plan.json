@@ -1,0 +1,31 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "12.08",
+    "title": "Beat Gym Leader Raihan for the Dragon Badge",
+    "metadata": {
+      "notes": "Starts in Hammerlocke Stadium before the pitch, where 12.07 saves (guessed: as in the other stadiums). North out onto the pitch, which starts Raihan's scene and the double battle against his Gigalith, Flygon, Sandaconda and Duraludon, which Gigantamaxes. Afterwards he hands over the Dragon Badge and control returns in the stadium's lobby.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "Raihan fights a double battle: the program presses A for the first move of both Pokémon, turn after turn.",
+        "args": {
+          "style": "press"
+        }
+      },
+      {
+        "id": "beat_raihan",
+        "action": "gym_leader_battle",
+        "why": "North along the tunnel onto the pitch, which starts Raihan's scene, then A through it, the double battle, the badge and what follows, until control returns in the lobby. The battle and its scenes get twenty minutes.",
+        "args": {
+          "timeout_ms": 1200000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

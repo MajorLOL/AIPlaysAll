@@ -1,0 +1,57 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "13.08",
+    "title": "Wyndon: a heal at its Pokémon Center",
+    "metadata": {
+      "notes": "Starts on the road at the south end of Wyndon. The Flying Taxi lands at a Pokémon Center of Wyndon, which saves the search for the right door on the square. Ends healed at its counter. Guessed: that Wyndon's own point on the map is in front of a Pokémon Center, as in the other towns.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "taxi",
+        "action": "fly_to",
+        "why": "Flying Taxi to Wyndon, from the Town Map: the town's own point. On foot: north to the square with the statue; the first Pokémon Center is at its back on the left.",
+        "args": {
+          "place": "Wyndon"
+        }
+      },
+      {
+        "id": "wyndon_center",
+        "action": "explore",
+        "why": "The taxi lands in front of the Pokémon Center with the red roof: north through its door. Any Pokémon Center of Wyndon will do.",
+        "args": {
+          "id": "wyndon_center",
+          "hints": [
+            {"toward": 0, "ms": 2500}
+          ],
+          "end": "fade_black",
+          "limit_s": 240
+        }
+      },
+      {
+        "id": "inside",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk just inside the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter, where the nurse heals the party, until the player can walk again."
+      },
+      {
+        "id": "in_wyndon",
+        "action": "expect_place",
+        "why": "The game says that this is Wyndon.",
+        "args": {
+          "place": "Wyndon"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

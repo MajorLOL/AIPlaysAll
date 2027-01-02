@@ -1,0 +1,55 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "13.03",
+    "title": "Route 10: Doctor Graham",
+    "metadata": {
+      "notes": "Starts in front of White Hill Station. Round the tall grass to Doctor Graham, whom the way leads past; Gardevoir. Ends beside him at the foot of the long slope.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "route_10_graham",
+        "action": "explore",
+        "why": "From the station's door right (east), then up (north-east) between the snowy fir tree and the tall grass. Doctor Graham stands behind the grass and sees the player: win the battle against him.",
+        "args": {
+          "id": "route_10_graham",
+          "hints": [
+            {"toward": 180, "ms": 400},
+            {"toward": 90, "ms": 2000},
+            {"toward": 45, "ms": 3000},
+            {"toward": 0, "ms": 4000}
+          ],
+          "end": "battle"
+        }
+      },
+      {
+        "id": "after_graham",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk after the battle.",
+        "args": {
+          "b_after_a": true,
+          "timeout_ms": 180000
+        }
+      },
+      {
+        "id": "still_on_route_10",
+        "action": "expect_place",
+        "why": "The game says that this is still Route 10.",
+        "args": {
+          "place": "Route 10"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

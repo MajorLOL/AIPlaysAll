@@ -1,0 +1,155 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "09.11",
+    "title": "Route 8: over the ruins and Steamdrift Way to Circhester",
+    "metadata": {
+      "notes": "Starts beside Doctor Joanna, where 09.06 saves. Up the next ladder on the right, north, left and down the stairs, up the ladder ahead, then right and down the ladder in the north-east, into a small pocket of dry grass (three Hyper Potions lie in its lower left corner). Out of it by the ladder on its right side (one guide says east, another south-east), then north and down the next one. From its foot north to the dead end, west past the holes in the wall where the Falinks run, north at the next dead end, then north-east, and down the ladder in the east; the stairs in the north-west lead to a backpacker and items, and are not needed, and Musician Charles can see the player on the way north-east (Togedemaru 37). Up and to the right through the lower level, up the stairs on the right side, and up the last ladder, to the top near the arch to the camp. Right through the arch, where two workers can stop the player for a double battle (Excadrill 36, Lucario 37 and Hippowdon 36, Perrserker 37), then north through the tunnel into the snow of Steamdrift Way. The camp is a little further right and not needed. Left of the last ladder there is only a Crustle and an item. In the snow north over the bridge, then to the exit in the north-east, between two patches of tall grass. A police officer on the right near the exit can see the player (Arcanine 37, Boltund 37). Ends just inside Circhester. One checkpoint, because nothing on the screen tells which ladder it was: the name of Circhester is the first sign that all of them were right, and nobody wrote down whether the name of Steamdrift Way shows. So nothing is saved on a wrong level. One search for each ladder, so that all have to be climbed. From the last ladder on the moves are the first ones, since the workers' battle is a double one. Guessed: every distance.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles up to the last ladder are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "up_to_ruins",
+        "action": "explore",
+        "why": "Right to the ladder on the far side of the trench, and up it. Run from wild Pokémon.",
+        "args": {
+          "id": "route_8_up_from_joanna",
+          "hints": [
+              {"toward": 45, "until": "ladder", "ms": 4000}
+          ],
+          "end": "hints",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "over_the_stairs",
+        "action": "explore",
+        "why": "North until the path ends, then left and down the stairs, and up the ladder straight ahead. Run from wild Pokémon.",
+        "args": {
+          "id": "route_8_over_the_stairs",
+          "hints": [
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "until": "wall", "ms": 3000},
+              {"toward": 315, "until": "ladder", "ms": 4000}
+          ],
+          "end": "hints",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "into_pocket",
+        "action": "explore",
+        "why": "Right to the ladder in the north-east corner and down it, into a small closed field of dry grass. Run from wild Pokémon.",
+        "args": {
+          "id": "route_8_into_pocket",
+          "hints": [
+              {"toward": 90, "ms": 2000},
+              {"toward": 45, "until": "ladder", "ms": 4000}
+          ],
+          "end": "hints",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "out_of_pocket",
+        "action": "explore",
+        "why": "Up the other ladder of the small field, on its right-hand side, not the one that the player came down. Run from wild Pokémon.",
+        "args": {
+          "id": "route_8_out_of_pocket",
+          "hints": [
+              {"toward": 45, "until": "ladder", "ms": 3000}
+          ],
+          "end": "hints",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "down_again",
+        "action": "explore",
+        "why": "A little north and to the right to the next ladder, and down it. Run from wild Pokémon.",
+        "args": {
+          "id": "route_8_down_after_pocket",
+          "hints": [
+              {"toward": 45, "until": "ladder", "ms": 4000}
+          ],
+          "end": "hints",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "round_the_ruins",
+        "action": "explore",
+        "why": "North until the path ends, then a long way left, past the tunnels where the wild Falinks run, until it ends again. North there, then up and to the right along the path, and on right to a ladder: down it. Do not go up the stairs in the upper left. Run from wild Pokémon.",
+        "args": {
+          "id": "route_8_round",
+          "hints": [
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "until": "wall"},
+              {"toward": 0, "until": "wall"},
+              {"toward": 45, "ms": 4000},
+              {"toward": 45, "until": "ladder", "ms": 4000}
+          ],
+          "end": "hints",
+          "limit_s": 1500
+        }
+      },
+      {
+        "id": "up_last_ladder",
+        "action": "explore",
+        "why": "Through the lower level, up and to the right, then up the stairs on the right-hand side and up the ladder behind them. Run from wild Pokémon.",
+        "args": {
+          "id": "route_8_last_ladder",
+          "hints": [
+              {"toward": 45, "ms": 2500},
+              {"toward": 45, "until": "ladder", "ms": 4000}
+          ],
+          "end": "hints",
+          "limit_s": 1200
+        }
+      },
+      {
+        "id": "battle_style_workers",
+        "action": "battle_style",
+        "why": "Past the last ladder there can be a double battle, so the first move is used turn after turn.",
+        "args": {
+          "style": "press"
+        }
+      },
+      {
+        "id": "to_circhester",
+        "action": "explore",
+        "why": "Not to the left: go right, through the arch in the ruins, past or through the two workers who stand in the way, and then north through the tunnel into the snow. Straight north over the bridge across the river, then up and to the right between the two patches of tall grass, along the upper edge of the path, until the name of Circhester shows. Run from wild Pokémon; beat the trainers who see the player.",
+        "args": {
+          "id": "route_8_to_circhester",
+          "hints": [
+              {"toward": 90, "ms": 4000},
+              {"toward": 0, "until": "wall"},
+              {"toward": 0, "ms": 6000},
+              {"toward": 45, "until": "wall"}
+          ],
+          "end": "area",
+          "area": "Circhester",
+          "limit_s": 1800
+        }
+      },
+      {
+        "id": "settle_circhester",
+        "action": "mash_until_overworld",
+        "why": "A past the Town Map if it shows the goal, until control returns in the town.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

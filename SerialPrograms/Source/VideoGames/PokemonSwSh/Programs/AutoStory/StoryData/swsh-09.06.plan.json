@@ -1,0 +1,47 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "09.06",
+    "title": "Route 8: down into the ruins to Doctor Joanna",
+    "metadata": {
+      "notes": "Starts at the south end of Route 8, where 09.05 saves. North past the signpost to the dead end, west and down the stairs to the lower level, then to the ladder in the north-east and down it, where Doctor Joanna battles (Roselia 36, Hattrem 36). Ends in control beside her. A picture of this place shows the ladders of the ruins: down and up are both climbed to the north, across trenches. Guessed: every distance; one guide calls the way from the stairs to the ladder east, another north-east.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_joanna",
+        "action": "explore",
+        "why": "North past the signpost until the ruined wall ends the path, then left and down the stairs to the lower level. There go up and to the right, to the top of the ladder in the north-east, and down it. A doctor stands at its foot and battles; go right toward her if she has not seen the player.",
+        "args": {
+          "id": "route_8_joanna",
+          "hints": [
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "until": "wall"},
+              {"toward": 45, "until": "ladder", "ms": 4000},
+              {"toward": 90, "until": "wall"}
+          ],
+          "end": "battle",
+          "limit_s": 1500
+        }
+      },
+      {
+        "id": "after_joanna",
+        "action": "mash_until_overworld",
+        "why": "A through what is left of her words, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

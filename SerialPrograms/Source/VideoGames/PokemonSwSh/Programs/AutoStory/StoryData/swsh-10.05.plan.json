@@ -1,0 +1,52 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "10.05",
+    "title": "Circhester Gym mission: into the third field to its platform",
+    "metadata": {
+      "notes": "Starts on the second platform of the second field, beside its trainer, where 10.04 saves. The floor has holes that nobody can see; they never move. Whoever falls comes back at the last solid platform. Off to the right, 1 up, right to the wall, up to the rock, left to the next rock, 1 up, and left to the exit. In the third field sand or snow hides most of the picture. Along the rock on its left side 3 up, 2 left, 1 up, left to the wall, up along the wall past the rock, 1 right and 2 up onto a platform. Ends on that platform and not further on: the next trainer may not stand on a platform, and the search has to know where a fall ends. Guessed: the size of a tile, the way between the two fields, and that the count of the tiles is enough to stand on the platform. The first hint is hardly a step: it only tells the search which way the whole walk goes.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_platform",
+        "action": "explore",
+        "why": "Right off the platform and 1 tile up, right to the wall, up to the rock in the upper right, left to the next rock, 1 up, then left to the exit and up onto solid ground. In the third field, where sand or snow hides the view: 3 tiles up along the rock on the left, 2 left, 1 up, left to the wall, up along the wall past a rock, 1 right, 2 up onto a platform, and stop on it. After a fall start again from the last platform. A longer way through the third field: from its entrance right to the wall, up past the rocks on the left, then left and up to the platform.",
+        "args": {
+          "id": "circhester_gym_4",
+          "hints": [
+              {"toward": 0, "ms": 100},
+              {"toward": 90, "ms": 350},
+              {"toward": 0, "ms": 350},
+              {"toward": 90, "until": "wall"},
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "until": "wall", "ms": 1050},
+              {"toward": 0, "ms": 350},
+              {"toward": 270, "until": "wall"},
+              {"toward": 0, "ms": 1200, "platform": true},
+              {"toward": 0, "ms": 1050},
+              {"toward": 270, "ms": 700},
+              {"toward": 0, "ms": 350},
+              {"toward": 270, "until": "wall", "ms": 350},
+              {"toward": 0, "ms": 1400},
+              {"toward": 90, "ms": 350},
+              {"toward": 0, "ms": 1050, "platform": true}
+          ],
+          "end": "hints",
+          "holes": true,
+          "limit_s": 2700
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

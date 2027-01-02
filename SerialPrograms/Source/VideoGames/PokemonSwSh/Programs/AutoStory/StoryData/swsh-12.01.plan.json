@@ -1,0 +1,52 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "12.01",
+    "title": "Route 9: into the tunnel to Hammerlocke",
+    "metadata": {
+      "notes": "Starts outside Spikemuth's main gate, where 11.12 ends (or still in Spikemuth's street, whose main gate is in the west too). West into the Route 9 Tunnel. Ends just inside the tunnel.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_route_9_tunnel",
+        "action": "explore",
+        "why": "Go left (west), away from Spikemuth's main gate, into the mouth of the tunnel that Leon ran into, until the name Route 9 Tunnel shows. From inside Spikemuth the main gate is at the west end of the street.",
+        "args": {
+          "id": "to_route_9_tunnel",
+          "hints": [
+            {"toward": 270, "until": "wall"}
+          ],
+          "end": "area",
+          "area": "Route 9 Tunnel"
+        }
+      },
+      {
+        "id": "in_tunnel",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk in the tunnel.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "in_route_9_tunnel",
+        "action": "expect_place",
+        "why": "The game says that this is the Route 9 Tunnel.",
+        "args": {
+          "place": "Route 9 Tunnel"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

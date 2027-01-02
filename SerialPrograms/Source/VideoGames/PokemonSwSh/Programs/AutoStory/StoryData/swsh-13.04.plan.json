@@ -1,0 +1,55 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "13.04",
+    "title": "Route 10: up the long slope and west to the camp",
+    "metadata": {
+      "notes": "Starts beside Doctor Graham. North up the long slope, north-east round a boulder and west along the long grass to the camp. Hiker Douglas, Office Worker Ronald and one of Cabbie Geoffrey and Postman Harper can want a battle on the way. Ends at the west end of the grass, at the foot of the next slope. The least sure end of this chapter: nothing on the screen names the camp, so only the last wall and the route's name show that it is right. Wild Beartic and Abomasnow of level 55 walk in the grass; the program runs from them.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles here are single ones: the program reads the battle and chooses each move.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "route_10_lower_half",
+        "action": "explore",
+        "why": "North up the long slope; Hiker Douglas stands at its top and looks left and right, pass him on the left. Then north-east past Office Worker Ronald and a big boulder, with the tall grass on its right side. Behind it a cabbie and a postman stand; one of them wants a battle. Then left (west) along the long tall grass, as far as it goes, to a camp with a tent.",
+        "args": {
+          "id": "route_10_lower_half",
+          "hints": [
+            {"toward": 0, "until": "wall", "ms": 10000},
+            {"toward": 45, "ms": 5000},
+            {"toward": 0, "until": "wall", "ms": 4000},
+            {"toward": 270, "until": "wall"}
+          ],
+          "end": "hints",
+          "limit_s": 1800
+        }
+      },
+      {
+        "id": "at_camp",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "still_on_route_10",
+        "action": "expect_place",
+        "why": "The game says that this is still Route 10.",
+        "args": {
+          "place": "Route 10"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

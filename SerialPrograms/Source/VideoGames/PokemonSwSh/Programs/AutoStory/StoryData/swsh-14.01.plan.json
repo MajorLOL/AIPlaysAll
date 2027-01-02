@@ -1,0 +1,86 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "14.01",
+    "title": "Wyndon: by taxi to the stadium",
+    "metadata": {
+      "notes": "Starts healed at the counter of a Pokemon Center in Wyndon, where the checkpoint before it saves (the one of the south square, or the one at the stadium: both work). Out, by Flying Taxi to the taxi place at Wyndon Stadium in the north-east of the city, and up the stairs into the stadium. No battle. Ends in control in the stadium's lobby. Guessed: that the taxi lands in front of the Pokemon Center to the left of the stairs, and the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "leave_center",
+        "action": "walk",
+        "why": "South from the counter along the carpet and out of the Pokemon Center's door, to its black fade.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade back to the street, in front of the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "taxi_to_stadium",
+        "action": "fly_to",
+        "why": "Open the Town Map from the X menu, put the cursor on the taxi place at Wyndon Stadium (to the upper right of the point that is Wyndon itself) and press A twice. The taxi lands in front of the Pokemon Center beside the stadium's stairs.",
+        "args": {
+          "place": "Wyndon",
+          "stop": 2
+        }
+      },
+      {
+        "id": "into_stadium",
+        "action": "explore_to_place",
+        "why": "The door right behind you is the Pokemon Center: not that one. Wyndon Stadium, which looks like a rose, is to the right of it. Go right (east) along the street until you stand below the wide stairs, then up (north) the stairs and through the stadium's door. Done in the lobby of the stadium.",
+        "args": {
+          "explore": {
+            "id": "wyndon_stadium_1",
+            "hints": [
+              {"toward": 90, "ms": 5000},
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "ms": 2500},
+              {"toward": 0, "until": "wall"}
+            ],
+            "end": "fade_black",
+            "limit_s": 480
+          },
+          "places": ["Wyndon Stadium", "Pokemon League HQ", "Locker Room"],
+          "from_wrong_door": [
+            {
+              "toward": 90,
+              "ms": 7000
+            },
+            {
+              "toward": 0,
+              "until": "wall"
+            },
+            {
+              "toward": 270,
+              "ms": 2000
+            },
+            {
+              "toward": 0,
+              "until": "wall"
+            }
+          ]
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon Stadium, which it also does in the rooms inside it.",
+        "args": {
+          "place": "Wyndon Stadium"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <numbers>
 #include "PokemonSwSh_AutoStoryImage.h"
 #include "PokemonSwSh_AutoStoryMenus.h"
 #include "PokemonSwSh_AutoStoryWild.h"
@@ -196,17 +197,45 @@ bool battle_starts(SwShStoryBackend& backend, StoryResult& failure){
     return false;
 }
 
+StoryGrassPlace moved(StoryGrassPlace place, double degrees, double ms){
+    const double radians = degrees * std::numbers::pi / 180;
+    place.east += std::sin(radians) * ms;
+    place.north += std::cos(radians) * ms;
+    return place;
+}
+
 //  A leg through the grass. What stops it is not always a battle: a text and
 //  another fade give the player back.
-bool leg_meets_battle(SwShStoryBackend& backend, const StoryWalkLeg& leg, StoryResult& failure){
+bool leg_meets_battle(SwShStoryBackend& backend, const StoryWalkLeg& leg, StoryResult& failure, StoryGrassPlace* place){
     std::optional<double> first;
+    //  Since when the player does not walk any more.
+    std::optional<double> gone;
     const bool stopped = backend.hold_stick(leg.degrees, leg.duration, [&](const StoryWalkFrame& frame){
         if (!first){
             first = frame.at_ms;
         }
+        if (!frame.left_overworld){
+            gone.reset();
+        }else if (!gone){
+            gone = frame.at_ms;
+        }
         return frame.left_overworld && frame.at_ms - *first >= (double)MENU_FADES_OUT.count();
     });
+    if (place != nullptr){
+        *place = moved(*place, leg.degrees, stopped ? *gone - *first : (double)leg.duration.count());
+    }
     return stopped && battle_starts(backend, failure);
+}
+
+//  The direction that leads nearest to the place to stay at.
+double leg_back(const StoryGrassPlace& place, const std::vector<double>& directions){
+    const auto distance = [&](double degrees){
+        const StoryGrassPlace next = moved(place, degrees, (double)GRASS_LEG.count());
+        return std::hypot(next.east, next.north);
+    };
+    return *std::min_element(directions.begin(), directions.end(), [&](double a, double b){
+        return distance(a) + 1 < distance(b);
+    });
 }
 
 //  From the battle menu until the player can walk again.
@@ -226,13 +255,26 @@ StoryResult finish_battle(SwShStoryBackend& backend, bool catch_it){
 
 }   //  namespace
 
-StoryResult battle_in_grass(SwShStoryBackend& backend, const StoryGrass& grass){
+StoryResult battle_in_grass(SwShStoryBackend& backend, const StoryGrass& grass, StoryGrassPlace* place){
     const std::vector<double> sweep = grass.sweep.empty() ? StoryGrass{}.sweep : grass.sweep;
+    std::vector<double> directions = sweep;
     StoryResult failure;
-    bool met = grass.enter.duration > 0ms && leg_meets_battle(backend, grass.enter, failure);
+    bool met = false;
+    if (grass.enter.duration > 0ms){
+        //  A battle can cut the way in short: then it is walked on after it.
+        directions.push_back(grass.enter.degrees);
+        if (place == nullptr || !place->entered){
+            if (place != nullptr){
+                *place = moved(*place, grass.enter.degrees, -(double)grass.enter.duration.count());
+                place->entered = true;
+            }
+            met = leg_meets_battle(backend, grass.enter, failure, place);
+        }
+    }
     for (size_t battle = 1; battle <= grass.battles; battle++){
         for (size_t leg = 0; !met && !failure && leg < grass.max_legs; leg++){
-            met = leg_meets_battle(backend, {.degrees = sweep[leg % sweep.size()], .duration = GRASS_LEG}, failure);
+            const double degrees = place != nullptr ? leg_back(*place, directions) : sweep[leg % sweep.size()];
+            met = leg_meets_battle(backend, {.degrees = degrees, .duration = GRASS_LEG}, failure, place);
         }
         //  Its flash can have come and gone at the start of a leg, and what
         //  comes after it does not stop one.

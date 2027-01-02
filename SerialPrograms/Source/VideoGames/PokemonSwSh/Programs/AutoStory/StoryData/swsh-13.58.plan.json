@@ -1,0 +1,110 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "13.58",
+    "title": "Training on Route 10: round 9 of 10, to level 78",
+    "metadata": {
+      "notes": "Starts and ends healed at the counter of a Pokemon Center in Wyndon. By taxi to the camp on Route 10, wild battles in the long tall grass beside it (levels 44 to 46), and back to be healed. Nothing happens when the first Pokemon has the level already. Fewer battles than allowed are fine: the first one can run out of PP or HP, and hail hurts. Without the taxi place or the grass this round is left out: only a lost battle counts as a failure. Guessed: that the grass is right (east) of where the taxi lands, and how far.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "level_is_there",
+        "action": "skip_if_level",
+        "why": "Look at the level of the first Pokemon in the party. Level 78 or more: nothing to do in this round.",
+        "args": {
+          "level": 78,
+          "to": "expect_place"
+        }
+      },
+      {
+        "id": "leave_center",
+        "action": "walk",
+        "why": "South from the counter and out of the Pokemon Center's door, to its black fade.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade back to the street.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "taxi_to_camp",
+        "action": "fly_to",
+        "why": "Flying Taxi to the camp on Route 10, from the Town Map: the taxi place on the snowy route below (south of) Wyndon.",
+        "args": {
+          "place": "Route 10",
+          "or_skip_to": "fly_to"
+        }
+      },
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The wild Pokemon are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "train",
+        "action": "train_in_grass",
+        "why": "Right (east) of the camp lies long tall grass. Walk to and fro in it and beat what comes, until the first Pokemon of the party is at level 78, after 25 battles, or when it has little HP or PP left. New moves are not needed: do not learn them.",
+        "args": {
+          "level": 78,
+          "enter": [90, 2500],
+          "sweep": [90, 270],
+          "max_battles": 25,
+          "or_skip_to": "fly_to"
+        }
+      },
+      {
+        "id": "taxi_back",
+        "action": "fly_to",
+        "why": "Flying Taxi to Wyndon, from the Town Map: the town's own point. It lands in front of a Pokemon Center.",
+        "args": {
+          "place": "Wyndon"
+        }
+      },
+      {
+        "id": "into_center",
+        "action": "explore",
+        "why": "North through the door of the Pokemon Center with the red roof, to the fade. Any Pokemon Center of Wyndon will do.",
+        "args": {
+          "id": "wyndon_center_58",
+          "hints": [{"toward": 0, "ms": 2500}],
+          "end": "fade_black",
+          "limit_s": 240
+        }
+      },
+      {
+        "id": "inside",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk just inside the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter, where the nurse heals the party, until the player can walk again."
+      },
+      {
+        "id": "in_wyndon",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Wyndon.",
+        "args": {
+          "place": "Wyndon"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

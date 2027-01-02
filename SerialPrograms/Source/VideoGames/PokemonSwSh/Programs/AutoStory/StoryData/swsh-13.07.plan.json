@@ -1,0 +1,88 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "13.07",
+    "title": "Route 10: over the top into Wyndon",
+    "metadata": {
+      "notes": "Starts on the upper slope of Route 10. On north past the Interviewers Gillian and Cam (a double battle against four Pokémon of level 46 and 47, unless it was fought already), over the top and down into Wyndon, where Hop talks to the player. Ends on the wide road at the south end of Wyndon.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The Interviewers fight a double battle: the program presses A for the first move of both Pokémon, turn after turn.",
+        "args": {
+          "style": "press"
+        }
+      },
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "The goal in the menu before it, to see afterwards that the story went on."
+      },
+      {
+        "id": "route_10_to_wyndon",
+        "action": "explore",
+        "why": "On north up the slope. Two Interviewers want a double battle; there is no way around them with two or more Pokémon. Then over the top of the hill and down on the other side, north into the city, until the name Wyndon shows.",
+        "args": {
+          "id": "route_10_to_wyndon",
+          "hints": [
+            {"toward": 0, "until": "wall"},
+            {"toward": 0, "ms": 8000},
+            {"toward": 0, "until": "wall"}
+          ],
+          "end": "area",
+          "area": "Wyndon",
+          "limit_s": 1800
+        }
+      },
+      {
+        "id": "in_wyndon",
+        "action": "mash_until_overworld",
+        "why": "Until the player can walk in Wyndon, through what Hop says when he is there already.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 180000
+        }
+      },
+      {
+        "id": "up_the_road",
+        "action": "walk_clearing_battles",
+        "why": "A little further north on the wide road towards the square, where Hop talks to the player at the latest.",
+        "args": {
+          "legs": [[0, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "hop_scene",
+        "action": "mash_until_overworld",
+        "why": "Through what Hop says about Wyndon Stadium, until the player can walk.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 180000
+        }
+      },
+      {
+        "id": "next_goal",
+        "action": "expect_new_goal",
+        "why": "The player is in Wyndon: the menu gives the next goal, its stadium.",
+        "args": {
+          "what": "Wyndon"
+        }
+      },
+      {
+        "id": "at_wyndon",
+        "action": "expect_place",
+        "why": "The game says that this is Wyndon.",
+        "args": {
+          "place": "Wyndon"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}
