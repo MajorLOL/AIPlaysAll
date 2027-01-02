@@ -21447,6 +21447,14 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.click("to-collection");
         canvas.wait(1.0);
         checker.check(canvas.page_name() == "collection" && value("game") == "firered", name + ": and a game leads to its collection: " + canvas.page_state());
+        canvas.type_text("machamp");
+        canvas.wait(0.6);
+        canvas.click("mon:machamp");
+        canvas.wait(0.6);
+        checker.check(canvas.has_hit("ctrade"), name + ": what only evolves in a trade leads to the trading: " + canvas.page_state());
+        canvas.click("ctrade");
+        canvas.wait(1.2);
+        checker.check(canvas.has_hit("to-stream") && canvas.has_hit("list:close"), name + ": with the list of that game open, and not " + canvas.page_name());
     }
     canvas.go_room("devices");
     canvas.wait(1.0);

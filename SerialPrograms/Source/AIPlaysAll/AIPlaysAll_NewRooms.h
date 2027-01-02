@@ -4059,6 +4059,19 @@ public:
     virtual bool is_trade_room() const override{
         return true;
     }
+
+    //  The list of what only comes by trading, at the game with this key
+    //  ("PokemonSV"). One that is not on it: the page as it was.
+    void show_list(const QString& game){
+        for (size_t c = 0; c < m_lists.size(); c++){
+            if (m_lists[c].game->id == game.toStdString()){
+                m_list = c;
+                m_list_open = true;
+                m_list_scroll = 0;
+            }
+        }
+    }
+
     virtual QString first_focus() const override{
         return "start";
     }
@@ -6319,7 +6332,9 @@ void Canvas::go_room(const QString& name){
         go_games();
         return;
     }
-    if (name == "trade"){
+    if (name == "trade" || name.startsWith("trade:")){
+        //  ("trade:PokemonSV": with the list of that game.)
+        const QString list = name.section(':', 1);
         fill_games();
         int game = -1;
         for (const HomeProgram& program : m_request.programs){
@@ -6330,14 +6345,16 @@ void Canvas::go_room(const QString& name){
         if (game < 0){
             return;
         }
-        queue_page([this, game]() -> std::unique_ptr<Page>{
+        queue_page([this, game, list]() -> std::unique_ptr<Page>{
             if (m_parked != nullptr && m_parked->plays()){
                 //  (The trading itself comes back; another program goes on behind it.)
                 if (m_parked->playing().program == TRADE_PROGRAM){
                     return take_parked();
                 }
             }
-            return std::unique_ptr<Page>(new TradeRoom(*this, game));
+            std::unique_ptr<TradeRoom> room(new TradeRoom(*this, game));
+            room->show_list(list);
+            return room;
         });
         return;
     }
