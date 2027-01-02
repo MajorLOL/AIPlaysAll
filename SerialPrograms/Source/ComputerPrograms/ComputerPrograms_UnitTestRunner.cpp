@@ -71,6 +71,7 @@
 #include "AIPlaysAll/AIPlaysAll_SaveBackup.h"
 #include "AIPlaysAll/AIPlaysAll_HuntOverview.h"
 #include "AIPlaysAll/AIPlaysAll_HuntPace.h"
+#include "AIPlaysAll/AIPlaysAll_TimeLeft.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyFilter.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
@@ -318,6 +319,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_HuntLog(ret);
     AIPlaysAll::add_tests_SaveBackup(ret);
     AIPlaysAll::add_tests_HuntPace(ret);
+    AIPlaysAll::TimeLeft::add_tests_TimeLeft(ret);
     AIPlaysAll::add_tests_ShinyFilter(ret);
     AIPlaysAll::add_tests_HuntOverview(ret);
     AIPlaysAll::add_tests_MgbaBuiltIn(ret);
