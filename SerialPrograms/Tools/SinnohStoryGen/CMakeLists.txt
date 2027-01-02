@@ -21,14 +21,33 @@ add_executable(sinnoh_storygen
     Source/Assembler.h
     Source/BattleData.cpp
     Source/BattleData.h
+    Source/BattleData_Diamond.cpp
+    Source/BattleData_Diamond.h
     Source/Decomp.cpp
     Source/Decomp.h
+    Source/Decomp_Diamond.cpp
+    Source/Decomp_Diamond.h
     Source/Decomp_Platinum.cpp
     Source/Decomp_Platinum.h
+    Source/DiamondChapter00.cpp
+    Source/DiamondChapter01.cpp
+    Source/DiamondChapter02.cpp
+    Source/DiamondChapter03.cpp
+    Source/DiamondChapter04.cpp
+    Source/DiamondChapter05.cpp
+    Source/DiamondChapter06.cpp
+    Source/DiamondChapter07.cpp
+    Source/DiamondChapter08.cpp
+    Source/DiamondChapter09.cpp
+    Source/DiamondChapter10.cpp
+    Source/DiamondGuide.cpp
+    Source/DiamondLevels.cpp
+    Source/DiamondStory.cpp
     Source/DistortionWorld.cpp
     Source/DistortionWorld.h
     Source/DsStoryJson.cpp
     Source/DsStoryJson.h
+    Source/GameFacts.h
     Source/Guide.cpp
     Source/Guide.h
     Source/Maps.cpp

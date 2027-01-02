@@ -53,7 +53,7 @@ struct StoryStep{
     std::string what;       //  The item or the Pokemon
     int count = 0;
     std::vector<int> answers;
-    //  Platinum only (PlatinumSteps.cpp).
+    //  Only on the DS (PlatinumSteps.cpp).
     std::vector<Footstep> grass;                //  The ends of a row to walk up and down
     int level = 0;                              //  To train to
     int chance = 0, low = 0, high = 0;          //  A wild one: % of the battles here, and its levels
@@ -85,7 +85,7 @@ struct Checkpoint{
     std::vector<std::string> checks;
     Journal journal;
     int badges = 0;
-    //  Platinum: what the game remembers at its end, for DsStoryJson.cpp.
+    //  On the DS: what the game remembers at its end, for DsStoryJson.cpp.
     std::set<int> flags;
     std::map<int, int> vars;
     std::map<int, int> items;
@@ -138,7 +138,7 @@ public:
     void fly(const std::string& map);
     void note(const std::string& text);
 
-    //  Platinum (PlatinumSteps.cpp): what the DS game leaves to its player.
+    //  On the DS (PlatinumSteps.cpp): what the game leaves to its player there.
     void start_game();                      //  The names and the options
     //  In the grass of this map. Bought balls are for this.
     void catch_wild(const std::string& species);
@@ -161,8 +161,8 @@ public:
     void bicycle(bool on);
     //  The game drew one door of this room: the number it keeps of each, and its warp.
     void right_door(const std::vector<std::pair<int, size_t>>& doors);
-    //  In the grass of this map, up to the level of platinum_level(). The
-    //  other maps lead to a nurse, the last one is where she is.
+    //  In the grass of this map, up to the level of platinum_level() or
+    //  diamond_level(). The other maps lead to a nurse, the last one is where she is.
     void train(const std::string& fight, std::initializer_list<const char*> way);
 
     //  Checks: the run stops when it is not so.
@@ -210,8 +210,10 @@ struct Chapter{
 };
 const std::vector<Chapter>& chapters();
 const std::vector<Chapter>& platinum_chapters();    //  PlatinumStory.cpp
-//  The level that the starter needs before a fight (PlatinumLevels.cpp).
+const std::vector<Chapter>& diamond_chapters();     //  DiamondStory.cpp: Diamond and Pearl on the DS
+//  The level that the starter needs before a fight (PlatinumLevels.cpp, DiamondLevels.cpp).
 int platinum_level(const std::string& fight, int starter);
+int diamond_level(const std::string& fight, int starter);
 
 //  Plays the story up to and with a checkpoint (empty: all of it). True if
 //  nothing stopped it. `until` is a chapter ("04") or a checkpoint ("04.02").

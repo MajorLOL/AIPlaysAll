@@ -1,0 +1,9 @@
+{
+"format":"aiplaysall-ds-story/1",
+"game":"pearl",
+"like":"diamond",
+"checkpoints":[
+{"id":"08.10","title":"Spear Pillar: two Grunts","start":[215,8,15,"E"],"end":[220,31,48,"N"],"badges":7,"tiles":16,"money":35494,"party":[{"fighter":true,"taught":[]},{"species":399,"taught":[15,249]},{"species":400,"taught":[57,70,431]}],"state":{"vars":{"0x4098":1},"set":[483,484,485,492,493,494,1023,2503]},"steps":[{"kind":"go","text":"go to SPEAR_PILLAR","from":[215,8,15,"E"],"to":[220,31,53,"N"],"to_map":220,"path":[{"walk":"W1 N10"},{"warp":1,"at":[215,7,5],"enter":"step"},{"map":[220,31,53]}]},{"kind":"trigger","text":"start scene 3","from":[220,31,53,"N"],"to":[220,31,48,"N"],"path":[{"walk":"N5"},{"trigger":3,"at":[220,31,48]},{"messages":1},{"battle":{"kind":"double","trainers":[521,527]}},{"messages":1}]},{"kind":"mend","text":"heal the party from the bag","from":[220,31,48,"N"],"to":[220,31,48,"N"]}]},
+{"id":"08.12","title":"Spear Pillar: Dialga or Palkia","start":[220,31,30,"N"],"end":[220,31,52,"S"],"badges":7,"tiles":16,"money":51414,"party":[{"fighter":true,"taught":[]},{"species":399,"taught":[15,249]},{"species":400,"taught":[57,70,431]}],"state":{"vars":{"0x4098":4},"set":[350,482,491,685,691,2433],"clear":[509,510,511,688]},"steps":[{"kind":"trigger","text":"start scene 10","from":[220,31,30,"N"],"to":[220,31,52,"S"],"path":[{"walk":"N4"},{"trigger":10,"at":[220,31,26]},{"carried":"N4"},{"messages":1},{"battle":{"kind":"legendary","species":484,"level":47,"hard":true}},{"question":[220,33],"menu":"yes_no","line":1,"answer":1},{"messages":3},{"carried":"S8"},{"messages":1},{"map":[220,31,52]}]}]}
+]
+}

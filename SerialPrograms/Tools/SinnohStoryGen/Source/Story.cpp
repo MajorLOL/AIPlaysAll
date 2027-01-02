@@ -95,7 +95,7 @@ void Story::finish(){
         last.end = stand();
         last.journal = m_world.journal();
         last.badges = m_world.badges();
-        if (m_world.is_platinum()){
+        if (m_world.on_ds()){
             last.flags = m_world.flags();
             last.vars = m_world.vars();
             last.items = m_world.items();
@@ -456,7 +456,8 @@ bool play_story(Story& story, const std::string& until, std::ostream& out){
     story.stop_after(until);
     story.world().new_game();
     try{
-        for (const Chapter& chapter : story.world().is_platinum() ? platinum_chapters() : chapters()){
+        const World& world = story.world();
+        for (const Chapter& chapter : world.is_platinum() ? platinum_chapters() : world.on_ds() ? diamond_chapters() : chapters()){
             chapter.play(story);
             story.finish();
             if (!until.empty() && (until == chapter.id || until == story.checkpoints().back().id)){

@@ -9,8 +9,9 @@ name: Sinnoh generator in C++
 # the story that is not written out (or a file edited by hand) fails here.
 #
 # The same tool plays Pokemon Platinum from pret/pokeplatinum for the Auto Story of
-# the DS games (SerialPrograms/Source/AIPlaysAll/DsStory/). Its story file is played
-# once more from that file alone, for each starter.
+# the DS games (SerialPrograms/Source/AIPlaysAll/DsStory/), and Diamond and Pearl as they
+# are on the DS. Their story files are played once more from those files alone, for each
+# starter.
 #
 # Runs only when the generator, what it writes or this file changes.
 
@@ -25,9 +26,10 @@ on:
       - 'SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/StoryData/**'
       - 'docs/BDSP-AUTOSTORY.md'
       - 'docs/images/bdsp-autostory/**'
-      - 'SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json'
-      - 'SerialPrograms/Source/AIPlaysAll/DsStory/DsStory_BattleData_Tables.h'
+      - 'SerialPrograms/Source/AIPlaysAll/Resources/ds-story/**'
+      - 'SerialPrograms/Source/AIPlaysAll/DsStory/DsStory_BattleData_*.h'
       - 'docs/PLATINUM-AUTOSTORY.md'
+      - 'docs/DIAMOND-PEARL-AUTOSTORY.md'
       - '.github/workflows/sinnoh-storygen.yml'
   pull_request:
     paths:
@@ -38,9 +40,10 @@ on:
       - 'SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/StoryData/**'
       - 'docs/BDSP-AUTOSTORY.md'
       - 'docs/images/bdsp-autostory/**'
-      - 'SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json'
-      - 'SerialPrograms/Source/AIPlaysAll/DsStory/DsStory_BattleData_Tables.h'
+      - 'SerialPrograms/Source/AIPlaysAll/Resources/ds-story/**'
+      - 'SerialPrograms/Source/AIPlaysAll/DsStory/DsStory_BattleData_*.h'
       - 'docs/PLATINUM-AUTOSTORY.md'
+      - 'docs/DIAMOND-PEARL-AUTOSTORY.md'
       - '.github/workflows/sinnoh-storygen.yml'
   workflow_dispatch:
 
@@ -144,3 +147,24 @@ jobs:
           platinum chapter-guide "$guide"
           git diff --stat -- "$story" "$tables" "$guide"
           git diff --exit-code --quiet -- "$story" "$tables" "$guide"
+
+      - name: Diamond's and Pearl's stories, their tables and their guide
+        shell: bash
+        run: |
+          exe=build/sinnoh_storygen
+          if [ -f build/Release/sinnoh_storygen.exe ]; then exe=build/Release/sinnoh_storygen.exe; fi
+          stories=SerialPrograms/Source/AIPlaysAll/Resources/ds-story
+          tables=SerialPrograms/Source/AIPlaysAll/DsStory/DsStory_BattleData_Diamond.h
+          guide=docs/DIAMOND-PEARL-AUTOSTORY.md
+          game(){ "$exe" --diamond pokediamond --platinum pokeplatinum --game "$@"; }
+          game diamond-ds check-scripts
+          game diamond-ds ds-story "$stories/diamond.json" > play.txt || { tail -n 40 play.txt; exit 1; }
+          game pearl-ds ds-story "$stories/pearl.json" like "$stories/diamond.json" > play.txt || { tail -n 40 play.txt; exit 1; }
+          for name in diamond pearl; do
+            game "$name-ds" replay "$stories/$name.json" > play.txt || { tail -n 40 play.txt; exit 1; }
+            tail -n 3 play.txt
+          done
+          game diamond-ds battle-data "$tables"
+          game diamond-ds chapter-guide "$guide"
+          git diff --stat -- "$stories" "$tables" "$guide"
+          git diff --exit-code --quiet -- "$stories" "$tables" "$guide"

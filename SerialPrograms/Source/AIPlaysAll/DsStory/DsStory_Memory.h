@@ -4,9 +4,10 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  Reads the main memory of a DS that plays Pokemon Platinum (US, both
- *  revisions): where the player stands, what a script waits for, what a battle
- *  asks, what a menu has under its cursor. So a program can look after every
- *  step whether the game did what it wanted, and never has to count pictures.
+ *  revisions), Diamond or Pearl (US, revision 5): where the player stands, what
+ *  a script waits for, what a battle asks, what a menu has under its cursor. So
+ *  a program can look after every step whether the game did what it wanted, and
+ *  never has to count pictures.
  *
  *  It only reads, and it trusts nothing: during a change of screen a pointer
  *  can lead anywhere. A question that has no sensible answer at this moment
@@ -761,9 +762,13 @@ struct OptionsState{
     int cursor = 0;
     //  Text speed, sound, battle scene, battle style, buttons, frame, as shown.
     std::array<uint8_t, 6> values{};
+    //  The row of each of them.
+    std::array<uint8_t, 6> rows{0, 1, 2, 3, 4, 5};
     bool changed = false;
     bool accepts_input = false;
     bool asks_to_save = false;      //  a yes/no menu: A is yes
+    //  B forgets the changes without a question: only A on CLOSE_ROW keeps them.
+    bool b_forgets = false;
 
     bool operator==(const OptionsState&) const = default;
 };
@@ -1024,6 +1029,9 @@ private:
     int read_message(const Gen4Layout& at, uint32_t context, ScriptWait wait) const;
     std::string read_text(uint32_t address, uint32_t max_letters) const;
     uint32_t loaded_map(const Gen4Layout& at, uint32_t field, int x, int z, int* local_x, int* local_z) const;
+    //  The floor of a loaded piece of the map, measured from the middle of it, in
+    //  Diamond and Pearl.
+    std::optional<double> height_on_triangles(const Gen4Layout& at, uint32_t floor, double x, double z, double beside) const;
 
     std::optional<Pokemon> read_pokemon(const Gen4Layout& at, uint32_t address, bool in_party) const;
     std::optional<std::vector<Pokemon>> read_party(const Gen4Layout& at, uint32_t address) const;

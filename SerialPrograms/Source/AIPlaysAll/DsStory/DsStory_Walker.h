@@ -114,6 +114,9 @@ struct WaySearch{
     //  Tiles that must not be stepped on, unless they are a goal: where scenes
     //  start and warps are.
     std::set<std::pair<int, int>> avoid;
+    //  Where the floor isn't what it looks like: the tiles that the story walks
+    //  on. Any other costs more. Empty: everywhere else.
+    std::set<std::pair<int, int>> known;
     //  Presses that did nothing: x, z, direction.
     std::set<std::tuple<int, int, Facing>> no_use;
     //  Trainers who are beaten already look for nobody.

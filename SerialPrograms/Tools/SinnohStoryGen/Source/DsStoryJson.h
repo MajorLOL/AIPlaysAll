@@ -33,13 +33,19 @@ FRLGStoryGen::Json ds_story_for_all(const std::vector<std::pair<int, FRLGStoryGe
 FRLGStoryGen::Json ds_story_any_hour(std::ostream& out, const Decomp& decomp, const FRLGStoryGen::Json& story);
 //  Compact, one checkpoint per line.
 std::string ds_story_text(const FRLGStoryGen::Json& story);
+//  Two versions of a game have nearly the same story. The file of the second one
+//  then has "like": the game of the first, and only what is not the same there:
+//  members of the file, and whole checkpoints, each for the one with its id.
+FRLGStoryGen::Json ds_story_like(const FRLGStoryGen::Json& first, const FRLGStoryGen::Json& story);
+//  And back to all of it. The first one is the file of that name next to it.
+FRLGStoryGen::Json read_ds_story(const std::string& path);
 
 //  Plays the file again from its own directions, answers and lists alone, with
 //  each starter, and at other hours: each step has to start where the one before ended, and has to do
 //  exactly what the file says; and each checkpoint has to leave the party, the
 //  money and the game's flags as the file says. Throws when it is not so. True
 //  when it ends in the Hall of Fame.
-bool check_ds_story(std::ostream& out, const Decomp& decomp, const std::string& text);
+bool check_ds_story(std::ostream& out, const Decomp& decomp, const FRLGStoryGen::Json& story);
 
 
 }

@@ -109,7 +109,9 @@ struct StoryQuestion{
 };
 
 struct StoryBattle{
-    enum class Kind : uint8_t{ TRAINER, DOUBLE, TAG, LEGENDARY };
+    //  FIRST: the wild one of Diamond and Pearl, before the player has a bag. It
+    //  may be lost.
+    enum class Kind : uint8_t{ TRAINER, DOUBLE, TAG, LEGENDARY, FIRST };
     Kind kind = Kind::TRAINER;
     std::vector<uint16_t> trainers;
     uint16_t partner = 0;
@@ -117,7 +119,7 @@ struct StoryBattle{
     bool perhaps = false;       //  and may miss him
     bool hard = false;          //  has to be won with all that the bag has
     bool save_pp = false;       //  the PP have to last for the next one too
-    uint16_t species = 0;       //  LEGENDARY
+    uint16_t species = 0;       //  LEGENDARY, FIRST
     uint8_t level = 0;
 
     bool operator==(const StoryBattle&) const = default;
@@ -258,7 +260,11 @@ struct StoryFile{
 
 //  Reads the story of this starter. Throws a std::runtime_error that says in
 //  plain English what is wrong with the file, and where.
-StoryFile read_story(const std::string& json, uint16_t starter);
+//
+//  "base" is for the other version of a game: then "json" has only the
+//  checkpoints that are not the same there, and "base" is the whole story of the
+//  game that its "like" names.
+StoryFile read_story(const std::string& json, uint16_t starter, const std::string& base = std::string());
 
 
 }

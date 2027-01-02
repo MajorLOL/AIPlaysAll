@@ -30,11 +30,18 @@ namespace AIPlaysAll{
 namespace DsStory{
 
 
+struct Gen4Layout;
+
+
 class PretendMemory{
 public:
     //  A cartridge of Pokemon Platinum (US) whose save data has been read, and
     //  which shows nothing yet (Scene::LOADING).
     explicit PretendMemory(uint8_t revision = 0);
+    //  The same for another game that is known (gen4_layouts).
+    explicit PretendMemory(const Gen4Layout& game);
+
+    const Gen4Layout& layout() const{ return *m_layout; }
 
     const uint8_t* ram() const{ return m_ram.data(); }
     uint8_t* ram(){ return m_ram.data(); }
@@ -54,6 +61,7 @@ public:
     void set_party(const std::vector<Pokemon>& party);
     void set_bag(const Bag& bag);
     void set_boxed_pokemon(const std::vector<Pokemon>& pokemon);
+    //  Nothing happens in a game without such rooms.
     void set_drawn_door(const std::optional<DrawnDoor>& door);
     //  What the cartridge holds. At the start: a save, and it is this game's.
     void set_save_info(const SaveInfo& info);
@@ -126,6 +134,12 @@ private:
     void write_manager(uint32_t manager, Scene scene, uint32_t state, bool running, uint32_t data, uint32_t arguments);
     //  Puts a screen in front and gives it its data.
     void open(Scene scene, uint32_t state, bool running, uint32_t data, uint32_t arguments);
+
+    //  The floor of a piece of the map, in the two ways that the games keep it.
+    //  "height_at" and "slope_at" go by tiles of the piece.
+    using OfTile = std::function<double(int column, int row)>;
+    uint32_t write_plates(const std::string& number, const OfTile& height_at, const OfTile& slope_at);
+    uint32_t write_triangles(const std::string& number, const OfTile& height_at, const OfTile& slope_at);
 
     uint32_t write_menu(const std::string& name, const MenuState& menu);
     uint32_t write_list(const std::string& name, const MenuState& menu);

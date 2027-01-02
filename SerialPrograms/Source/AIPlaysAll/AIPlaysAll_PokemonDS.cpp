@@ -1034,7 +1034,7 @@ PokemonDSList::PokemonDSList()
 std::vector<PanelEntry> PokemonDSList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- Story, in a DS emulator (experimental) ----");
-    ret.emplace_back(std::make_unique<DsStory::PlatinumAutoStory_Descriptor>(CATEGORY));
+    ret.emplace_back(std::make_unique<DsStory::AutoStory_Descriptor>(CATEGORY));
     ret.emplace_back("---- On a DS or a 3DS (experimental) ----");
     ret.emplace_back(std::make_unique<SeedFinder_Descriptor>());
     ret.emplace_back(std::make_unique<TimedStart_Descriptor>());

@@ -11,6 +11,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <iterator>
@@ -358,6 +359,19 @@ size_t ask_everything(const GameMemory& memory){
 //  The tests
 //
 
+//  The same test for each game that is known.
+class GameTest : public UnitTest{
+public:
+    GameTest(const std::string& name, const Gen4Layout& game)
+        : UnitTest(&game == &gen4_layouts()[0] ? name : name + " (" + game.game_code + ")")
+        , m_game(game)
+    {}
+
+protected:
+    const Gen4Layout& m_game;
+};
+
+
 class Test_Cartridge : public UnitTest{
 public:
     Test_Cartridge() : UnitTest("AIPlaysAll::DsStory::Memory - which cartridge"){}
@@ -379,6 +393,16 @@ public:
             failures.check(reader(memory).problem().empty() && reader(memory).ready(), "Revision " + std::to_string(revision) + ": " + reader(memory).problem());
             failures.check(reader(memory).scene().scene == Scene::LOADING, "Nothing is shown yet");
         }
+        for (const Gen4Layout& game : gen4_layouts()){
+            PretendMemory memory(game);
+            for (uint8_t revision : {game.first_revision, game.last_revision}){
+                memory.set_game(game.game_code, revision);
+                failures.check(
+                    reader(memory).problem().empty() && reader(memory).ready() && reader(memory).layout() == &game,
+                    std::string(game.name) + ", revision " + std::to_string(revision) + ": " + reader(memory).problem()
+                );
+            }
+        }
         auto told = [&](const std::string& code, uint8_t revision, const std::string& part){
             PretendMemory memory;
             memory.set_game(code, revision);
@@ -388,19 +412,26 @@ public:
         };
         told("CPUE", 2, "revision 2");
         told("CPUD", 0, "another language");
-        told("ADAE", 0, "does not know this game");
+        told("CPUE", 2, "only knows revision 0 to 1 of it");
+        told("ADAE", 0, "This is revision 0 of Pokemon Diamond (US). Auto Story only knows revision 5 of it.");
+        told("ADAE", 6, "revision 6");
+        told("APAE", 4, "only knows revision 5 of it");
+        told("APAJ", 5, "another language");
+        told("BXXE", 0, "does not know this game");
         told("\x01\x02\x03\x04", 0, "????");
 
         //  The right cartridge with something else in the memory.
         auto broken = [&](const std::string& what, const std::string& part, const std::function<void(PretendMemory& memory, const Gen4Layout& at)>& change){
-            PretendMemory memory;
-            fill(memory);
-            memory.show_field(field_with({}));
-            failures.check(reader(memory).problem().empty(), what + ", before");
-            change(memory, *reader(memory).layout());
-            const std::string text = reader(memory).problem();
-            failures.check(text.find(part) != std::string::npos, what + ": " + text);
-            failures.check(!reader(memory).ready() && reader(memory).scene().scene == Scene::UNKNOWN, what + ": not read");
+            for (const Gen4Layout& game : gen4_layouts()){
+                PretendMemory memory(game);
+                fill(memory);
+                memory.show_field(field_with({}));
+                failures.check(reader(memory).problem().empty(), what + ", before");
+                change(memory, game);
+                const std::string text = reader(memory).problem();
+                failures.check(text.find(part) != std::string::npos, what + ": " + text);
+                failures.check(!reader(memory).ready() && reader(memory).scene().scene == Scene::UNKNOWN, what + ": not read");
+            }
         };
         broken("Tasks elsewhere", "running tasks", [](PretendMemory& memory, const Gen4Layout& at){
             memory.write_u32(at.statics.system + at.system.tasks, 0x02123457);
@@ -429,13 +460,13 @@ public:
 };
 
 
-class Test_Player : public UnitTest{
+class Test_Player : public GameTest{
 public:
-    Test_Player() : UnitTest("AIPlaysAll::DsStory::Memory - player, field and map"){}
+    explicit Test_Player(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Memory - player, field and map", game){}
 
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         Failures failures;
-        PretendMemory memory;
+        PretendMemory memory(m_game);
         fill(memory);
         const PlayerState player = some_player();
 
@@ -554,13 +585,13 @@ public:
 };
 
 
-class Test_Save : public UnitTest{
+class Test_Save : public GameTest{
 public:
-    Test_Save() : UnitTest("AIPlaysAll::DsStory::Memory - flags, party and bag"){}
+    explicit Test_Save(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Memory - flags, party and bag", game){}
 
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         Failures failures;
-        PretendMemory memory;
+        PretendMemory memory(m_game);
 
         //  Flags and variables, with a look at what changed.
         const std::vector<bool> flags = reader(memory).all_flags();
@@ -582,7 +613,11 @@ public:
         //  The dark rooms of a Gym.
         failures.check(!reader(memory).drawn_door(), "No dark room");
         memory.set_drawn_door(DrawnDoor{6, 14, 21});
-        failures.check(reader(memory).drawn_door() == DrawnDoor{6, 14, 21}, "The right door of the dark room");
+        if (m_game.map_puzzle.dark_rooms == Gen4Layout::NOT_THERE){
+            failures.check(!reader(memory).drawn_door(), "A game without dark rooms");
+        }else{
+            failures.check(reader(memory).drawn_door() == DrawnDoor{6, 14, 21}, "The right door of the dark room");
+        }
         memory.set_drawn_door(std::nullopt);
         failures.check(!reader(memory).drawn_door(), "No dark room any more");
         int changed = 0;
@@ -677,13 +712,13 @@ public:
 };
 
 
-class Test_Scripts : public UnitTest{
+class Test_Scripts : public GameTest{
 public:
-    Test_Scripts() : UnitTest("AIPlaysAll::DsStory::Memory - scripts, texts and menus"){}
+    explicit Test_Scripts(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Memory - scripts, texts and menus", game){}
 
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         Failures failures;
-        PretendMemory memory;
+        PretendMemory memory(m_game);
         fill(memory);
 
         failures.check(!reader(memory).script(), "No script yet");
@@ -710,15 +745,17 @@ public:
         script.menu = some_list(20, 8, 5, 3);
         check("A list of a script");
         failures.check(reader(memory).script()->menu->selected() == 8 && reader(memory).script()->menu->value() == 24, "The row in a list");
-        script.wait_function = reader(memory).layout()->functions.tutor_wait;
-        script.menu = some_list(9, 1, 5, 2);
-        script.menu->values.back() = 0xFFFE;
-        memory.set_script(script);
-        script.menu->values.back() = MenuState::CANCEL;
-        failures.check(reader(memory).script() == script, "The moves of a tutor");
-        script.menu->accepts_input = false;
-        memory.set_script(script);
-        failures.check(reader(memory).script() == script, "The moves of a tutor that were only just drawn");
+        if (m_game.functions.tutor_wait != Gen4Layout::NOT_THERE){
+            script.wait_function = m_game.functions.tutor_wait;
+            script.menu = some_list(9, 1, 5, 2);
+            script.menu->values.back() = 0xFFFE;
+            memory.set_script(script);
+            script.menu->values.back() = MenuState::CANCEL;
+            failures.check(reader(memory).script() == script, "The moves of a tutor");
+            script.menu->accepts_input = false;
+            memory.set_script(script);
+            failures.check(reader(memory).script() == script, "The moves of a tutor that were only just drawn");
+        }
         script.wait_function = 0;
         script.wait = ScriptWait::YES_NO;
         script.menu = some_menu({0, -2}, 1);
@@ -803,7 +840,8 @@ public:
         memory.set_frame(frame);
         failures.check(reader(memory).frame() == frame, "Buttons and touch");
         //  The number next to it starts again in every loop.
-        failures.check(reader(memory).read_u32(0x021BF67C + 0x2C) == 123456, "The place of the counter");
+        const uint32_t system = std::string(m_game.game_code) == "CPUE" ? 0x021BF67C : 0x021C48B8;
+        failures.check(reader(memory).read_u32(system + 0x2C) == 123456, "The place of the counter");
         frame = UiFrame();
         frame.text_printing = true;
         memory.set_frame(frame);
@@ -856,13 +894,13 @@ public:
 };
 
 
-class Test_Battle : public UnitTest{
+class Test_Battle : public GameTest{
 public:
-    Test_Battle() : UnitTest("AIPlaysAll::DsStory::Memory - battle"){}
+    explicit Test_Battle(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Memory - battle", game){}
 
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         Failures failures;
-        PretendMemory memory;
+        PretendMemory memory(m_game);
         fill(memory);
         memory.show_field(field_with({FieldTask::ENCOUNTER, FieldTask::SCRIPT}));
         BattleState battle = some_battle();
@@ -1065,13 +1103,13 @@ public:
 };
 
 
-class Test_Screens : public UnitTest{
+class Test_Screens : public GameTest{
 public:
-    Test_Screens() : UnitTest("AIPlaysAll::DsStory::Memory - screens"){}
+    explicit Test_Screens(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Memory - screens", game){}
 
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         Failures failures;
-        PretendMemory memory;
+        PretendMemory memory(m_game);
         fill(memory);
         memory.show_field(field_with({}));
 
@@ -1191,11 +1229,13 @@ public:
         options.cursor = 6;
         options.values = {2, 1, 1, 1, 0, 19};
         options.accepts_input = true;
+        options.b_forgets = !m_game.options.asks_to_save;
+        std::copy(std::begin(m_game.options.rows), std::end(m_game.options.rows), options.rows.begin());
         memory.show(options);
         failures.check(reader(memory).options() == options, "The options");
         options.changed = true;
         options.accepts_input = false;
-        options.asks_to_save = true;
+        options.asks_to_save = m_game.options.asks_to_save;
         memory.show(options);
         failures.check(reader(memory).options() == options, "Changed options");
 
@@ -1339,9 +1379,9 @@ public:
 };
 
 
-class Test_Rubbish : public UnitTest{
+class Test_Rubbish : public GameTest{
 public:
-    Test_Rubbish() : UnitTest("AIPlaysAll::DsStory::Memory - rubbish in the memory"){}
+    explicit Test_Rubbish(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Memory - rubbish in the memory", game){}
 
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         std::mt19937 random(20260101);
@@ -1412,7 +1452,7 @@ public:
             },
         };
 
-        PretendMemory memory;
+        PretendMemory memory(m_game);
         fill(memory);
         for (const std::function<void(PretendMemory&)>& screen : screens){
             screen(memory);
@@ -1469,17 +1509,220 @@ public:
 };
 
 
+//  What is different in Diamond and Pearl.
+class Test_DiamondPearl : public GameTest{
+public:
+    explicit Test_DiamondPearl(const Gen4Layout& game) : GameTest("AIPlaysAll::DsStory::Memory - only in Diamond and Pearl", game){}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Failures failures;
+        PretendMemory memory(m_game);
+        fill(memory);
+
+        //  The League wakes the player up further to the south than in Platinum.
+        PlayerState player = some_player();
+        player.heal_spot = Place{175, 4, 6};
+        memory.set_player(player);
+        failures.check(reader(memory).player()->heal_spot == Place{175, 4, 6}, "The last of the places to wake up");
+        failures.check(reader(memory).read_u16(save_block(memory, m_game.save.field) + m_game.field_save.heal_spot) == 20, "Its number");
+
+        //  Shops and healing are in an overlay that is longer in Pearl.
+        const bool pearl = std::string(m_game.game_code) == "APAE";
+        memory.show_field(field_with({FieldTask::SHOP}));
+        const uint32_t task = reader(memory).read_u32(reader(memory).read_u32(m_game.statics.field_system) + m_game.field.task);
+        auto kind_of = [&](uint32_t function){
+            memory.write_u32(task + m_game.field_task.function, function + 1);
+            return reader(memory).field()->task();
+        };
+        failures.check(kind_of(pearl ? 0x0223D4B8 : 0x0223D4AC) == FieldTask::SHOP, "A shop");
+        failures.check(kind_of(pearl ? 0x0223D4AC : 0x0223D4B8) == FieldTask::OTHER, "The shop of the other version");
+        failures.check(kind_of(pearl ? 0x0224C300 : 0x0224C2F4) == FieldTask::HEALING, "A Pokemon Center");
+        failures.check(kind_of(0x02038D48) == FieldTask::SCRIPT && kind_of(0x0203E950) == FieldTask::OTHER, "A script, and that of Platinum");
+
+        //  The steps of the party screen, by the numbers of these games.
+        PartyMenuState party;
+        party.menu = some_menu({0, -2}, 0);
+        memory.show(party);
+        const uint32_t processes = reader(memory).read_u32(reader(memory).read_u32(m_game.statics.field_system) + m_game.field.processes);
+        const uint32_t manager = reader(memory).read_u32(processes + m_game.processes.child);
+        const std::pair<uint32_t, PartyPhase> steps[] = {
+            {1, PartyPhase::CHOOSE_POKEMON}, {2, PartyPhase::CONTEXT_MENU}, {3, PartyPhase::MESSAGE}, {5, PartyPhase::BUSY},
+            {6, PartyPhase::MOVE_LIST}, {10, PartyPhase::YES_NO}, {12, PartyPhase::BUSY}, {13, PartyPhase::CONTEXT_MENU},
+            {15, PartyPhase::MESSAGE}, {17, PartyPhase::CHOOSE_POKEMON}, {20, PartyPhase::BUSY}, {21, PartyPhase::MESSAGE},
+            {23, PartyPhase::YES_NO}, {24, PartyPhase::SWITCH_TARGET}, {26, PartyPhase::HP_TRANSFER}, {27, PartyPhase::BUSY}, {30, PartyPhase::BUSY},
+        };
+        for (const auto& [step, phase] : steps){
+            memory.write_u32(manager + m_game.manager.state, step);
+            const std::optional<PartyMenuState> read = reader(memory).party_menu();
+            failures.check(read && read->phase == phase, "Step " + std::to_string(step) + " of the party screen");
+        }
+
+        //  The rows of the options: text speed, scene, style, sound, buttons, frame.
+        memory.show(OptionsState());
+        const uint32_t options = reader(memory).read_u32(
+            reader(memory).read_u32(reader(memory).read_u32(reader(memory).read_u32(m_game.statics.field_system) + m_game.field.processes) + m_game.processes.child) + m_game.manager.data
+        );
+        for (uint16_t c = 0; c < 6; c++){
+            memory.write_u16(options + 0x5C + c * 0x54u + 2, (uint16_t)(c + 10));
+        }
+        failures.check(reader(memory).options() && reader(memory).options()->values == std::array<uint8_t, 6>{10, 13, 11, 12, 14, 15}, "The order of the options");
+        check_main_menu(failures);
+        check_save(failures);
+        check_triangles(failures);
+        return failures.result();
+    }
+
+private:
+    //  Seven rows: what lies behind them isn't one.
+    void check_main_menu(Failures& failures) const{
+        PretendMemory memory(m_game);
+        MainMenuState menu;
+        menu.present[MainMenuState::CONTINUE] = true;
+        menu.accepts_input = true;
+        memory.show(menu);
+        const uint32_t manager = reader(memory).read_u32(m_game.statics.application + m_game.application.current);
+        const uint32_t data = reader(memory).read_u32(manager + m_game.manager.data);
+        for (uint32_t c = 6; c < 9; c++){
+            memory.write_u32(data + 0xCC + c * 4, 1);
+        }
+        const std::optional<MainMenuState> read = reader(memory).main_menu();
+        failures.check(read && read->present == std::array<bool, 8>{true, false, false, false, false, false, true, false}, "The rows of the main menu");
+    }
+
+    //  The save data by the numbers themselves: a memory that is written by the
+    //  same table as it is read by wouldn't show a wrong number in the table.
+    void check_save(Failures& failures) const{
+        PretendMemory memory(m_game);
+        fill(memory);
+        const auto read = reader(memory);
+        const uint32_t save = read.read_u32(0x021C59C8);
+        auto block = [&](uint32_t id, uint32_t bytes){
+            const uint32_t page = save + 0x20224 + id * 16;
+            const uint32_t size = read.read_u32(page + 4);
+            failures.check(read.read_u32(page) == id && size >= bytes && size <= bytes + 4, "Block " + std::to_string(id) + " of the save data");
+            return save + 0x214 + read.read_u32(page + 8);
+        };
+        failures.check(read.read_u32(block(1, 0x2C) + 0x18) == some_player().money, "The money");
+        failures.check(read.read_u32(block(2, 0x590) + 4) == 6, "The size of the party");
+        failures.check(read.read_u16(block(3, 0x774)) == 17, "The first item of the bag");
+        failures.check(read.read_u16(block(6, 0xA0) + 0x8E) == 1, "The running shoes");
+        block(4, 0x3AC);
+        block(5, 0xE8);
+        block(10, 0x74C);
+        block(35, 0x121C8);
+    }
+    static uint32_t save_block(const PretendMemory& memory, const SaveBlock& block){
+        const Gen4Layout& at = memory.layout();
+        const uint32_t save = reader(memory).read_u32(at.statics.save);
+        return save + at.save.body + reader(memory).read_u32(save + at.save.pages + block.id * 16 + 8);
+    }
+
+    //  A floor that was put together by hand, in the way of these games: a slope
+    //  that rises to the east in the cell in the northwest, a bridge over it, and
+    //  a cell without anything.
+    void check_triangles(Failures& failures) const{
+        PretendMemory memory(m_game);
+        fill(memory);
+        MapGrid house;
+        house.id = 40;
+        house.width = 1;
+        house.height = 1;
+        house.maps = {414};
+        memory.set_map(house, 8, 8, some_tile);
+        memory.show_field(field_with({}));
+        const uint32_t land = reader(memory).read_u32(reader(memory).read_u32(m_game.statics.field_system) + m_game.field.land);
+        uint32_t map = 0;
+        for (uint32_t c = 0; c < 4; c++){
+            map = std::max(map, reader(memory).read_u32(land + m_game.land.maps + c * 4));
+        }
+        constexpr uint32_t PLACE = 0x023D0000;
+        constexpr uint32_t ONE = 4096;
+        const uint32_t part[] = {PLACE, PLACE + 0x100, PLACE + 0x200, PLACE + 0x300, PLACE + 0x400, PLACE + 0x500, PLACE + 0x600, PLACE + 0x700};
+        for (uint32_t c = 0; c < 7; c++){
+            memory.write_u32(part[7] + c * 4, part[c]);
+        }
+        memory.write_u32(part[7] + 0x1C, 1);
+        memory.write_u32(map + m_game.loaded_map.heights, part[7]);
+        //  Two cells of 256 x 512 units beside each other.
+        memory.write_u16(part[0], 2);
+        memory.write_u16(part[0] + 2, 1);
+        memory.write_u32(part[0] + 4, (uint32_t)-256 * ONE);
+        memory.write_u32(part[0] + 8, (uint32_t)-256 * ONE);
+        memory.write_u32(part[0] + 0x14, 256 * ONE);
+        memory.write_u32(part[0] + 0x18, 512 * ONE);
+        //  Plates: two of the slope, two of the bridge.
+        const uint16_t plates[4][4] = {{1, 0, 2, 0}, {3, 1, 2, 0}, {0, 2, 1, 1}, {3, 1, 2, 1}};
+        const int32_t constants[4] = {-64, -64, -100, -100};
+        for (uint32_t c = 0; c < 4; c++){
+            for (uint32_t i = 0; i < 4; i++){
+                memory.write_u16(part[1] + c * 12 + i * 2, plates[c][i]);
+            }
+            memory.write_u32(part[1] + c * 12 + 8, (uint32_t)(constants[c] * (int32_t)ONE));
+        }
+        //  Cells: three strips, and none.
+        memory.write_u16(part[2], 3);
+        memory.write_u16(part[2] + 2, 1);
+        //  Strips from number 1 on: ends, how many plates, from where.
+        const int32_t ends[3] = {-128, 0, 256};
+        const uint16_t counts[3] = {2, 4, 0};
+        const uint32_t starts[3] = {0, 2, 6};
+        for (uint32_t c = 0; c < 3; c++){
+            const uint32_t strip = part[3] + (c + 1) * 10;
+            memory.write_u16(strip, counts[c]);
+            memory.write_u32(strip + 2, (uint32_t)(ends[c] * (int32_t)ONE));
+            memory.write_u32(strip + 6, starts[c]);
+        }
+        const int32_t points[4][2] = {{-256, -256}, {0, -256}, {-256, 0}, {0, 0}};
+        for (uint32_t c = 0; c < 4; c++){
+            memory.write_u32(part[4] + c * 12, (uint32_t)(points[c][0] * (int32_t)ONE));
+            memory.write_u32(part[4] + c * 12 + 8, (uint32_t)(points[c][1] * (int32_t)ONE));
+        }
+        //  A quarter up for each step to the east, and flat.
+        memory.write_u32(part[5], (uint32_t)-(int32_t)(ONE / 4));
+        memory.write_u32(part[5] + 4, ONE);
+        memory.write_u32(part[5] + 12 + 4, ONE);
+        const uint16_t access[6] = {0, 1, 0, 1, 2, 3};
+        for (uint32_t c = 0; c < 6; c++){
+            memory.write_u16(part[6] + c * 2, access[c]);
+        }
+
+        const GameMemory read = reader(memory);
+        //  A tile lies 16 x its number + 8 - 256 from the middle.
+        failures.check(read.height(0, 0, 0) == 64 - 248 / 4., "A slope to the east, in the west");
+        failures.check(read.height(15, 7, 0) == 64 - 8 / 4., "A slope to the east, in the east");
+        failures.check(read.height(7, 8, 0) == 64 - 136 / 4. && read.height(7, 8, 90) == 100., "Under the bridge, and on it");
+        failures.check(read.height(7, 7, 90) == 64 - 136 / 4., "North of the bridge");
+        //  On the line between the two triangles: both have it.
+        failures.check(read.height(8, 7, 0) == 64 - 120 / 4., "On an edge");
+        failures.check(!read.height(7, 20, 0), "A strip without a floor");
+        failures.check(!read.height(20, 7, 0), "A cell without a floor");
+
+        //  A strip that ends at the middle of a tile: the tile is in the next one.
+        memory.write_u32(part[3] + 10 + 2, (uint32_t)(-136 * (int32_t)ONE));
+        failures.check(read.height(7, 7, 90) == 100. && read.height(7, 6, 90) == 64 - 136 / 4., "On the line between two strips");
+        //  Only one triangle of the two: no floor behind its long side.
+        memory.write_u16(part[3] + 10, 1);
+        failures.check(read.height(0, 0, 0) == 64 - 248 / 4. && !read.height(15, 6, 0), "Behind the long side of a triangle");
+    }
+};
+
+
 }
 
 void add_tests_DsStoryMemory(UnitTestDatabase& database){
     database.add<Test_Cartridge>();
-    database.add<Test_Player>();
-    database.add<Test_Save>();
-    database.add<Test_Scripts>();
-    database.add<Test_Battle>();
-    database.add<Test_Screens>();
     database.add<Test_Touch>();
-    database.add<Test_Rubbish>();
+    for (const Gen4Layout& game : gen4_layouts()){
+        database.add<Test_Player>(game);
+        database.add<Test_Save>(game);
+        database.add<Test_Scripts>(game);
+        database.add<Test_Battle>(game);
+        database.add<Test_Screens>(game);
+        database.add<Test_Rubbish>(game);
+        if (game.triangles.used){
+            database.add<Test_DiamondPearl>(game);
+        }
+    }
 }
 
 

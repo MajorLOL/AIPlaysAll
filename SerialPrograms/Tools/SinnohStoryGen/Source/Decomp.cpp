@@ -5,6 +5,7 @@
  */
 
 #include "Decomp.h"
+#include "Decomp_Diamond.h"
 #include "Decomp_Platinum.h"
 #include "../../FRLGStoryGen/Source/Json.h"
 
@@ -249,8 +250,9 @@ std::string Names::var(int id) const{
 }
 
 
-Decomp::Decomp(std::string diamond, std::string platinum)
-    : m_diamond(std::move(diamond))
+Decomp::Decomp(std::string diamond, std::string platinum, Edition edition)
+    : m_pearl(edition == Edition::Pearl)
+    , m_diamond(std::move(diamond))
     , m_platinum(std::move(platinum))
 {
     if (m_platinum.empty()){
@@ -258,9 +260,14 @@ Decomp::Decomp(std::string diamond, std::string platinum)
     }
     read_names();
     read_headers();
+    if (edition != Edition::Remakes){
+        m_diamond_files = std::make_unique<DiamondFiles>(*this, m_pearl);
+        m_facts = m_diamond_files.get();
+    }
 }
 Decomp::Decomp(std::string platinum)
     : m_files(std::make_unique<PlatinumFiles>(platinum))
+    , m_facts(m_files.get())
     , m_platinum(std::move(platinum))
 {
     m_names = m_files->names();
@@ -310,6 +317,8 @@ std::string Decomp::revision() const{
     return head.size() >= 40 ? head.substr(0, 40) : "default branch";
 }
 
+
+enum : int{ SPEAR_PILLAR_OF_DIAMOND = 22 };
 
 //  "NARC_scr_seq_release_narc_0170_bin" -> 170
 int narc_number(const std::string& text){
@@ -377,6 +386,9 @@ void Decomp::read_headers(){
         }
         map.name = iter->second.substr(4);
         map.matrix = narc_number(fields[2]);
+        if (m_pearl && map.matrix == SPEAR_PILLAR_OF_DIAMOND){
+            map.matrix++;       //  MapHeader_GetMatrixId
+        }
         map.scripts = narc_number(fields[3]);
         map.init_scripts = narc_number(fields[4]);
         map.messages = narc_number(fields[5]);
@@ -795,7 +807,8 @@ const WildEncounters& Decomp::encounters(int id) const{
         slot = std::make_unique<WildEncounters>(m_files->encounters(id));
         return *slot;
     }
-    Bytes data = read_bytes(narc_path(m_diamond + "/files/fielddata/encountdata/d_enc_data", id));
+    //  Pearl has a folder of its own, with the same numbers.
+    Bytes data = read_bytes(narc_path(m_diamond + "/files/fielddata/encountdata/" + (m_pearl ? "p" : "d") + "_enc_data", id));
     auto ret = std::make_unique<WildEncounters>();
     ret->land_rate = static_cast<int>(data.u32(0));
     for (size_t i = 0; i < 12; i++){
@@ -804,6 +817,10 @@ const WildEncounters& Decomp::encounters(int id) const{
         wild.max_level = wild.min_level;
         wild.species = m_names.species_name(static_cast<int>(data.u32(8 + i * 8)));
         ret->land.emplace_back(wild);
+    }
+    for (size_t i = 0; i < 2; i++){
+        ret->day.emplace_back(m_names.species_name(static_cast<int>(data.u32(108 + i * 4))));
+        ret->night.emplace_back(m_names.species_name(static_cast<int>(data.u32(116 + i * 4))));
     }
     ret->surf_rate = static_cast<int>(data.u32(204));
     for (size_t i = 0; i < 5; i++){

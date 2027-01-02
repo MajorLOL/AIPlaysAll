@@ -1,9 +1,10 @@
-/*  Sinnoh Story Generator: the guide to the checkpoints of Platinum
+/*  Sinnoh Story Generator: the guides to the checkpoints of the games on the DS
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  docs/PLATINUM-AUTOSTORY.md: for each checkpoint where it starts and what
- *  happens in it, from the story as it was played.
+ *  docs/PLATINUM-AUTOSTORY.md and docs/DIAMOND-PEARL-AUTOSTORY.md: for each
+ *  checkpoint where it starts and what happens in it, from the story as it was
+ *  played.
  *
  */
 
@@ -18,7 +19,10 @@ namespace PokemonAutomation{
 namespace SinnohStoryGen{
 
 
-std::string platinum_guide(Story& story);
+std::string ds_guide(Story& story);
+
+//  The page of Diamond and Pearl up to the list of the checkpoints. DiamondGuide.cpp
+const char* diamond_guide_head();
 
 
 }

@@ -2324,6 +2324,13 @@ Not counted in the table above.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonDS.cpp`, `AIPlaysAll_PokemonDS.h` (the program in the tile), `SerialPrograms/Source/AIPlaysAll/Resources/aiplaysall.qrc`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/sinnoh-storygen.yml`
 
+## Auto Story for Pokémon Diamond and Pearl (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/DsStory/DsStory_Memory_Diamond.cpp`, `DsStory_BattleData_Diamond.h` (made by the generator); M the rest of that folder
+- A `SerialPrograms/Source/AIPlaysAll/Resources/ds-story/diamond.json`, `pearl.json` and `docs/DIAMOND-PEARL-AUTOSTORY.md` (made by the generator); M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/platinum-auto-story.json`
+- A in `SerialPrograms/Tools/SinnohStoryGen/Source/`: `Diamond*.cpp`, `Decomp_Diamond.*`, `BattleData_Diamond.*`, `GameFacts.h`; M the files it shares with Platinum and Brilliant Diamond, whose output stays the same
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonDS.cpp`, `SerialPrograms/Source/AIPlaysAll/Resources/aiplaysall.qrc`, `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/sinnoh-storygen.yml`
+
 ## The Auto Story of Brilliant Diamond and Shining Pearl (29 December 2026)
 
 - A `SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/` (the program, its checkpoints in `StoryData/`, its maps in `MapData/`, its simulation in `Simulation/`, with their tests)

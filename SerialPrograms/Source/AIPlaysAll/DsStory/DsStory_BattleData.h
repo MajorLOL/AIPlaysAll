@@ -6,6 +6,7 @@
  *  What the fourth generation's moves, Pokemon and items do: as much of it as a
  *  battle needs. The tables are those of Pokemon Platinum; Diamond, Pearl,
  *  HeartGold and SoulSilver have the same moves and almost the same Pokemon.
+ *  What is not the same there follows from BattleRules.
  *  Numbers are the game's own everywhere, as DsStory_Memory gives them. Qt-free.
  *
  */
@@ -16,11 +17,37 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <array>
+#include <string>
 #include <vector>
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 namespace DsStory{
+
+
+//
+//  Of which game
+//
+
+enum class BattleGame : uint8_t{
+    PLATINUM,
+    DIAMOND_PEARL,
+};
+//  By its name in a story file: "diamond".
+BattleGame battle_game(const std::string& name);
+
+//  Everything below is about this game as long as this lives, on the thread that
+//  made it. Without one: Platinum.
+class BattleRules{
+public:
+    explicit BattleRules(BattleGame game);
+    ~BattleRules();
+    BattleRules(const BattleRules&) = delete;
+    void operator=(const BattleRules&) = delete;
+
+private:
+    const BattleGame m_before;
+};
 
 
 //

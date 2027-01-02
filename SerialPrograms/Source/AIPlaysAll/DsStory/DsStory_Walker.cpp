@@ -41,6 +41,7 @@ const int LONGEST_SLIDE = 64;
 const int FASTEST_SLIDE = 3;
 const int COST_GRASS = 2;
 const int COST_SIGHT = 12;
+const int COST_UNKNOWN = 10;    //  a tile of a floor with holes that can't be seen
 const int COST_SHORE = 6;
 
 const std::array<Facing, 4> DIRECTIONS = {Facing::UP, Facing::DOWN, Facing::LEFT, Facing::RIGHT};
@@ -90,6 +91,7 @@ void look_at_events(Leg& leg){
             }
             break;
         case PathKind::MESSAGES:
+        case PathKind::QUESTION:        //  HeartGold: "shall we trade numbers?"
             if (seen){
                 continue;
             }
@@ -547,6 +549,9 @@ private:
         }
         if (m_seen.contains(at)){
             ret.cost += COST_SIGHT;
+        }
+        if (!m_wanted.known.empty() && !m_wanted.known.contains(at)){
+            ret.cost += COST_UNKNOWN;
         }
         return true;
     }

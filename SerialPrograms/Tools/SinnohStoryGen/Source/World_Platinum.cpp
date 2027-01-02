@@ -1,10 +1,11 @@
-/*  Sinnoh Story Generator: what Platinum does in another way than Diamond
+/*  Sinnoh Story Generator: what the games on the DS do in another way than the remakes
  *
  *  From: https://github.com/PokemonAutomation/
  *
  *  The party that knows the field moves, the money, and the script commands
- *  that only Platinum has or that do something else there. Written down from
- *  pret/pokeplatinum's source; a command that is not here at all throws.
+ *  that do something else there, or that only Platinum has. Written down from
+ *  pret/pokeplatinum's source, and compared with pret/pokediamond for Diamond
+ *  and Pearl; a command that is not here at all throws.
  *
  */
 
@@ -99,7 +100,7 @@ void World::spend(int money){
 }
 
 int World::price(int item) const{
-    return m_decomp->platinum()->price(item);
+    return m_decomp->facts()->price(item);
 }
 void World::take_item(int item, int count){
     if (item_count(item) < count){
@@ -110,11 +111,11 @@ void World::take_item(int item, int count){
 
 //  Who may use it, and where: item_use_functions.c.
 void World::bicycle(bool on){
-    if (item_count(m_decomp->platinum()->constant("ITEM_BICYCLE")) == 0){
+    if (item_count(m_decomp->facts()->constant("ITEM_BICYCLE")) == 0){
         throw WorldError(where() + ": no Bicycle");
     }
     const int tile = behaviour(m_place.x, m_place.z);
-    const bool forced = m_forced_bike || flag(m_decomp->platinum()->constant("FLAG_FORCE_BIKING_IN_GATE"));
+    const bool forced = m_forced_bike || flag(m_decomp->facts()->constant("FLAG_FORCE_BIKING_IN_GATE"));
     if (m_bike == on || m_partner || m_place.surf || !map().bike || forced || tile == Tiles::VERY_TALL_GRASS || Tiles::is_mud(tile)){
         throw WorldError(where() + ": cannot get " + (on ? "on" : "off") + " the Bicycle here");
     }
@@ -129,7 +130,7 @@ int World::prize_of(int trainer) const{
         return 0;
     }
     const Trainer& data = trainers[static_cast<size_t>(trainer)];
-    return data.party.empty() ? 0 : data.party.back().level * 4 * m_decomp->platinum()->prize_factor(data.trainer_class);
+    return data.party.empty() ? 0 : data.party.back().level * 4 * m_decomp->facts()->prize_factor(data.trainer_class);
 }
 void World::earn_prize(const Battle& battle, bool certain){
     if (!certain){
@@ -211,7 +212,7 @@ void World::settle(int trainer){
 
 //  The script of a hidden item asks what lies there: the game fills that in.
 void World::start_hidden_item(int script){
-    const std::map<int, HiddenItem>& items = m_decomp->platinum()->hidden_items();
+    const std::map<int, HiddenItem>& items = m_decomp->facts()->hidden_items();
     if (script < 8000 || script >= 8800){
         return;
     }
@@ -322,14 +323,13 @@ std::map<std::pair<int, int>, std::pair<Footstep, Footstep>> World::wild_rows(in
 }
 
 
-bool World::command_platinum(Context& context, const Instruction& instruction){
+bool World::command_ds(const Instruction& instruction){
     const std::vector<int64_t>& args = instruction.args;
     auto in = [&](size_t index){ return value(args[index]); };
     auto out = [&](size_t index, int result){ set_var(static_cast<int>(args[index]), result); };
-    static_cast<void>(context);
 
     switch (instruction.opcode){
-    //  Only shows, plays or counts.
+    //  Only shows, plays or counts. (Diamond has no command with such a number.)
     case PtOp::BufferTrainerName: case PtOp::BufferValuePaddingDigits: case PtOp::BufferTypeName: case PtOp::BufferStatName:
     case PtOp::IncrementTrainerScore: case PtOp::SaveTVSegmentPokemonStorageBulletin: case PtOp::SetPlayerVolume:
     case PtOp::AddToGameRecord: case PtOp::AddToGameRecordBigValue: case PtOp::SetMenuXOriginSide: case PtOp::SetMenuYOriginSide:
@@ -357,8 +357,8 @@ bool World::command_platinum(Context& context, const Instruction& instruction){
 
     case Op::PokeMartCommon:
     case Op::PokeMartSpecialties:{
-        const PlatinumFiles& files = *m_decomp->platinum();
-        const std::vector<int> stock = instruction.opcode == Op::PokeMartCommon ? files.shop(badges()) : files.special_shop(in(0));
+        const GameFacts& facts = *m_decomp->facts();
+        const std::vector<int> stock = instruction.opcode == Op::PokeMartCommon ? facts.shop(badges()) : facts.special_shop(in(0));
         for (const std::pair<int, int>& wish : m_wanted){
             if (std::find(stock.begin(), stock.end(), wish.first) == stock.end()){
                 not_modelled(instruction, "this shop does not sell " + m_decomp->names().item(wish.first));
@@ -400,9 +400,16 @@ bool World::command_platinum(Context& context, const Instruction& instruction){
         note("the starter: " + m_decomp->names().species_name(m_starter));
         return true;
 
-    //  The first battle is the rival's here, with his number alone. The story
-    //  goes on when it is lost, so its money is not certain.
+    case Op::GetGameVersion: out(0, m_decomp->facts()->version()); return true;
+
+    //  The first battle is the rival's in Platinum, with his number alone. The
+    //  story goes on when it is lost, so its money is not certain. In Diamond and
+    //  Pearl it is a wild Starly, and that one may be lost too.
     case Op::StartFirstBattle:{
+        if (!is_platinum()){
+            wild_battle("first", in(0), in(1));
+            return true;
+        }
         const int before = m_money;
         trainer_battle(in(0), 0, 0);
         m_money = before;
@@ -431,7 +438,7 @@ bool World::command_platinum(Context& context, const Instruction& instruction){
     case PtOp::GetItemQuantity: out(1, item_count(in(0))); return true;
 
     default:
-        return command_platinum_room(instruction);
+        return is_platinum() && command_platinum_room(instruction);
     }
 }
 
