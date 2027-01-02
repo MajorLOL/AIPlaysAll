@@ -339,8 +339,8 @@ public:
         if (!foreign || std::any_of(foreign->begin(), foreign->end(), [](char ch){ return (unsigned char)ch >= 0x80; })){
             return "a character that is not of the keyboard";
         }
-        const sys_days last(code_for_xerneas().last_day);
-        if (gift_code_is_over(code_for_xerneas(), last + days(2)) || !gift_code_is_over(code_for_xerneas(), last + days(3))){
+        const sys_days xerneas_end(code_for_xerneas().last_day);
+        if (gift_code_is_over(code_for_xerneas(), xerneas_end + days(2)) || !gift_code_is_over(code_for_xerneas(), xerneas_end + days(3))){
             return "when a code is over";
         }
         if (tell_day(code_for_xerneas().last_day) != "7 January 2027" || tell_day(code_for_items().last_day) != "31 March 2027"){
