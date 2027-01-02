@@ -1,0 +1,19 @@
+{
+ "@what": "AIPlaysAll：宝可梦 白金，Auto Story。",
+ "Pokemon Platinum from a new game to the Hall of Fame, in a DS emulator inside the program. Experimental.": "在程序内的 DS 模拟器中游玩《宝可梦 白金》，从新游戏一直到登上名人堂。实验性。",
+ "The program plays Pokemon Platinum by itself: from a new game, past all eight Gyms and Team Galactic, to the Hall of Fame. It plays in a DS emulator inside the program, because a real DS has no way out for its picture and no way in for buttons.<br><br><b>What it needs:</b> no DS, capture card or board, but two files:<br>1. <b>The emulator core.</b> The easiest way is <a href=\"https://www.retroarch.com/\">RetroArch</a>: choose Online Updater, Core Downloader there, and then a core that begins with \"Nintendo - DS (melonDS\". Its file, melonds_libretro or melondsds_libretro, is then in the folder \"cores\" of RetroArch.<br>2. <b>The game:</b> a copy of your own cartridge of Pokemon Platinum, the American version, as a .nds file.<br><br><b>Your own save stays as it is.</b> The program makes a folder \"AIPlaysAll\" next to the game and plays with a copy of the save there. When it is started again, it finds by itself how far the story is. It saves in the game after each part, and when something goes wrong it goes back to there.<br><br>Experimental: played to the end in a model of the game, not with the real game yet.": "程序会自动游玩《宝可梦 白金》：从新游戏开始，闯过全部八个道馆和银河队，直到登上名人堂。它在程序内的 DS 模拟器中游玩，因为真正的 DS 无法输出画面，也无法接收按键。<br><br><b>需要准备：</b>不需要 DS、采集卡或开发板，但需要两个文件：<br>1. <b>模拟器核心。</b>最简单的办法是使用 <a href=\"https://www.retroarch.com/\">RetroArch</a>：在其中依次选择 Online Updater、Core Downloader，再选择名称以“Nintendo - DS (melonDS”开头的核心。它的文件（melonds_libretro 或 melondsds_libretro）随后会在 RetroArch 的“cores”文件夹里。<br>2. <b>游戏：</b>用你自己的《宝可梦 白金》美版卡带制作的副本（.nds 文件）。<br><br><b>你自己的存档保持不变。</b>程序会在游戏旁边建立“AIPlaysAll”文件夹，并用其中的存档副本游玩。再次开始时，它会自己找出剧情进行到哪里。每完成一个部分，它就在游戏里存档；出问题时会回到那里。<br><br>实验性：已在游戏的模型中玩到最后，还没有用真正的游戏试过。",
+ "<b>Emulator core:</b><br>melonDS, melonDS DS or DeSmuME, as a libretro core.": "<b>模拟器核心：</b><br>melonDS、melonDS DS 或 DeSmuME 的 libretro 核心。",
+ "<b>Game:</b><br>Your own Pokemon Platinum (American version).": "<b>游戏：</b><br>你自己的《宝可梦 白金》（美版）。",
+ "<b>Starter:</b><br>For a new game. Going on with a save: the one that was chosen in it.": "<b>初始宝可梦：</b><br>用于新游戏。从存档继续时，请选择该存档中选过的那只。",
+ "<b>Start a new game:</b><br>Off: it goes on from the save, or starts a new game when there is none. On: the save in the folder \"AIPlaysAll\" is put away under another name first. The program switches this off once the new game has saved.": "<b>开始新游戏：</b><br>关：从存档继续；没有存档时开始新游戏。开：先把“AIPlaysAll”文件夹里的存档换个名字收起来。新游戏存档后，程序会关闭此选项。",
+ "<b>Boy or girl:</b><br>For a new game.": "<b>男孩或女孩：</b><br>用于新游戏。",
+ "<b>Stop after:</b>": "<b>在此之后停止：</b>",
+ "<b>Wild Pokemon on the way:</b>": "<b>途中的野生宝可梦：</b>",
+ "<b>A shiny Pokemon on the way:</b>": "<b>途中的异色宝可梦：</b>",
+ "<b>Tries per part:</b><br>When something goes wrong, go back and try again this many times before stopping.": "<b>每个部分的尝试次数：</b><br>出问题时，退回并重试这么多次，之后才停止。",
+ "<b>Speed:</b><br>As fast as the computer can takes one core of the processor.": "<b>速度：</b><br>以电脑的最快速度运行会占用处理器的一个核心。",
+ "<b>Name of the player:</b><br>For a new game: up to 7 letters. Empty: the game chooses one.": "<b>主角的名字：</b><br>用于新游戏：最多 7 个字母。留空：由游戏选择。",
+ "<b>Name of the rival:</b><br>For a new game: up to 7 letters. Empty: the first name that the game offers.": "<b>劲敌的名字：</b><br>用于新游戏：最多 7 个字母。留空：使用游戏给出的第一个名字。",
+ "The two screens of the DS come here when the program runs.": "程序运行时，DS 的两个屏幕会显示在这里。",
+ "---- Story, in a DS emulator (experimental) ----": "---- 剧情，在 DS 模拟器中（实验性） ----"
+}

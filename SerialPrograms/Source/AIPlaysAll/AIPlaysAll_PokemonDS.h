@@ -13,8 +13,9 @@
  *  buttons to the beeps of the program; with a control board built in
  *  (AIPlaysAll_3DSLink.h) the program presses them.
  *
- *  A tile of its own for the 3DS and DS, with three programs:
+ *  A tile of its own for the 3DS and DS, with four programs:
  *
+ *    - Auto Story: Pokemon Platinum, in a DS emulator (DsStory/).
  *    - Seed Finder: the date, the time and the delay for a Pokemon.
  *    - Timed Start: beeps (or presses) on the right moments. Also for Black,
  *      White and their sequels, and for games of the Game Boy Advance.

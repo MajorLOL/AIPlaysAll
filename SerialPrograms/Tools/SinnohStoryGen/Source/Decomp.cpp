@@ -5,6 +5,7 @@
  */
 
 #include "Decomp.h"
+#include "Decomp_Platinum.h"
 #include "../../FRLGStoryGen/Source/Json.h"
 
 #include <algorithm>
@@ -77,6 +78,11 @@ int Matrix::land_at(int cell_x, int cell_z) const{
 
 
 bool in_triangle(const HeightPlate& plate, int32_t x, int32_t z){
+    if (plate.box){
+        return
+            x >= std::min(plate.x[0], plate.x[1]) && x <= std::max(plate.x[0], plate.x[1]) &&
+            z >= std::min(plate.z[0], plate.z[1]) && z <= std::max(plate.z[0], plate.z[1]);
+    }
     bool below = false;
     bool above = false;
     for (int i = 0; i < 3; i++){
@@ -253,6 +259,17 @@ Decomp::Decomp(std::string diamond, std::string platinum)
     read_names();
     read_headers();
 }
+Decomp::Decomp(std::string platinum)
+    : m_files(std::make_unique<PlatinumFiles>(platinum))
+    , m_platinum(std::move(platinum))
+{
+    m_names = m_files->names();
+    m_maps = m_files->headers();
+    for (const MapHeader& map : m_maps){
+        m_map_ids.emplace(map.name, map.id);
+    }
+}
+Decomp::~Decomp() = default;
 
 void Decomp::read_names(){
     const std::string constants = m_diamond + "/include/constants/";
@@ -275,14 +292,15 @@ void Decomp::read_names(){
 
 
 std::string Decomp::revision() const{
-    std::string head = read_text(m_diamond + "/.git/HEAD", false);
+    const std::string& folder = m_files ? m_platinum : m_diamond;
+    std::string head = read_text(folder + "/.git/HEAD", false);
     if (head.compare(0, 5, "ref: ") == 0){
         std::string name = head.substr(5);
         name.erase(name.find_last_not_of(" \r\n") + 1);
-        head = read_text(m_diamond + "/.git/" + name, false);
+        head = read_text(folder + "/.git/" + name, false);
         if (head.empty()){
             //  A fresh clone keeps its branches in one file.
-            for (const std::string& line : lines_of(read_text(m_diamond + "/.git/packed-refs", false))){
+            for (const std::string& line : lines_of(read_text(folder + "/.git/packed-refs", false))){
                 if (line.size() > name.size() + 40 && line.compare(41, name.size(), name) == 0){
                     head = line;
                 }
@@ -428,6 +446,10 @@ const Matrix& Decomp::matrix(int id) const{
     if (slot){
         return *slot;
     }
+    if (m_files){
+        slot = std::make_unique<Matrix>(m_files->matrix(id));
+        return *slot;
+    }
     Bytes data = read_bytes(narc_path(m_diamond + "/files/fielddata/mapmatrix/map_matrix", id));
     auto ret = std::make_unique<Matrix>();
     ret->width = data.u8(0);
@@ -461,7 +483,9 @@ const LandData& Decomp::land(int id) const{
     if (slot){
         return *slot;
     }
-    Bytes data = read_bytes(narc_path(m_diamond + "/files/fielddata/land_data/land_data_release", id));
+    Bytes data = read_bytes(
+        m_files ? m_files->land_path(id) : narc_path(m_diamond + "/files/fielddata/land_data/land_data_release", id)
+    );
     auto ret = std::make_unique<LandData>();
     size_t tiles = data.u32(0);
     size_t props = data.u32(4);
@@ -477,6 +501,11 @@ const LandData& Decomp::land(int id) const{
         size_t at = 16 + tiles + props + model;
         if (data.u8(at) != 'B' || data.u8(at + 1) != 'D' || data.u8(at + 2) != 'H' || data.u8(at + 3) != 'C'){
             throw DecompError(data.name() + ": no heights where they should be");
+        }
+        if (m_files){
+            ret->plates = m_files->plates(data, at);
+            slot = std::move(ret);
+            return *slot;
         }
         //  Pairs of a size and a number: points (x, y, z), normals and
         //  triangles (three points, a normal and the distance).
@@ -512,6 +541,10 @@ const LandData& Decomp::land(int id) const{
 const ZoneEvents& Decomp::events(int id) const{
     std::unique_ptr<ZoneEvents>& slot = m_events[id];
     if (slot){
+        return *slot;
+    }
+    if (m_files){
+        slot = std::make_unique<ZoneEvents>(m_files->events(id));
         return *slot;
     }
     Bytes data = read_bytes(narc_path(m_diamond + "/files/fielddata/eventdata/zone_event_release", id));
@@ -586,6 +619,9 @@ const ZoneEvents& Decomp::events(int id) const{
 
 const Bytes& Decomp::script_file(int id) const{
     std::unique_ptr<Bytes>& slot = m_scripts[id];
+    if (!slot && m_files){
+        slot = std::make_unique<Bytes>(m_files->script_file(id));
+    }
     if (!slot){
         slot = std::make_unique<Bytes>(read_bytes(narc_path(m_diamond + "/files/fielddata/script/scr_seq_release", id)));
     }
@@ -663,6 +699,10 @@ const std::vector<std::string>& Decomp::messages(int bank) const{
     if (slot){
         return *slot;
     }
+    if (m_files){
+        slot = std::make_unique<std::vector<std::string>>(m_files->messages(bank));
+        return *slot;
+    }
     char number[16];
     std::snprintf(number, sizeof(number), "%04d", bank);
     std::string text = read_text(m_diamond + "/files/msgdata/msg/narc_" + number + ".gmm");
@@ -701,6 +741,10 @@ std::string without(const std::string& text, const std::string& prefix){
 
 const std::vector<Trainer>& Decomp::trainers() const{
     if (!m_trainers.empty()){
+        return m_trainers;
+    }
+    if (m_files){
+        m_trainers = m_files->trainers();
         return m_trainers;
     }
     Json json = Json::parse(read_text(m_diamond + "/files/poketool/trainer/trdata.json"));
@@ -745,6 +789,10 @@ const std::vector<Trainer>& Decomp::trainers() const{
 const WildEncounters& Decomp::encounters(int id) const{
     std::unique_ptr<WildEncounters>& slot = m_encounters[id];
     if (slot){
+        return *slot;
+    }
+    if (m_files){
+        slot = std::make_unique<WildEncounters>(m_files->encounters(id));
         return *slot;
     }
     Bytes data = read_bytes(narc_path(m_diamond + "/files/fielddata/encountdata/d_enc_data", id));

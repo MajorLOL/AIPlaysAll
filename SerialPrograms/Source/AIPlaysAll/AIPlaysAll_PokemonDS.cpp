@@ -34,6 +34,7 @@
 #include "AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll_ShortSounds.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
+#include "DsStory/DsStory_Program.h"
 #include "AIPlaysAll_PokemonDS.h"
 
 namespace PokemonAutomation{
@@ -1032,6 +1033,8 @@ PokemonDSList::PokemonDSList()
 }
 std::vector<PanelEntry> PokemonDSList::make_panels() const{
     std::vector<PanelEntry> ret;
+    ret.emplace_back("---- Story, in a DS emulator (experimental) ----");
+    ret.emplace_back(std::make_unique<DsStory::PlatinumAutoStory_Descriptor>(CATEGORY));
     ret.emplace_back("---- On a DS or a 3DS (experimental) ----");
     ret.emplace_back(std::make_unique<SeedFinder_Descriptor>());
     ret.emplace_back(std::make_unique<TimedStart_Descriptor>());
@@ -1039,7 +1042,7 @@ std::vector<PanelEntry> PokemonDSList::make_panels() const{
     return ret;
 }
 size_t program_count(){
-    return 3;
+    return 4;
 }
 
 

@@ -38,6 +38,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | 🧪 | Pokémon Legends: Z-A **Auto Story**: from a new game through Main Mission 3 (by [dayfine](https://github.com/dayfine/Arduino-Source); a tester played all of it on a Switch in 42 minutes), **Follow the Story** from there on, Main Missions 4 to 42 (its one run on a Switch stopped before Main Mission 4), and **Auto Story: Mega Dimension** for the expansion (never tried on a Switch) |
 | ⬜ | Pokémon Sword and Shield **Auto Story**: from a new game to the Champion ([how](docs/SWSH-AUTOSTORY.md); up to the fifth badge played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; with AIPlaysAll only the first checkpoints so far) |
 | ⬜ | Pokémon Red, Blue, Yellow, Gold, Silver and Crystal **Auto Story**: from a new game to the Hall of Fame (Gold, Silver and Crystal: on to Red on Mt. Silver), in the built-in mGBA emulator with your own game file, only tried on a model of the games ([Red, Blue, Yellow](docs/RBY-AUTOSTORY.md), [Gold, Silver, Crystal](docs/GSC-AUTOSTORY.md)) |
+| ⬜ | Pokémon Platinum **Auto Story**: from a new game to the Hall of Fame, in a DS emulator inside the program with your own game file, only tried in a model of the game ([how](docs/PLATINUM-AUTOSTORY.md)) |
 | ⬜ | Pokémon Legends: Arceus **Auto Story**: from a new game to the credits, only tried in a made-up game ([how](docs/LA-AUTOSTORY.md)) |
 | ⬜ | Pokémon XD and Pokémon Colosseum **Auto Story**: the steps of both whole stories; it asks you the way where it cannot find it, and remembers it ([how](docs/ORRE-AUTOSTORY.md)) |
 | 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams), tried on a Galaxy Z Fold3 |
@@ -88,6 +89,7 @@ In the program, **Settings**, **About AIPlaysAll** chooses which channel it foll
 | The stories: [FireRed and LeafGreen](docs/FRLG-AUTOSTORY.md), [Sword and Shield](docs/SWSH-AUTOSTORY.md), [Legends: Z-A](docs/LZA-AUTOSTORY.md) and [its expansion](docs/LZA-MEGA-DIMENSION.md), [Let's Go](docs/LGPE-AUTOSTORY.md), [Red, Blue and Yellow](docs/RBY-AUTOSTORY.md), [Gold, Silver and Crystal](docs/GSC-AUTOSTORY.md), [XD and Colosseum](docs/ORRE-AUTOSTORY.md) | Where each Auto Story goes, chapter by chapter, and what you do yourself |
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item; [what ran where](docs/HARDWARE-STATUS.md) |
 | [The story of Brilliant Diamond and Shining Pearl](docs/BDSP-AUTOSTORY.md) | Its Auto Story: the 59 checkpoints, a small map where each starts, and what you do yourself |
+| [The story of Platinum](docs/PLATINUM-AUTOSTORY.md), on the DS | Its Auto Story: the emulator and the game file that you need, the checkpoints, and what you do yourself |
 | [Co-op](docs/FEATURES.md#co-op-players-2-3-and-4) | Play together: friends over the internet, gamepads of this computer, viewers of the stream |
 | [Credits](CREDITS.md) | Whose work is in AIPlaysAll, with the licenses |
 | [Testers](docs/TESTERS.md) | Who tested it on real hardware, and how to join them |
