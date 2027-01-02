@@ -23,6 +23,7 @@
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
 #include "Pokemon/Pokemon_BoxCursor.h"
 #include "Pokemon/Pokemon_CollectedPokemonInfo.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "VideoGames/PokemonLZA/Inference/Boxes/PokemonLZA_BoxDetection.h"
 #include "VideoGames/PokemonLZA/Inference/Boxes/PokemonLZA_BoxInfoDetector.h"
 #include "VideoGames/PokemonLZA/Resources/PokemonLZA_AvailablePokemon.h"
@@ -450,6 +451,8 @@ void BoxSorter::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     env.console.log_info("Current boxes data :");
     const std::string json_path_basename = OUTPUT_FILE;
     save_boxes_data_to_json(boxes_data, json_path_basename + ".json");
+    //  AIPlaysAll: the page "Collection" has them from now on.
+    AIPlaysAll::Collection::boxes_seen(env.program_info().program_id, boxes_data, false);
 
     env.log_info("Sorted boxes data :");
     print_boxes_data(boxes_sorted, env);

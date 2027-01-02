@@ -28,6 +28,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "AIPlaysAll/AIPlaysAll_HuntLog.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_StuckWatch.h"
@@ -616,6 +617,16 @@ public:
     virtual void save(const OakState& state) override{
         try{
             story_save_and_note(m_rt, 0, m_rt.has_dex);
+            //  The page "Collection" has these from now on.
+            std::vector<std::string> names;
+            for (const std::vector<OakMember>* some : {&state.party, &state.boxes}){
+                for (const OakMember& member : *some){
+                    names.push_back(member.slug);
+                }
+            }
+            AIPlaysAll::Collection::names_registered(
+                "PokemonFRLG", names, state.version == OakVersion::LEAFGREEN ? "leafgreen" : "firered"
+            );
         }catch (ProgramFinishedException&){
             //  (Too much memory in use: it stops right after the save.)
             m_keep(state);

@@ -28,6 +28,7 @@
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxDetection.h"
 #include "VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxGenderDetector.h"
 #include "VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxInfoReader.h"
@@ -661,6 +662,14 @@ void BoxSorterRun::read_boxes(size_t boxes, const std::string& path){
         m_stats.m_boxes++;
         m_env.update_stats();
         save_slots(m_slots, path);
+        //  AIPlaysAll: the page "Collection" has them from now on.
+        std::vector<std::optional<CollectedPokemonInfo>> seen;
+        for (const BoxSlot& slot : m_slots){
+            if (slot.kind == BoxSlotKind::POKEMON){
+                seen.emplace_back(slot.pokemon);
+            }
+        }
+        AIPlaysAll::Collection::boxes_seen(m_env.program_info().program_id, seen, false);
         check_enough_was_read();
     }
 }

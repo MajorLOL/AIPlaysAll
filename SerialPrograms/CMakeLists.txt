@@ -102,6 +102,16 @@ else()
     set_source_files_properties(${AIPLAYSALL_MONOCYPHER_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
 endif()
 
+# AIPlaysAll's window is one source file, with more functions than an object file
+# of MSVC holds by itself (error C1128). Only for this file: an option for all of
+# them empties the ccache of CI.
+if (MSVC)
+    set_source_files_properties(
+        Source/AIPlaysAll/AIPlaysAll_Setup.cpp
+        PROPERTIES COMPILE_OPTIONS "/bigobj"
+    )
+endif()
+
 # Build only the GUI-free core: CoreLib and SerialProgramsCommandLine. This needs
 # no Qt, OpenCV, ONNX Runtime, Tesseract, DPP or Discord SDK, so none of them are
 # searched for.

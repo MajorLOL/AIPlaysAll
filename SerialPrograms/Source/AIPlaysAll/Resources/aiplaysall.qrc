@@ -5,6 +5,7 @@
         <file alias="credits.md">../../../../CREDITS.md</file>
         <file alias="testers.md">../../../../docs/TESTERS.md</file>
         <file>recognition/pokemon-go.json</file>
+        <file>collection/collection.json</file>
         <file>arknights-maps.txt</file>
         <file>widgets.qss</file>
         <file>Jersey20-Regular.ttf</file>

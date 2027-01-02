@@ -2319,6 +2319,16 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery_Tests.cpp`, `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_StaticSpots_Tests.cpp`
 - M `CHANGES.md`, `CHANGED-FILES.md`, `docs/HARDWARE-TESTS.md`
 
+## Collection: what you have and miss in every Pokémon game (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Collection.cpp`, `AIPlaysAll_Collection.h`, `AIPlaysAll_CollectionData.cpp`, `AIPlaysAll_CollectionData.h`, `AIPlaysAll_CollectionImport.cpp`, `AIPlaysAll_CollectionImport.h`, `AIPlaysAll_CollectionRoom.h`, `AIPlaysAll_CollectionWays.cpp`, `AIPlaysAll_CollectionWays.h`
+- A `SerialPrograms/Source/Pokemon/Pokemon_TradeGuide.cpp`, `Pokemon_TradeGuide.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/collection/collection.json`, `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/collection.json`, `SerialPrograms/Tools/CollectionGen/`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_SelfTest.cpp`, `Resources/aiplaysall.qrc`, `GameBoyStory/GameBoyStory_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp`, `PanelLists.h`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`, `SerialPrograms/CMakeLists.txt` (`/bigobj` for `AIPlaysAll_Setup.cpp`)
+- M `SerialPrograms/Source/Pokemon/Pokemon_Notification.cpp`, and in `SerialPrograms/Source/VideoGames`: `PokemonHome/Programs/PokemonHome_BoxSorter.cpp`, `PokemonHome_BoxSorterLivingDex.cpp`, `PokemonSV/Programs/Boxes/PokemonSV_BoxSorter.cpp`, `PokemonLZA/Programs/PokemonLZA_BoxSorter.cpp`, `PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryConsole.cpp`, `PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxSorter.cpp`, `PokemonFRLG_BoxSorterLivingDex.cpp`, `PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallenge.cpp`, `PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStory.cpp`, `PokemonFRLG_AutoStoryTools.cpp`, `PokemonFRLG_AutoStoryTools.h`
+- M `CHANGES.md`, `CHANGED-FILES.md`, `CREDITS.md`, `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`
+
 ## Every game under its own console (1 January 2027)
 
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast as consoles), `SerialPrograms/Source/PanelLists.cpp` (the consoles of a program)
