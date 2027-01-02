@@ -88,6 +88,7 @@ const char* const STEP_TEST = "Click the video and press the arrow keys: the men
 const char* const STEP_OGX = "Copy the Pi Pico file of OGX-Mini onto the Pico (hold Bootsel while plugging it in).";
 
 const char* const TROUBLE_PORT = "The board is not listed as a port: try another USB cable (some only charge), another USB port, and install the CP210x or CH340 driver from the setup.";
+const char* const TROUBLE_SOLDER = "A Pico on a USB-to-serial adapter does not answer, although its firmware is right: solder its pins. Pins that are only pushed through the holes make no good contact. Then check the wires: GP4 to RXD, GP5 to TXD and GND to GND. VCC stays loose.";
 const char* const TROUBLE_WRONG_PORT = "Nothing happens with the ESP32-S3: the two ports are not interchangeable. COM or UART goes to the computer, USB or OTG to the console or the Pico.";
 //  For the two Switches: what beginners got stuck on most in the help channel of
 //  NX Macro Controller, a program like this one (2023 to 2026), and what the pages
@@ -198,6 +199,7 @@ const std::vector<Guide>& guides(){
             {
                 TROUBLE_PAIR,
                 TROUBLE_PORT,
+                TROUBLE_SOLDER,
                 TROUBLE_WRONG_PORT,
                 TROUBLE_PRESS_FIRST,
                 TROUBLE_RESET,
@@ -242,6 +244,7 @@ const std::vector<Guide>& guides(){
             {
                 TROUBLE_PAIR,
                 TROUBLE_PORT,
+                TROUBLE_SOLDER,
                 TROUBLE_WRONG_PORT,
                 TROUBLE_PRESS_FIRST,
                 TROUBLE_RESET,

@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll：接在 USB 转串口适配器上没有响应的 Pico（错误卡片和各主机说明），本语言的翻译。",
+ "A Pico on a USB-to-serial adapter: solder its pins, and check the wires: GP4 to RXD, GP5 to TXD, GND to GND.": "Pico 接在 USB 转串口适配器上时：请焊好引脚，并检查接线：GP4 接 RXD，GP5 接 TXD，GND 接 GND。",
+ "A Pico on a USB-to-serial adapter does not answer, although its firmware is right: solder its pins. Pins that are only pushed through the holes make no good contact. Then check the wires: GP4 to RXD, GP5 to TXD and GND to GND. VCC stays loose.": "Pico 接在 USB 转串口适配器上没有响应，而固件没有问题：请焊好引脚。只插在孔里的引脚接触不良。然后检查接线：GP4 接 RXD，GP5 接 TXD，GND 接 GND。VCC 不接。"
+}
