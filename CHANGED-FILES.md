@@ -2318,6 +2318,12 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `docs/CONSOLES.md`, `docs/3DS-TESTING.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`
 - No empty list of games next to the first step of the setup, and the page with the consoles says which installation changes: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`; A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/change-console.json`
 
+## Closing a program while its video is opened again (2 January 2027)
+
+- M `Common/Qt/Redispatch.cpp`, `Redispatch.h`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp`
+
 ## Taken from Pokémon Automation: drawing less, the type Water in HOME (1 January 2027)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoOverlayWidget.cpp`, `VideoOverlayWidget.h`, `VideoOverlayDrawer.cpp`, `VideoOverlayDrawer.h`, `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoOverlayTypes.h` (#2271)
