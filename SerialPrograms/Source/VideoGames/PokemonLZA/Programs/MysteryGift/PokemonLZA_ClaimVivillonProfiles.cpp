@@ -279,7 +279,7 @@ void ClaimVivillonProfiles::program(SingleSwitchProgramEnvironment& env, ProCont
                 return stop(e.message());
             }
         },
-        .claim = [&](const GiftProfile& profile) -> std::optional<FreeVivillon>{
+        .claim = [&](const GiftProfile& profile) -> std::optional<ClaimedGift>{
             try{
                 return claim_free_vivillon(env.console, context, profile.language);
             }catch (OperationFailedException& e){

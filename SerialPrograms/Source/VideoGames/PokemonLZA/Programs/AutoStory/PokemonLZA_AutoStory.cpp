@@ -461,7 +461,7 @@ std::string get_free_vivillon(SingleSwitchProgramEnvironment& env, StoryEnv& sto
     //  Before the gift: the last checkpoint itself is not known to save, and
     //  a load after a gift that went wrong must not undo it.
     bool saved = false;
-    FreeVivillon result;
+    ClaimedGift result;
     try{
         saved = save_game_to_menu(env.console, story.context);
         if (saved){

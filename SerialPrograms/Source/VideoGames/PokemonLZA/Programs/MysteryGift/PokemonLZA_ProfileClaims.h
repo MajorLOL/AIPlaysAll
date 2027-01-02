@@ -48,7 +48,7 @@ struct ProfileStart{
 struct ProfileResult{
     GiftProfile profile;
     //  None: the game did not get that far.
-    std::optional<FreeVivillon> gift;
+    std::optional<ClaimedGift> gift;
     //  For people.
     std::string told;
 };
@@ -57,7 +57,7 @@ struct ProfileHooks{
     //  Closes the game that runs and starts it as this user.
     std::function<ProfileStart(const GiftProfile& profile)> start;
     //  From the overworld; none when it did not get to the claim.
-    std::function<std::optional<FreeVivillon>(const GiftProfile& profile)> claim;
+    std::function<std::optional<ClaimedGift>(const GiftProfile& profile)> claim;
     //  The gift ended.
     std::function<bool()> is_over;
     //  Called after each user. Optional.

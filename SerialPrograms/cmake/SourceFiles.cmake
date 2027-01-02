@@ -4210,6 +4210,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogDetectors_Tests.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_GiftCodeKeyboard.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_GiftCodeKeyboard.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_HyperspaceCalorieDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_HyperspaceCalorieDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_HyperspaceRewardNameReader.cpp
@@ -4294,6 +4296,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimVivillonProfiles.h
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftClaim.cpp
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftClaim.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCodeTyping.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCodeTyping.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCodes.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCodes.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCode_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftCode_Tests.h
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.cpp
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.h
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ProfileClaims.cpp
