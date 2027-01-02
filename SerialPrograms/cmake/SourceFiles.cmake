@@ -1906,6 +1906,15 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ClipRate.h
     Source/AIPlaysAll/AIPlaysAll_Avatar.cpp
     Source/AIPlaysAll/AIPlaysAll_Avatar.h
+    Source/AIPlaysAll/AIPlaysAll_Collection.cpp
+    Source/AIPlaysAll/AIPlaysAll_Collection.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionData.cpp
+    Source/AIPlaysAll/AIPlaysAll_CollectionData.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionImport.cpp
+    Source/AIPlaysAll/AIPlaysAll_CollectionImport.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionRoom.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionWays.cpp
+    Source/AIPlaysAll/AIPlaysAll_CollectionWays.h
     Source/AIPlaysAll/AIPlaysAll_Commentary.cpp
     Source/AIPlaysAll/AIPlaysAll_Commentary.h
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.cpp

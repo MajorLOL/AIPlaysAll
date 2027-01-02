@@ -147,6 +147,8 @@
 #include "ClaudePlays/ClaudePlays_Sees.h"
 #include "AIPlaysAll_About.h"
 #include "AIPlaysAll_CardReader.h"
+#include "AIPlaysAll_CollectionData.h"
+#include "AIPlaysAll_CollectionWays.h"
 #include "AIPlaysAll_Home.h"
 #include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_FileHolders.h"
@@ -401,6 +403,11 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         if (!found){
             failed++;
             logger.log("UI test: the games of the setup do not have " + GAME, COLOR_RED);
+        }
+        //  The collection fills in the options of the programs that catch.
+        for (const std::string& wrong : check_filled_options(Collection::all_fillings(Collection::CollectionData::instance()))){
+            failed++;
+            logger.log("UI test: the collection: " + wrong, COLOR_RED);
         }
         //  Each console has its own games: Pokemon GO is the phone's, the
         //  AI Plays of the PlayStation 3 and of the original Xbox those

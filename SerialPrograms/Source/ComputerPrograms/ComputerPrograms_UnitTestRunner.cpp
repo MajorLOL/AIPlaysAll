@@ -69,6 +69,10 @@
 #include "AIPlaysAll/AIPlaysAll_Gen2Shiny.h"
 #include "AIPlaysAll/GameBoyStory/GameBoyStory_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_Gen3Wild.h"
+#include "AIPlaysAll/AIPlaysAll_Collection.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionData.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionWays.h"
 #include "AIPlaysAll/AIPlaysAll_HuntLog.h"
 #include "AIPlaysAll/AIPlaysAll_SaveBackup.h"
 #include "AIPlaysAll/AIPlaysAll_HuntOverview.h"
@@ -282,8 +286,8 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     OCR::add_tests(ret);
     Kernels::add_tests(ret);
     Pokemon::add_tests_Navigation(ret);
-    Pokemon::add_tests_AutoStory(ret);
     Pokemon::TradeGuide::add_tests(ret);
+    Pokemon::add_tests_AutoStory(ret);
     Pokemon::TradePlanner::add_tests(ret);
     AIPlaysAll::TradeCollection::add_tests(ret);
     add_tests_ScreenEvents(ret);
@@ -321,6 +325,10 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_Gen2Shiny(ret);
     AIPlaysAll::GameBoyStory::add_tests_GameBoyStory(ret);
     AIPlaysAll::add_tests_Gen3Wild(ret);
+    AIPlaysAll::Collection::add_tests(ret);
+    AIPlaysAll::Collection::add_tests_CollectionData(ret);
+    AIPlaysAll::Collection::add_tests_CollectionImport(ret);
+    AIPlaysAll::Collection::add_tests_CollectionWays(ret);
     AIPlaysAll::add_tests_HuntLog(ret);
     AIPlaysAll::add_tests_SaveBackup(ret);
     AIPlaysAll::add_tests_HuntPace(ret);

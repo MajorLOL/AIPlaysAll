@@ -9,6 +9,7 @@
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonTools/StartupChecks/StartProgramChecks.h"
 #include "Pokemon/Pokemon_CollectedPokemonInfo.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "PokemonFRLG_BoxOrganization.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
@@ -109,6 +110,8 @@ void BoxSorter::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     stats.compares += plan.compares;
     env.update_stats();
     save_boxes_data_to_json(boxes_data, "frlg-box_order.json");
+    //  AIPlaysAll: the page "Collection" has them from now on.
+    AIPlaysAll::Collection::boxes_seen(env.program_info().program_id, boxes_data, false);
     save_boxes_data_to_json(boxes_sorted, "frlg-box_order-sorted.json");
     env.log("Saved current and sorted box catalogues.");
 

@@ -11,6 +11,7 @@
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonTools/StartupChecks/StartProgramChecks.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "PokemonFRLG_BoxOrganization.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "PokemonFRLG_BoxSorterLivingDex.h"
@@ -117,6 +118,8 @@ void BoxSorterLivingDex::program(SingleSwitchProgramEnvironment& env, ProControl
     stats.compares += plan.compares;
     env.update_stats();
     save_boxes_data_to_json(scan.boxes_data, "frlg-living-dex-box-order.json");
+    //  AIPlaysAll: the page "Collection" has them from now on.
+    AIPlaysAll::Collection::boxes_seen(env.program_info().program_id, scan.boxes_data, false);
     save_boxes_data_to_json(boxes_sorted, "frlg-living-dex-box-order-sorted.json");
     env.log("Saved current and organized box catalogues.");
 
