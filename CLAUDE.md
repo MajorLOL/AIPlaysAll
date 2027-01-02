@@ -91,8 +91,9 @@ There is no Windows machine or Qt 6.12 here. The real build and the tests run in
 - **Threads:** a `std::thread` that ends can hang the program at Stop on Windows (a fault of Qt,
   QTBUG-131892). Start background work on a pool of `GlobalThreadPools.h`, or, where a thread of
   its own is needed (a socket, the stream), as a `PoolThread` (`AIPlaysAll_PoolThread.h`: used as
-  `std::thread`, never ends). `.github/scripts/check_threads.py`, in the same job, keeps
-  `std::thread` and `std::async` out of the whole program.
+  `std::thread`, never ends); not as a `Thread` of `Common/`, whose `join()` does not wait on
+  Windows. `.github/scripts/check_threads.py`, in the same job, keeps `std::thread` and
+  `std::async` out of the whole program.
 - **Translations:** user-facing text stays English in the source (`tr_ui("...")`, or the
   filter on labels/buttons). New or changed text in the interface goes in a small file
   of its own per change, with the same name in each language:

@@ -27,6 +27,9 @@
  *    - the virtual clock (Common/Cpp/Concurrency/VirtualClock.h) waits for its
  *      threads, and these mostly wait for a socket.
  *
+ *  Why not Thread (Common/Cpp/Concurrency/Thread.h): on Windows its join() and
+ *  its destructor do not wait, so the work may still use what is gone already.
+ *
  *  .github/scripts/check_threads.py keeps std::thread and std::async out of the
  *  rest of the program.
  */
