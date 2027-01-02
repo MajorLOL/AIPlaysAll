@@ -167,6 +167,16 @@ std::string badge_of(const std::string& checkpoint_id){
     }
     return "";
 }
+std::string checkpoint_after_load(const std::string& checkpoint_id, bool lost_battle){
+    const SegmentData* before = nullptr;
+    for (const SegmentData& segment : AutoStoryData::SEGMENTS){
+        if (segment.id == checkpoint_id){
+            break;
+        }
+        before = &segment;
+    }
+    return lost_battle && before != nullptr && before->training ? before->id : checkpoint_id;
+}
 
 
 

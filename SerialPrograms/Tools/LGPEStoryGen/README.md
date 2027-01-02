@@ -60,7 +60,11 @@ Leave out a battle, a text or a door between them: the ground before and
 after it is put together again.
 
 The walks here are measured on the recording `QuBVWxlyAtw` on YouTube, a
-speedrun by Headbob (see [CREDITS.md](../../../CREDITS.md)).
+speedrun by Headbob. It never goes to the Pokemon Center of Vermilion City:
+that bit is measured on `EeX2BAP0Ge4`, a walkthrough by RabidRetrospectGames,
+with 100000 added to its seconds. Two pictures of two recordings can be put
+together in one walk, with about how far apart they are (see `Vermilion_*` in
+`Source/Spec.cpp`). Both are in [CREDITS.md](../../../CREDITS.md).
 
 ## A new part of the story
 
