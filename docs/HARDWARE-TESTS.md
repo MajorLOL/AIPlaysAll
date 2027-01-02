@@ -4,7 +4,7 @@ New to AIPlaysAll? Install it first with [QUICKSTART.md](QUICKSTART.md).
 
 Most of AIPlaysAll is built and tested by GitHub Actions on every change, but on a build machine: no console, no capture card, no board, no phone. Most of the items below have **only been compiled and checked against made-up input**; an item says so when more is known. Each one says what to do and what you should see. Tick what works, and report what does not.
 
-Only test what you have. One item done well helps more than ten done in a hurry.
+Only test what you have. One item done well helps more than ten done in a hurry. An Auto Story? [AUTO-STORY-TESTS.md](AUTO-STORY-TESTS.md) has them all in one table: what to start, how long it takes and what to watch.
 
 ## Before you start
 

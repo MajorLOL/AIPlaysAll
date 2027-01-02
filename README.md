@@ -55,7 +55,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ⬜ | **Co-op** (not tried yet): players 2, 3 and 4 next to you on the Switch, each with a gamepad of this computer or from a browser anywhere with a link and a code (with the game's picture and sound), and viewers who take turns from the Twitch chat with `!join` |
 | ⬜ | **Linux** and **macOS**, and remote control in the browser: built and tested without a screen only ([Linux and macOS](docs/LINUX-MAC.md)) |
 
-Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
+Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see; for the Auto Stories there is [one short table](docs/AUTO-STORY-TESTS.md). What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
 
 ## Known limitations
 
