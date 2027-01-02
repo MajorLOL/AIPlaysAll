@@ -26,6 +26,7 @@
 #include "Inference/PokemonLZA_SurveyReader_Tests.h"
 #include "Programs/AutoStory/PokemonLZA_AutoStory_Tests.h"
 #include "Programs/Farming/PokemonLZA_RoyaleRun_Tests.h"
+#include "Programs/MysteryGift/PokemonLZA_GiftCode_Tests.h"
 #include "Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.h"
 #include "Programs/MysteryGift/PokemonLZA_ProfileClaims_Tests.h"
 #include "Programs/NonShinyHunting/PokemonLZA_NewSpeciesSearch_Tests.h"
@@ -71,6 +72,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_RoyaleRun(database);
     add_tests_NewSpeciesSearch(database);
     add_tests_MysteryGift(database);
+    add_tests_GiftCode(database);
     add_tests_ProfileClaims(database);
     add_tests_Programs(database);
 

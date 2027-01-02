@@ -71,9 +71,9 @@ public:
                     return {.outcome = ProfileStart::ON_OVERWORLD};
                 }
             },
-            .claim = [this](const GiftProfile& profile) -> std::optional<FreeVivillon>{
+            .claim = [this](const GiftProfile& profile) -> std::optional<ClaimedGift>{
                 claimed.emplace_back(profile.user);
-                FreeVivillon gift;
+                ClaimedGift gift;
                 gift.on_overworld = true;
                 Save& save = m_saves.at(profile.user);
                 switch (save){

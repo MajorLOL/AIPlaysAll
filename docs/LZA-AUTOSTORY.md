@@ -5,6 +5,7 @@
 - [Before you start](#before-you-start)
 - [When something goes wrong](#when-something-goes-wrong)
 - [The free Vivillon](#the-free-vivillon)
+- [Gift codes: Xerneas, Yveltal and items](#gift-codes-xerneas-yveltal-and-items)
 - [After Main Mission 3: Follow the Story](#after-main-mission-3-follow-the-story)
 - [Main Missions 4 to 42, chapter by chapter](#main-missions-4-to-42-chapter-by-chapter)
 - [The checkpoints](#the-checkpoints)
@@ -32,9 +33,26 @@ With *Start again by itself after an error* AIPlaysAll then presses Start again 
 *Experimental: tried on dayfine's pictures of the screens and in a made-up game, not on a console with AIPlaysAll yet.* Until **26 February 2027, 01:59 UTC** every save gets a Vivillon with the Poke Ball pattern for free ([Nintendo and The Pokémon Company](https://plza-news.pokemon-home.com/en/page/50.html)). It is a Mystery Gift, and Link Play has the Mystery Gifts once Mable gives you the Rewards of her research in Main Mission 3. That is the last checkpoint of the Auto Story, so a run from a new game gets there by itself.
 
 - **The Auto Story** saves the game after its last checkpoint and gets the gift, unless *Get the free Vivillon* is off, and then goes on with the story. When it does not work, it says why and goes on all the same. It stops only when the Vivillon was received and the game could not be saved after it.
-- **A save that is further on** gets it with the program *Claim the Free Vivillon* on the same tile: set *Game Language*, stand on the overworld and press Start.
+- **A save that is further on** gets it with the program *Claim Mystery Gifts* on the same tile: set *Game Language*, stand on the overworld and press Start. It enters [gift codes](#gift-codes-xerneas-yveltal-and-items) too: turn the other gifts off when you want only the Vivillon in this save.
 
 What it needs: the console on the Internet, and its user linked to a Nintendo Account. Nintendo Switch Online and a code are not needed. The gift goes to the party, or to the boxes when the party is full. Each save gets it once.
+
+## Gift codes: Xerneas, Yveltal and items
+
+*Experimental: the keyboard is read on a real picture of a Switch and on one of a Switch 2, and the rest is tried in a made-up game, not on a console with AIPlaysAll yet. The way is the one of dayfine's GamePilot, which entered a code on a Switch.* The program *Claim Mystery Gifts* types these codes for you. They are the ones that were out on 1 January 2027:
+
+| Code | Gift | Until |
+|---|---|---|
+| `CELEBRATE30TH` | a shiny Xerneas, level 100 | 7 January 2027 |
+| `ENJ0YH0L1DAYS` | a shiny Yveltal, level 100 | 4 February 2027 |
+| `PREPAR1NG` | 5 Max Revive, 10 Full Restore and 10 Ultra Ball | 31 March 2027 |
+
+- **A code works only once, also when you play on another save.** That is what the game says when a code is entered again. Load the save that you want the gift in, and turn off what you do not want there.
+- New codes go in *Other codes*, with a comma between them. Capitals, spaces and hyphens do not matter. No code has the letters I, O and Z: the keyboard of the console has no such keys, so an I is typed as 1 and an O as 0.
+- The program gets one gift after the other, saves the game after each, and says at the end what came of every one. After two failures in a row it stops, and names the gifts that it did not try. It leaves out a code once its last day is more than two days ago.
+- It needs the same as the free Vivillon: a save after Mable's Rewards in Main Mission 3, the Internet and a linked Nintendo Account.
+- The keyboard of the console can be dark or light, with its letters as in English, German or French. On the light keyboard of a Switch 2 the program does not see which key is selected. It then counts its steps from the 1, where the keyboard opens. When the game gives nothing for a code there, or the program stops at the keyboard, enter it by hand: Link Play, Mystery Gift, *Get with Code/Password*.
+- The Auto Story does not enter codes by itself, because each works only once.
 
 ## After Main Mission 3: Follow the Story
 

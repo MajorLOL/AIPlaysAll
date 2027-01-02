@@ -12,6 +12,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonTools/OCR/OCR_Routines.h"
 #include "Pokemon/Inference/Pokemon_NameReader.h"
+#include "PokemonLZA_GiftCodeKeyboard.h"
 #include "PokemonLZA_MainMenuDetector.h"
 #include "PokemonLZA_MysteryGiftScreens.h"
 #include "PokemonLZA_PixelShares.h"
@@ -87,18 +88,28 @@ std::optional<size_t> read_gift_row(const ImageViewRGB32& frame){
     return selected;
 }
 
-//  Its first row is wider than the gift list, and as high as the list's second
-//  gift. The rows below it are dark: a white dialog of the console is not it.
-bool is_gift_menu(const ImageViewRGB32& frame){
-    if (!is_white(frame, box_1080p(1380, 380, 120, 40)) || !is_white(frame, gift_row_box(1))){
-        return false;
-    }
-    for (size_t row = 2; row < GIFT_LIST_ROWS; row++){
-        if (!is_not_white(frame, gift_row_box(row))){
-            return false;
+//  Its rows are wider than those of the gift list, and the first is as high as
+//  the list's second gift. What is not the selected row is dark: a white dialog
+//  of the console is not it. Only the first row was seen selected; the others
+//  are measured from their names.
+std::optional<size_t> read_gift_menu_row(const ImageViewRGB32& frame){
+    constexpr double PITCH = 142;
+    std::optional<size_t> selected;
+    for (size_t row = 0; row < GIFT_MENU_ROWS; row++){
+        const ImageFloatBox right = box_1080p(1380, 380 + PITCH * (double)row, 120, 40);
+        const ImageFloatBox middle = box_1080p(1010, 380 + PITCH * (double)row, 310, 40);
+        //  The name, dark, can reach into the middle.
+        if (is_white(frame, right) && white_share(frame, middle) > 0.50){
+            if (selected){
+                return std::nullopt;
+            }
+            selected = row;
+        }else if (!is_not_white(frame, right) || !is_not_white(frame, middle)){
+            return std::nullopt;
         }
     }
-    return true;
+    const bool dark_around = is_not_white(frame, box_1080p(1010, 290, 310, 30)) && is_not_white(frame, gift_row_box(5));
+    return dark_around ? selected : std::nullopt;
 }
 
 //  The title bar, and below it the dark card: a white fade is white there too.
@@ -149,12 +160,12 @@ GiftScreen::Text read_text_box(const ImageViewRGB32& frame){
 
 
 std::string to_string(const GiftScreen& screen){
-    static constexpr std::array<std::string_view, 7> KINDS{
-        "unknown", "main menu", "Mystery Gift menu", "gift list", "gift received", "notice", "text",
+    static constexpr std::array<std::string_view, 8> KINDS{
+        "unknown", "main menu", "Mystery Gift menu", "gift list", "gift received", "notice", "text", "keyboard for a code",
     };
     static constexpr std::array<std::string_view, 4> TEXTS{"", ", a line", ", a question on Yes", ", a question on No"};
     std::string ret(KINDS[(size_t)screen.kind]);
-    if (screen.kind == GiftScreen::Kind::MAIN_MENU || screen.kind == GiftScreen::Kind::GIFT_LIST){
+    if (screen.kind == GiftScreen::Kind::MAIN_MENU || screen.kind == GiftScreen::Kind::GIFT_MENU || screen.kind == GiftScreen::Kind::GIFT_LIST){
         ret += std::format(" row {}", screen.row + 1);
     }
     ret += TEXTS[(size_t)screen.text];
@@ -169,6 +180,9 @@ GiftScreen read_gift_screen(const ImageViewRGB32& frame){
     if (const std::optional<size_t> row = read_main_menu_row(frame)){
         return {.kind = Kind::MAIN_MENU, .row = *row};
     }
+    if (read_code_keyboard(frame)){
+        return {.kind = Kind::CODE_KEYBOARD};
+    }
     //  Before the gift card: its white is on the title bar too.
     if (is_notice(frame)){
         return {.kind = Kind::NOTICE};
@@ -177,8 +191,8 @@ GiftScreen read_gift_screen(const ImageViewRGB32& frame){
     if (is_gift_card(frame)){
         return {.kind = Kind::GIFT_CARD, .text = text};
     }
-    if (is_gift_menu(frame)){
-        return {.kind = Kind::GIFT_MENU, .text = text};
+    if (const std::optional<size_t> row = read_gift_menu_row(frame)){
+        return {.kind = Kind::GIFT_MENU, .text = text, .row = *row};
     }
     if (const std::optional<size_t> row = read_gift_row(frame)){
         return {.kind = Kind::GIFT_LIST, .text = text, .row = *row};
