@@ -47,7 +47,6 @@
  "The AI's watch: the picture of \"%1\" shows %2, twice in a row. The program goes on; look at the console.": "AIの見守り：「%1」の映像を確認したところ、2回続けて「%2」でした。プログラムは続行中です。ゲーム機を確認してください。",
  "The AI's watch: the picture of \"%1\" shows the game again.": "AIの見守り：「%1」の映像に、またゲームが映るようになりました。",
  "The API key, the model, and the repository the AI works on": "APIキー、モデル、AIが作業するリポジトリ",
- "The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for AI gives the log and the pictures for help.": "プログラムが想定外のものを検出したため、ゲームで問題が起きないように停止しました。「AI用にコピー」でログと画像をコピーすると、助けを求めるときに使えます。",
  "They are %1 levels off the closest known card. The log has the numbers: give them to the AI Assistant to add this card.": "最も近い既知のキャプチャーボードと比べて、色が%1レベルずれています。数値はログにあります。このキャプチャーボードを追加するには、その数値を「AIアシスタント」に渡してください。",
  "Too long for a chat message: copied as a file. Paste it into your AI chat.": "チャットメッセージには長すぎるため、ファイルとしてコピーしました。AIのチャットに貼り付けてください。",
  "An AI plays toward a goal you write down: it looks at the screen and presses the buttons, and leaves battles, text and walking to the routines of the Auto Story.": "書いた目標に向かってAIがプレイします。AIは画面を見てボタンを押し、バトル、テキスト、移動はAutoStoryの処理に任せます。",
