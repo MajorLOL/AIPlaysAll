@@ -44,6 +44,9 @@ OreKeeper::Decision OreKeeper::on_ask_to_pay(int16_t ore){
         m_known = true;
         m_at_least = ore;
     }
+    if (m_limits.pay_always){
+        return Decision::PAY;
+    }
     if (!m_known){
         return Decision::UNREADABLE;
     }

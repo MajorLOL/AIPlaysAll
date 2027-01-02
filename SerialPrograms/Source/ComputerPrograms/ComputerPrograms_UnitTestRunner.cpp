@@ -31,6 +31,8 @@
 #include "Kernels/Kernels_Tests.h"
 #include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
 #include "Pokemon/Navigation/Pokemon_Navigation_Tests.h"
+#include "Pokemon/Pokemon_TradeGuide.h"
+#include "Pokemon/Pokemon_TradePlanner.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Challenge.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_DualScreen.h"
@@ -73,11 +75,16 @@
 #include "AIPlaysAll/DsStory/DsStory_Runner.h"
 #include "AIPlaysAll/GameBoyStory/GameBoyStory_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_Gen3Wild.h"
+#include "AIPlaysAll/AIPlaysAll_Collection.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionData.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionWays.h"
 #include "AIPlaysAll/AIPlaysAll_HuntLog.h"
 #include "AIPlaysAll/AIPlaysAll_SaveBackup.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchSaves.h"
 #include "AIPlaysAll/AIPlaysAll_HuntOverview.h"
 #include "AIPlaysAll/AIPlaysAll_HuntPace.h"
+#include "AIPlaysAll/AIPlaysAll_TimeLeft.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyFilter.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
@@ -157,12 +164,14 @@
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_DiscordCleanup.h"
 #include "AIPlaysAll/AIPlaysAll_PcAlert.h"
+#include "AIPlaysAll/AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll/AIPlaysAll_ShortSounds.h"
 #include "AIPlaysAll/AIPlaysAll_DiscordLog.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Packages.h"
 #include "AIPlaysAll/AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchPi.h"
+#include "AIPlaysAll/AIPlaysAll_TradeCollection.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchRaidVote.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
@@ -287,7 +296,10 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     OCR::add_tests(ret);
     Kernels::add_tests(ret);
     Pokemon::add_tests_Navigation(ret);
+    Pokemon::TradeGuide::add_tests(ret);
     Pokemon::add_tests_AutoStory(ret);
+    Pokemon::TradePlanner::add_tests(ret);
+    AIPlaysAll::TradeCollection::add_tests(ret);
     add_tests_ScreenEvents(ret);
     AIPlaysAll::ClaudePlays::BattleBrain::add_tests_BattleBrain(ret);
     AIPlaysAll::ClaudePlays::add_tests_Challenge(ret);
@@ -329,10 +341,15 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::DsStory::add_tests_DsStoryProgram(ret);
     AIPlaysAll::GameBoyStory::add_tests_GameBoyStory(ret);
     AIPlaysAll::add_tests_Gen3Wild(ret);
+    AIPlaysAll::Collection::add_tests(ret);
+    AIPlaysAll::Collection::add_tests_CollectionData(ret);
+    AIPlaysAll::Collection::add_tests_CollectionImport(ret);
+    AIPlaysAll::Collection::add_tests_CollectionWays(ret);
     AIPlaysAll::add_tests_HuntLog(ret);
     AIPlaysAll::add_tests_SaveBackup(ret);
     AIPlaysAll::SwitchSaves::add_tests(ret);
     AIPlaysAll::add_tests_HuntPace(ret);
+    AIPlaysAll::TimeLeft::add_tests_TimeLeft(ret);
     AIPlaysAll::add_tests_ShinyFilter(ret);
     AIPlaysAll::add_tests_HuntOverview(ret);
     AIPlaysAll::add_tests_MgbaBuiltIn(ret);
@@ -417,6 +434,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::DiscordCleanup::add_tests_DiscordCleanup(ret);
     AIPlaysAll::add_tests_PcAlert(ret);
+    AIPlaysAll::add_tests_PoolThread(ret);
     AIPlaysAll::add_tests_ShortSounds(ret);
     AIPlaysAll::DiscordLog::add_tests_DiscordLog(ret);
     AIPlaysAll::add_tests_SwitchPi(ret);

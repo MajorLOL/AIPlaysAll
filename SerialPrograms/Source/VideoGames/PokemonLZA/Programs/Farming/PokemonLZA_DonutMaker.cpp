@@ -5,35 +5,25 @@
  */
 
 #include <format>
+#include <optional>
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/StartupChecks/VideoResolutionCheck.h"
-#include "CommonTools/VisualDetectors/BlackScreenDetector.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_IvJudgeReader.h"
-#include "VideoGames/PokemonLZA/Inference/Donuts/PokemonLZA_DonutBerriesDetector.h"
 #include "VideoGames/PokemonLZA/Inference/Donuts/PokemonLZA_FlavorPowerDetector.h"
-#include "VideoGames/PokemonLZA/Inference/Donuts/PokemonLZA_FlavorPowerScreenDetector.h"
-#include "VideoGames/PokemonLZA/Inference/PokemonLZA_DialogDetector.h"
-#include "VideoGames/PokemonLZA/Inference/PokemonLZA_OverworldPartySelectionDetector.h"
-#include "VideoGames/PokemonLZA/Inference/PokemonLZA_SelectionArrowDetector.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_FastTravelNavigation.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_DonutBerrySession.h"
+#include "VideoGames/PokemonLZA/Programs/PokemonLZA_DonutMaking.h"
 #include "PokemonLZA_DonutMaker.h"
 #include "PokemonLZA_FlavorPowerMatching.h"
-
-// After pressing + to send the berries to Ansha:
-// - A white button dialog window, pressing A to clear
-// - An animation of Ansha making donut with Hoopa. End with her showing the donut. pressing A during
-//   the animation clears the animation. Press A to end the fully played animation
-// - Ansha claps while the donut presentation animation plays. Flavor power shows after a couple of seconds
 
 
 namespace PokemonAutomation {
@@ -209,69 +199,19 @@ bool DonutMaker::match_powers(
     return false;
 }
 
-void DonutMaker::animation_to_donut(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+//  Counts a step at Ansha that did not work, and stops this try with it.
+static void throw_if_failed(SingleSwitchProgramEnvironment& env, const std::optional<DonutProblem>& problem){
+    if (!problem){
+        return;
+    }
     DonutMaker_Descriptor::Stats& stats = env.current_stats<DonutMaker_Descriptor::Stats>();
-
-#if 0
-    WhiteScreenOverWatcher animation_skip(COLOR_BLUE);
-    int ret = run_until<ProControllerContext>(
-        env.console, context,
-        [&](ProControllerContext& context){
-            pbf_mash_button(context, BUTTON_A, Seconds(3));
-            pbf_wait(context, Seconds(30));
-        },
-        {animation_skip}
+    stats.errors++;
+    env.update_stats();
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "donut_maker(): " + problem->message,
+        env.console
     );
-    context.wait_for_all_requests();
-    if (ret != 0){
-        stats.errors++;
-        env.update_stats();
-        OperationFailedExceptionWithScreenshot::fire(
-           ErrorReportMode::SEND_ERROR_REPORT,
-            "donut_maker(): Unable to skip donut making animation.",
-            env.console
-        );
-    }
-
-    //Press A and wait a bit for powers to appear
-    pbf_wait(context, Seconds(3));
-    pbf_press_button(context, BUTTON_A, 100ms, 200ms);
-    pbf_wait(context, Seconds(3));
-    context.wait_for_all_requests();
-#else
-    // Safe initial mashing to clear dialogs
-    pbf_mash_button(context, BUTTON_A, Seconds(3));
-    context.wait_for_all_requests();
-
-    env.log_to_ui("Waiting for Flavor Power Screen...");
-
-    FlavorPowerScreenWatcher flavor_power_screen_watcher;
-    int ret = run_until<ProControllerContext>(
-        env.console, context,
-        [](ProControllerContext& context){
-            for (int i = 0; i < 20; i++){
-                pbf_press_button(context, BUTTON_A, 100ms, 400ms);
-            }
-        },
-        {{flavor_power_screen_watcher}}
-    );
-    if (ret != 0){
-        stats.errors++;
-        env.update_stats();
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "donut_maker(): Unable to find the donut flavor power screen.",
-            env.console
-        );
-    }
-    env.log_info("Found donut flavor power screen");
-    env.log_to_ui("Detected Flavor Power Screen");
-
-    // Wait for the UI animation for revealing flavor powers to play out
-    pbf_wait(context, Seconds(3));
-    context.wait_for_all_requests();
-    env.log_to_ui("Read Flavor Powers");
-#endif
 }
 
 void DonutMaker::add_berries_and_make_donut(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
@@ -289,84 +229,8 @@ void DonutMaker::add_berries_and_make_donut(SingleSwitchProgramEnvironment& env,
     }
 
     add_donut_berries(env.console, context, LANGUAGE, std::move(processed_berries));
-    animation_to_donut(env, context);
-}
-
-// Press A to talk to Ansha and keep pressing A until reach the berry selection menu
-void DonutMaker::open_berry_menu_from_ansha(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
-    DonutMaker_Descriptor::Stats& stats = env.current_stats<DonutMaker_Descriptor::Stats>();
-
-    // press button A to start talking to Ansha
-    pbf_press_button(context, BUTTON_A, 100ms, 200ms);
-    context.wait_for_all_requests();
-    
-    WallClock start = current_time();
-    while(current_time() - start <= Seconds(120)){
-        FlatWhiteDialogWatcher white_dialog(COLOR_WHITE, &env.console.overlay());
-        SelectionArrowWatcher arrow(
-            COLOR_GREEN, &env.console.overlay(),
-            SelectionArrowType::RIGHT,
-            {0.591, 0.579, 0.231, 0.105}
-        );
-        SelectionArrowWatcher dreams_alpha_delta(
-            COLOR_GREEN, &env.console.overlay(),
-            SelectionArrowType::RIGHT,
-            {0.591, 0.517, 0.231, 0.105}
-        );
-        SelectionArrowWatcher omega(
-            COLOR_GREEN, &env.console.overlay(),
-            SelectionArrowType::RIGHT,
-            {0.591, 0.450, 0.231, 0.105}
-        );
-        DonutBerriesSelectionWatcher berry_selection(0);
-
-        int ret = wait_until(
-            env.console, context,
-            std::chrono::seconds(30),
-            {
-                white_dialog,
-                arrow,
-                berry_selection,
-                dreams_alpha_delta,
-                omega,
-            }
-        );
-        switch (ret){
-        case 0:
-            env.log_debug("Detected white dialog. Go to next dialog");
-            pbf_press_button(context, BUTTON_A, 100ms, 200ms);
-            break;
-        case 1:
-            env.log_debug("Detected selection arrow. Go to next dialog");
-            pbf_press_button(context, BUTTON_A, 100ms, 200ms);
-            break;
-        case 2:
-            env.log_info("Berry selection menu shown.");
-            env.log_to_ui("Found Berry Selection Menu");
-            return;
-        case 3: case 4:
-            env.log_debug("Detected selection arrow for Bad Dreams/Alpha/Omega/Delta recipe.");
-            pbf_press_dpad(context, DPAD_DOWN, 100ms, 200ms);
-            break;
-        default:
-            stats.errors++;
-            env.update_stats();
-            OperationFailedExceptionWithScreenshot::fire(
-                ErrorReportMode::SEND_ERROR_REPORT,
-                "donut_maker(): Unable to detect white dialog, selection arrow or berry menu after talking to Ansha.",
-                env.console
-            );
-        } // end switch(ret)
-        context.wait_for_all_requests();
-    } // end while(true)
-
-    stats.errors++;
-    env.update_stats();
-    OperationFailedExceptionWithScreenshot::fire(
-        ErrorReportMode::SEND_ERROR_REPORT,
-        "donut_maker(): 2 minutes passed yet unable to reach berry menu after taking to Ansha.",
-        env.console
-    );
+    throw_if_failed(env, wait_for_new_donut(env.console, context));
+    env.log_to_ui("Read Flavor Powers");
 }
 
 // Exit the game and load the backup save
@@ -403,28 +267,7 @@ void load_backup_save(
 }
 
 void exit_menu_to_overworld(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
-    DonutMaker_Descriptor::Stats& stats = env.current_stats<DonutMaker_Descriptor::Stats>();
-
-    env.log_info("Exiting menu to overworld.");
-
-    OverworldPartySelectionWatcher overworld(COLOR_WHITE, &env.console.overlay());
-    int ret = run_until<ProControllerContext>(
-        env.console, context,
-        [&](ProControllerContext& context){
-            pbf_mash_button(context, BUTTON_B, Seconds(10));
-            pbf_wait(context, Seconds(30)); // 30 sec to wait out potential day night change
-        },
-        {overworld}
-    );
-    if (ret != 0){
-        stats.errors++;
-        env.update_stats();
-        OperationFailedExceptionWithScreenshot::fire(
-           ErrorReportMode::SEND_ERROR_REPORT,
-            "donut_maker(): Unable to find overworld after exiting menu.",
-            env.console
-        );
-    }
+    throw_if_failed(env, leave_to_overworld(env.console, context));
 }
 
 void reset_map_filter_state(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
@@ -440,74 +283,6 @@ void reset_map_filter_state(SingleSwitchProgramEnvironment& env, ProControllerCo
 
     // The filters should now be set to "Facilities" and hovering over Centrico Plaza
     env.log_info("Fast travel map filters reset.");
-}
-
-// Move to in front of Ansha with button A shown
-void DonutMaker::move_to_ansha(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
-    DonutMaker_Descriptor::Stats& stats = env.current_stats<DonutMaker_Descriptor::Stats>();
-
-    FastTravelState travel_status = open_map_and_fly_to(env.console, context, LANGUAGE, Location::HOTEL_Z);
-    if (travel_status != FastTravelState::SUCCESS){
-        stats.errors++;
-        env.update_stats();
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "donut_maker(): Cannot fast travel to Hotel Z.",
-            env.console
-        );
-    }
-    context.wait_for(100ms); // Wait for player control to return
-    env.log_info("Detected overworld. Fast traveled to Hotel Zone");
-
-    int ret = run_towards_gate_with_A_button(env.console, context, 0, +1, Seconds(5));
-    if (ret == 1){  // day night change happens during running
-        // As day night change has ended, try running towards door again
-        if (run_towards_gate_with_A_button(env.console, context, 0, +1, Seconds(5)) != 0){
-            stats.errors++;
-            env.update_stats();
-            OperationFailedExceptionWithScreenshot::fire(
-                ErrorReportMode::SEND_ERROR_REPORT,
-                "donut_maker(): Cannot reach Hotel Z gate after day/night change.",
-                env.console
-            );
-            // overworld.last_detected_frame()->save("debug_overworld_detection.png");
-        }
-    }else if (ret != 0){
-        stats.errors++;
-        env.update_stats();
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "donut_maker(): Cannot reach Hotel Z gate after fast travel.",
-            env.console
-        );
-        // overworld.last_detected_frame()->save("debug_overworld_detection.png");
-    }
-
-    // Mash button A to enter the hotel.
-    pbf_mash_button(context, BUTTON_A, Seconds(2));
-    context.wait_for_all_requests();
-    WallClock start_time = current_time();
-    // We use 50s here to account for day night change
-    wait_until_overworld(env.console, context, 50s);
-    env.console.log_info("Detected overworld after entering zone.");
-    WallClock end_time = current_time();
-    const auto duration = end_time - start_time;
-    // Due to day/night change may eating the mashing button A sequence, we may still be outside the hotel!
-    if (duration >= 10s){
-        // mash A again to make sure we are inside the hotel
-        pbf_mash_button(context, BUTTON_A, Seconds(2));
-        context.wait_for_all_requests();
-        wait_until_overworld(env.console, context, 50s);
-    }
-
-    
-    // we are now inside the hotel
-
-    // Roll forward twice
-    pbf_press_button(context, BUTTON_Y, 100ms, 1s);
-    pbf_press_button(context, BUTTON_Y, 100ms, 1s);
-    pbf_move_left_joystick(context, {-1, 0}, 500ms, 100ms);
-    context.wait_for_all_requests();
 }
 
 // Create a new backup save after making a donut to keep
@@ -550,7 +325,7 @@ bool DonutMaker::donut_iteration(
     DonutMaker_Descriptor::Stats& stats = env.current_stats<DonutMaker_Descriptor::Stats>();
 
     try{
-        move_to_ansha(env, context);
+        throw_if_failed(env, walk_to_ansha(env.console, context, LANGUAGE));
 
         const ImageFloatBox button_A_box{0.3, 0.2, 0.4, 0.7};
         ButtonWatcher buttonA(COLOR_RED, ButtonType::ButtonA, button_A_box, &env.console.overlay());
@@ -559,7 +334,7 @@ bool DonutMaker::donut_iteration(
             env.log_warning("donut_maker(): Unable to find button A facing Ansha.");
         }
 
-        open_berry_menu_from_ansha(env, context);
+        throw_if_failed(env, open_berry_menu(env.console, context));
         // Add berries from menu and make a donut. Stop at flavor power screen.
         add_berries_and_make_donut(env, context);
         consecutive_ingredient_fails = 0;

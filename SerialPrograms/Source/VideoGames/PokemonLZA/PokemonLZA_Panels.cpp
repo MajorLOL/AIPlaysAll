@@ -18,6 +18,7 @@
 #include "Programs/PokemonLZA_StallBuyer.h"
 #include "Programs/Trading/PokemonLZA_BoxTradeWithCode.h"
 #include "Programs/Trading/PokemonLZA_SelfBoxTrade.h"
+#include "Programs/Trading/PokemonLZA_TradeHelper.h"
 #include "Programs/PokemonLZA_PostKillCatcher.h"
 #include "Programs/PokemonLZA_BoxSorter.h"
 #include "Programs/NonShinyHunting/PokemonLZA_WeatherFinder.h"
@@ -62,6 +63,7 @@
 #include "InferenceTraining/PokemonLZA_GenerateLocationNameOCR.h"
 #include "Programs/AutoStory/PokemonLZA_AutoStory.h"
 #include "Programs/Pilot/PokemonLZA_FollowStory.h"
+#include "Programs/Pilot/PokemonLZA_MegaDimension.h"
 #include "Programs/MysteryGift/PokemonLZA_ClaimMysteryGift.h"
 #include "Programs/MysteryGift/PokemonLZA_ClaimVivillonProfiles.h"
 
@@ -92,12 +94,14 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- Story ----");
     ret.emplace_back(make_SingleSwitchProgram<AutoStory>());
     ret.emplace_back(make_SingleSwitchProgram<FollowStory>());
+    ret.emplace_back(make_SingleSwitchProgram<MegaDimension>());
     ret.emplace_back(make_SingleSwitchProgram<ClaimMysteryGift>());
     ret.emplace_back(make_SingleSwitchProgram<ClaimVivillonProfiles>());
 
     ret.emplace_back("---- General ----");
     ret.emplace_back(make_SingleSwitchProgram<ClothingBuyer>());
     ret.emplace_back(make_SingleSwitchProgram<StallBuyer>());
+    ret.emplace_back(make_MultiSwitchProgram<TradeHelper>());
     ret.emplace_back(make_MultiSwitchProgram<SelfBoxTrade>());
     ret.emplace_back(make_SingleSwitchProgram<BoxTradeWithCode>());
     ret.emplace_back(make_SingleSwitchProgram<PostKillCatcher>());

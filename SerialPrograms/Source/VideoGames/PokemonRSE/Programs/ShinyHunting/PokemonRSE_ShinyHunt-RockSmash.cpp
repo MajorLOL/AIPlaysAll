@@ -119,7 +119,7 @@ public:
         , m_stats(stats)
         , m_hunt(hunt)
         //  (The starter is for the battles of the AutoStory, not fought here.)
-        , m_story{env.console, context, rock_smash_script(), AutoStory::Starter::MUDKIP, 5, 0}
+        , m_story{env.console, context, StoryGame::EMERALD, rock_smash_script(), AutoStory::Starter::MUDKIP, 5, 0}
     {
         m_story.fight = [this](const std::string&, bool){ meet(); };
         m_story.watch_battle = [this](const std::string&){ meet(); };
@@ -138,7 +138,7 @@ public:
     //  was not looked at.
     bool may_reset() const{
         VideoSnapshot frame = m_story.snapshot();
-        return !m_unjudged && frame && !battle_shown(*frame.frame);
+        return !m_unjudged && frame && !battle_shown(*frame.frame, StoryGame::EMERALD);
     }
     void restart(){
         soft_reset(m_env.console, m_context);

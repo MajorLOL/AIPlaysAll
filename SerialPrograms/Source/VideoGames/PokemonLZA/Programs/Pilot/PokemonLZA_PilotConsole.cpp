@@ -125,6 +125,7 @@ PilotHooks PilotConsole::hooks(){
             .strike = [this]{ strike(); },
         },
     };
+    hooks.portals = m_options.portals;
     if (m_options.royale){
         hooks.fly_to_battle_zone = [this]{
             //  Shorter than a night: the next one has other zones.
@@ -264,14 +265,14 @@ Guidance PilotConsole::turn_on_guidance(){
             if (*tracked == TrackedMission::MAIN || *tracked == TrackedMission::HYPERSPACE){
                 map_to_overworld(console, context);
                 m_backend.log(tried == 0
-                    ? "[Pilot] The map: the game guides to a main mission."
-                    : "[Pilot] The guidance of a main mission is on."
+                    ? "[Pilot] The map: the game guides to a mission of the story."
+                    : "[Pilot] The guidance of a mission of the story is on."
                 );
                 return tried == 0 ? Guidance::IS_ON : Guidance::TURNED_ON;
             }
             if (tried >= std::size(TRIES)){
                 map_to_overworld(console, context);
-                m_backend.log("[Pilot] The mission list has no main mission to guide to.");
+                m_backend.log("[Pilot] The mission list has no mission of the story to guide to.");
                 return Guidance::NO_MISSION;
             }
             m_backend.log(std::format(

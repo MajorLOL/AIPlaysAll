@@ -220,7 +220,7 @@ ChannelActions::ChannelActions(Logger& logger, std::string game)
         std::lock_guard<std::mutex> lg(current_lock());
         current() = this;
     }
-    m_thread = std::thread([this]{
+    m_thread = PoolThread([this]{
         run();
     });
 }

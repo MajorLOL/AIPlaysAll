@@ -67,6 +67,8 @@ void checkpoint_77(SingleSwitchProgramEnvironment& env, ProControllerContext& co
 
 
 
+//  AIPlaysAll: the first part of the way, from where a flight ends.
+void leave_glaseado_gym_pokecenter(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 // moves player from Glaseado Gym Pokecenter to North Province Area One
 void move_from_glaseado_gym_to_north_province_area_one(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 

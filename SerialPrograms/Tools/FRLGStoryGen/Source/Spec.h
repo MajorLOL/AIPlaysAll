@@ -90,6 +90,8 @@ struct CutOpt{
     Json answer = nullptr;
     int battles = 0;
     bool gift = false;
+    //  Hoenn: a script of the scene heals the party.
+    bool heals = false;
 };
 Json cutscene(int min_ms, int max_ms, const std::string& label = "", const CutOpt& o = {});
 Json battle(const std::string& label, int timeout = 30000, bool flee = false);

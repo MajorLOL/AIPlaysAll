@@ -247,6 +247,7 @@ const std::vector<IconPart>& icon_parts(const QString& name){
         {"globe", "c012 12 8.5|p0M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"},
         {"moon", "p0M19 14.5A8 8 0 0 1 9.5 5 8 8 0 1 0 19 14.5z"},
         {"more", "p0M6 12h.1M12 12h.1M18 12h.1"},
+        {"ball", "c012 12 8.5|c012 12 2.8|p0M3.5 12h5.7M14.8 12h5.7"},
         {"chat", "p0M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-5 4v-4A2 2 0 0 1 4 14z"},
     };
     static std::map<QString, std::vector<IconPart>> read;
@@ -1060,6 +1061,11 @@ public:
     }
 
 private:
+    //  How long what plays there still takes: "~45 min left". Empty: not known.
+    static QString time_left(const InstanceInfo& info){
+        return TimeLeft::short_line(TimeLeft::estimate_from_json(info.play.value("left").toObject()));
+    }
+
     void paint_big(Canvas& canvas, Kit& kit, const InstanceInfo& info, const QPixmap& picture, const QRectF& r){
         const Skin& s = kit.s;
         const bool own = info.id == canvas.own_id();
@@ -1124,8 +1130,11 @@ private:
         }else{
             y += 6;
         }
+        const QString left = plays_now(info) ? time_left(info) : QString();
+        const double left_w = left.isEmpty() ? 0 : text_width(ui_font(16, 600), left) + 20;
+        kit.text(left, r.right() - 26, y, 16, 600, s.tx, Qt::AlignRight);
         if (!doing.isEmpty()){
-            kit.text(doing, x, y, 16, 500, s.mut, Qt::AlignLeft, r.width() - 52);
+            kit.text(doing, x, y, 16, 500, s.mut, Qt::AlignLeft, r.width() - 52 - left_w);
         }
         //  The time, the picture, the sound, the board.
         y = r.bottom() - 26;
@@ -1196,7 +1205,10 @@ private:
         kit.text(play.program.isEmpty() ? instance_state_text(info) : play.program, x + 18, y, 19, 600, s.tx, Qt::AlignLeft, r.width() - 130);
         kit.text(time, r.right() - 20, y, 16, 500, s.mut, Qt::AlignRight);
         y += 26;
-        kit.text(play.game.isEmpty() ? instance_name_text(info) : play.game + "  ·  " + instance_name_text(info), x + 18, y, 15, 500, s.mut, Qt::AlignLeft, r.width() - 60);
+        const QString left = plays_now(info) ? time_left(info) : QString();
+        const double left_w = left.isEmpty() ? 0 : text_width(ui_font(15, 500), left) + 14;
+        kit.text(left, r.right() - 20, y, 15, 500, s.mut, Qt::AlignRight);
+        kit.text(play.game.isEmpty() ? instance_name_text(info) : play.game + "  ·  " + instance_name_text(info), x + 18, y, 15, 500, s.mut, Qt::AlignLeft, r.width() - 60 - left_w);
         const double part = story_part(info);
         if (part >= 0){
             kit.bar(QRectF(x, r.bottom() - 12, r.width() - 40, 5), part, NEW_BLUE);
@@ -1342,6 +1354,14 @@ public:
             kit.text(words, r.left() + 18, r.center().y(), 16, 600, s.mut, Qt::AlignLeft, r.width() - 56);
             kit.icon("swap", r.right() - 22, r.center().y(), 16, over ? NEW_BLUE : s.mut, 2.2);
             kit.focus("console", r, 19);
+            //  Which Pokemon the player has, over all games.
+            const QString pokemon = T("Collection");
+            const QRectF all(r.right() + 12, 38, text_width(ui_font(16, 600), pokemon) + 62, 38);
+            const bool all_over = kit.hit("to-collection", all);
+            kit.box(all, 19, all_over ? s.ctl : s.panel);
+            kit.icon("ball", all.left() + 24, all.center().y(), 20, all_over ? NEW_BLUE : s.mut, 2);
+            kit.text(pokemon, all.left() + 44, all.center().y(), 16, 600, s.mut);
+            kit.focus("to-collection", all, 19);
         }
         paint_field(kit, canvas, QRectF(876, 30, 420, 52), m_query, T("Search on a game or what you want"), "gsearch", "gsearch-clear");
 
@@ -1375,6 +1395,8 @@ public:
     virtual void activate(Canvas& canvas, const QString& id) override{
         if (id == "console"){
             canvas.go_console_again(-1);
+        }else if (id == "to-collection"){
+            canvas.go_room("collection");
         }else if (id == "gsearch-clear"){
             set_query(QString());
         }else if (id == "resume"){
@@ -1800,6 +1822,8 @@ public:
             }
         }else if (id == "to-trade"){
             canvas.go_room("trade");
+        }else if (id == "to-collection"){
+            canvas.go_room("collection:" + collection_game());
         }else if (id == "errcard:close"){
             ProgramsPage::activate(canvas, id);
             m_look = false;
@@ -2102,11 +2126,37 @@ protected:
         kit.focus("room-back", r, 13);
     }
 
+    //  The game as the collection knows it ("PokemonFRLG"); empty: no such game.
+    QString collection_game() const{
+        for (const HomeProgram& program : m_programs){
+            const QString game = program.id.left(program.id.indexOf(':'));
+            if (!game.isEmpty() && Collection::CollectionData::instance().game(game.toStdString()) != nullptr){
+                return game;
+            }
+        }
+        return QString();
+    }
+
     void paint_choose(Canvas& canvas, Kit& kit){
         const Skin& s = kit.s;
         paint_back(kit);
         const double title_w = kit.head(short_game_name(m_game_name), 88, 50, 46, s.tx, 560);
-        kit.text(m_programs.size() == 1 ? T("1 program") : T("%1 programs").arg((int)m_programs.size()), 88 + title_w + 18, 54, 16, 500, s.mut);
+        const double count_w = kit.text(m_programs.size() == 1 ? T("1 program") : T("%1 programs").arg((int)m_programs.size()), 88 + title_w + 18, 54, 16, 500, s.mut);
+        if (!collection_game().isEmpty()){
+            //  Its name only where there is room for it.
+            const QString words = T("Collection");
+            const double x = 88 + title_w + 18 + count_w + 18;
+            const double w = text_width(ui_font(15.5, 600), words) + 58;
+            const bool wide = x + w < 862;
+            const QRectF r(x, 32, wide ? w : 40, 38);
+            const bool over = kit.hit("to-collection", r);
+            kit.box(r, 19, over ? s.ctl : s.panel);
+            kit.icon("ball", r.left() + 20, r.center().y(), 20, over ? NEW_BLUE : s.mut, 2);
+            if (wide){
+                kit.text(words, r.left() + 38, r.center().y(), 15.5, 600, s.mut);
+            }
+            kit.focus("to-collection", r, 19);
+        }
         GamesRoom::paint_field(kit, canvas, QRectF(876, 24, 420, 48), m_query, T("Search in this game"), "search", "search-clear");
 
         double height = 0;
@@ -2212,6 +2262,12 @@ protected:
         }
         kit.head(program->name, 666, y, 36, ai ? NEW_AI : s.tx, room);
         y = kit.para(program->description.simplified(), 666, y + 24, 614, 16, s.mut, 22, 3);
+        const QString usual = !program->runs || program->id.isEmpty() ? QString()
+            : TimeLeft::usual_line(TimeLeft::usual(program->id.toStdString(), program->name.toStdString()));
+        if (!usual.isEmpty()){
+            kit.text(usual, 666, y + 19, 16, 600, s.tx, Qt::AlignLeft, 614);
+            y += 32;
+        }
         m_options_top = y + 10;
 
         if (is_trade()){
@@ -2286,6 +2342,10 @@ protected:
         if (running_here() && m_run != RunState::PLAYING){
             under += "  ·  " + (m_run == RunState::STARTING ? T("is starting") : m_run == RunState::STOPPING ? T("is stopping")
                 : T("plays %1").arg(short_time(QDateTime::currentMSecsSinceEpoch() - m_run_started_msec)));
+            const QString left = m_run == RunState::RUNNING ? TimeLeft::short_line(TimeLeft::now()) : QString();
+            if (!left.isEmpty()){
+                under += "  ·  " + left;
+            }
         }else if (m_run == RunState::PLAYING){
             under += "  ·  " + T("The keyboard plays the console");
         }
@@ -2685,6 +2745,9 @@ protected:
         const double x1 = LOW.right() - 28;
         kit.text(T(story.part.c_str()), x0, LOW.top() + 32, 20, 600, s.tx, Qt::AlignLeft, 560);
         kit.text(T("Part %1 of %2").arg((qulonglong)story.part_number).arg((qulonglong)story.part_count), x1, LOW.top() + 32, 16, 500, s.mut, Qt::AlignRight);
+        if (m_run == RunState::RUNNING){
+            kit.text(TimeLeft::line(TimeLeft::now(), QDateTime::currentMSecsSinceEpoch()), x0, LOW.top() + 60, 15, 500, s.mut, Qt::AlignLeft, x1 - x0);
+        }
         const size_t count = story.badges.size();
         const double y = LOW.top() + 104;
         const double part = clamp01((double)(story.part_number > 0 ? story.part_number - 1 : 0) / (double)story.part_count);
@@ -2769,11 +2832,34 @@ protected:
         kit.button("copy-claude", copy, QRectF(SIDE.left() + 12, by, SIDE.width() - 24, 46), Press::AI, "copy");
     }
 
+    //  How long it still takes: the number large, or why there is none.
+    double paint_time_left(Kit& kit, const QRectF& body, double y){
+        const Skin& s = kit.s;
+        //  (The way of a story says it under the picture.)
+        if (m_run != RunState::RUNNING || !running_here() || (story_here() && m_low != "lanes" && !ai_here())){
+            return y;
+        }
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const TimeLeft::Estimate left = TimeLeft::now();
+        const std::vector<std::pair<QString, QString>> numbers = TimeLeft::numbers(left, now);
+        if (numbers.empty() || ai_here()){
+            return kit.para(TimeLeft::line(left, now), body.left(), y, body.width(), 15, s.mut, 20, 2) + 8;
+        }
+        for (const auto& [number, words] : numbers){
+            const QRectF r(body.left(), y, body.width(), 50);
+            kit.box(r, 12, s.dark ? QColor(0x22, 0x25, 0x2c) : QColor(0xee, 0xf1, 0xf5));
+            const double w = kit.head(number, r.left() + 12, r.center().y(), 28, s.tx);
+            kit.text(words, r.left() + 20 + w, r.center().y() + 1, 14, 500, s.mut, Qt::AlignLeft, r.width() - w - 28);
+            y += 58;
+        }
+        return y;
+    }
+
     void paint_events(Kit& kit, const QRectF& body){
         const Skin& s = kit.s;
-        double y = body.top();
+        double y = paint_time_left(kit, body, body.top());
         if (ai_here()){
-            y = paint_ai(kit, body);
+            y = paint_ai(kit, QRectF(body.left(), y, body.width(), body.bottom() - y));
             paint_event_list(kit, body, y);
             return;
         }
@@ -4048,6 +4134,8 @@ private:
 //  Link trade: two Switches with FireRed / LeafGreen next to each other. The
 //  trading is the program "Trade Between Two Switches"; this is its screen.
 //  Which Pokemon, whether they come back, and what happens at this moment.
+//  Its list shows, for every game with a trade, what one of the two saves of the
+//  player can only get from the other.
 class TradeRoom : public GameRoom{
 public:
     TradeRoom(Canvas& canvas, int game)
@@ -4056,6 +4144,7 @@ public:
     {
         m_look = false;
         read_choices();
+        read_lists();
     }
 
     virtual const char* arm() const override{
@@ -4064,6 +4153,19 @@ public:
     virtual bool is_trade_room() const override{
         return true;
     }
+
+    //  The list of what only comes by trading, at the game with this key
+    //  ("PokemonSV"). One that is not on it: the page as it was.
+    void show_list(const QString& game){
+        for (size_t c = 0; c < m_lists.size(); c++){
+            if (m_lists[c].game->id == game.toStdString()){
+                m_list = c;
+                m_list_open = true;
+                m_list_scroll = 0;
+            }
+        }
+    }
+
     virtual QString first_focus() const override{
         return "start";
     }
@@ -4101,8 +4203,23 @@ public:
                 m_mode = id.mid(5);
                 write_choices();
             }
+        }else if (id == "list:open"){
+            read_lists();
+            m_list_open = true;
+            m_list_scroll = 0;
+        }else if (id == "list:close"){
+            m_list_open = false;
+        }else if (id == "list:go"){
+            m_list_open = false;
+            if (const HomeProgram* program = list_program(); program != nullptr && program->name != TRADE_PROGRAM && !running_here()){
+                write_choices();
+                canvas.open_program_page(program->game, program->name, false);
+            }
+        }else if (id.startsWith("list:")){
+            m_list = (size_t)std::max(0, id.mid(5).toInt());
+            m_list_scroll = 0;
         }else if (id.startsWith("slot:")){
-            if (!running_here() && m_mode != "evolve"){
+            if (!running_here() && taps()){
                 const int slot = id.mid(5, 1).toInt();
                 if (slot >= 0 && slot < 6){
                     m_ticked[slot] = !m_ticked[slot];
@@ -4129,6 +4246,8 @@ public:
     virtual void escape_pressed(Canvas& canvas) override{
         if (!m_error_card.isEmpty()){
             activate(canvas, "errcard:close");
+        }else if (m_list_open){
+            activate(canvas, "list:close");
         }else{
             canvas.go_room("together");
         }
@@ -4136,11 +4255,14 @@ public:
     virtual bool wheel(Canvas& canvas, const QPointF& at, int delta) override{
         (void)canvas;
         (void)at;
-        (void)delta;
-        return false;
+        if (!m_list_open || !m_error_card.isEmpty()){
+            return false;
+        }
+        m_list_scroll = std::clamp(m_list_scroll - delta * 0.9, 0.0, m_list_most);
+        return true;
     }
     virtual QString state() const override{
-        return "mode=" + m_mode + ";stage=" + QString::number(m_stage) + ";trades=" + QString::number(m_trades) + ";evolved=" + QString::number(m_evolved.size());
+        return "mode=" + m_mode + (m_list_open ? ";list=" + QString::number(m_list) : QString()) + ";stage=" + QString::number(m_stage) + ";trades=" + QString::number(m_trades) + ";evolved=" + QString::number(m_evolved.size());
     }
 
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
@@ -4148,6 +4270,10 @@ public:
         relayout();
         Kit kit(canvas, painter);
         const double head_end = together_head(kit, true);
+        if (m_list_open && m_error_card.isEmpty()){
+            paint_list(kit);
+            return;
+        }
         if (!running_here()){
             kit.para(T("Put both players before the lady of the DIRECT CORNER, upstairs in a Pokémon Center, with two or more Pokémon each."),
                 head_end + 28, 30, 1290 - head_end - 28, 15.5, kit.s.mut, 21, 2);
@@ -4173,6 +4299,177 @@ protected:
         GameRoom::relayout();
         m_video_rect = Kit::on_canvas(LEFT);
         set_width();
+    }
+
+    //  ---- what can only come by trading
+
+    //  The player taps which ones go.
+    bool taps() const{
+        return m_mode == "back-and-forth" || m_mode == "for-good";
+    }
+    void read_lists(){
+        m_lists.clear();
+        const std::vector<Collection::Save> saves = m_test ? sample_saves() : Collection::saves();
+        for (const Pokemon::TradeGuide::Game& game : Pokemon::TradeGuide::games()){
+            m_lists.emplace_back(TradeCollection::game_list(saves, game));
+        }
+    }
+    //  For the pictures of the tests.
+    static std::vector<Collection::Save> sample_saves(){
+        std::vector<Collection::Save> saves(2);
+        saves[0].id = {"1", "PokemonFRLG", "firered"};
+        for (const char* slug : {"ekans", "oddish", "mankey", "growlithe", "haunter", "kadabra", "scyther", "elekid"}){
+            saves[0].species[slug].boxes = 1;
+        }
+        saves[1].id = {"2", "PokemonFRLG", "leafgreen"};
+        for (const char* slug : {"sandshrew", "vulpix", "bellsprout", "machoke", "pinsir", "magby"}){
+            saves[1].species[slug].boxes = 1;
+        }
+        return saves;
+    }
+    static QString species_name(const std::string& slug){
+        const Pokemon::PokemonNames* names = Pokemon::get_pokemon_name_nothrow(slug);
+        if (names != nullptr){
+            return QString::fromStdString(names->display_name());
+        }
+        QString name = QString::fromStdString(slug);
+        if (!name.isEmpty()){
+            name[0] = name[0].toUpper();
+        }
+        return name;
+    }
+    static QString game_name(const Pokemon::TradeGuide::Game& game){
+        const QString name = QString::fromStdString(game.versions[0].name);
+        return game.two_versions() ? name + " / " + QString::fromStdString(game.versions[1].name) : name;
+    }
+    //  "LeafGreen", or "Switch 2" in a game without versions.
+    static QString side_name(const TradeCollection::GameList& list, int side){
+        const int version = Pokemon::TradeGuide::version_index(*list.game, list.saves[(size_t)side].version);
+        if (!list.game->two_versions() || version < 0 || list.saves[0].version == list.saves[1].version){
+            return side == 0 ? T("Switch 1") : T("Switch 2");
+        }
+        return QString::fromStdString(list.game->versions[(size_t)version].name);
+    }
+    //  The program that trades in the game of the list. nullptr: there is none.
+    const HomeProgram* list_program() const{
+        if (m_list >= m_lists.size() || !m_lists[m_list].game->has_program){
+            return nullptr;
+        }
+        const std::string& game = m_lists[m_list].game->id;
+        for (const HomeProgram& program : m_canvas->request().programs){
+            if (game == "PokemonFRLG" ? program.name == TRADE_PROGRAM : program.id.toStdString() == game + ":TradeHelper"){
+                return &program;
+            }
+        }
+        return nullptr;
+    }
+    static QString how(const TradeCollection::GameList& list, const Pokemon::TradeGuide::Wish& wish){
+        if (!wish.ready()){
+            return wish.first.empty() ? T("Neither game has it yet") : T("First get %1 in %2").arg(species_name(wish.first), side_name(list, wish.first_side));
+        }
+        const QString from = side_name(list, wish.from);
+        if (wish.give == wish.slug){
+            return T("Trade the one of %1, and back").arg(from);
+        }
+        if (!wish.partner.empty()){
+            return T("%1 of %2 evolves when it is traded for %3").arg(species_name(wish.give), from, species_name(wish.partner));
+        }
+        if (!wish.item.empty()){
+            return T("%1 of %2 evolves in a trade when it holds a %3").arg(species_name(wish.give), from, QString::fromStdString(wish.item));
+        }
+        return T("%1 of %2 evolves in a trade").arg(species_name(wish.give), from);
+    }
+
+    void paint_list(Kit& kit){
+        const Skin& s = kit.s;
+        const QRectF r(36, 100, 1260, 768);
+        kit.box(r, 18, s.panel);
+        const double x = r.left() + 26;
+        kit.text(T("What you can still get by trading"), x, r.top() + 34, 22, 600, s.tx, Qt::AlignLeft, r.width() - 130);
+        kit.button("list:close", QString(), QRectF(r.right() - 22 - 46, r.top() + 12, 46, 46), Press::PLAIN, "close");
+        if (m_lists.empty()){
+            return;
+        }
+        m_list = std::min(m_list, m_lists.size() - 1);
+        const TradeCollection::GameList& list = m_lists[m_list];
+        double tab = x;
+        for (size_t c = 0; c < m_lists.size(); c++){
+            const QString name = game_name(*m_lists[c].game);
+            const double w = text_width(ui_font(16, 600), name) + 28;
+            const QRectF place(tab, r.top() + 68, w, 40);
+            const QString id = "list:" + QString::number(c);
+            const bool over = kit.hit(id, place);
+            if (c == m_list || over){
+                kit.box(place, 11, c == m_list ? s.ctl : with_alpha(s.ctl, 0.45));
+            }
+            kit.text(name, place.center().x(), place.center().y(), 16, 600, c == m_list ? s.tx : s.mut, Qt::AlignHCenter);
+            kit.focus(id, place, 11);
+            tab += w + 6;
+        }
+        QString about;
+        if (!list.known()){
+            about = T("The collection knows nothing of these games yet, so this is everything that needs a trade.");
+        }else if (list.installations[0].empty() || list.installations[1].empty()){
+            about = T("The collection knows only %1. For the other one, this is everything that needs a trade.").arg(side_name(list, list.installations[0].empty() ? 1 : 0));
+        }else{
+            about = T("From your collection. Everything can go there and back: then both games have it, and nobody loses anything.");
+        }
+        kit.text(about, x, r.top() + 132, 16, 500, s.mut, Qt::AlignLeft, r.width() - 52);
+
+        //  One column for each of the two.
+        const QRectF area(r.left() + 12, r.top() + 188, r.width() - 24, r.height() - 188 - 84);
+        const double width = (r.width() - 52 - 24) / 2;
+        constexpr double STEP = 54;
+        int most = 0;
+        for (int side = 0; side < 2; side++){
+            int count = 0;
+            int now = 0;
+            for (const Pokemon::TradeGuide::Wish& wish : list.wishes){
+                count += wish.side == side;
+                now += wish.side == side && wish.ready();
+            }
+            most = std::max(most, count);
+            const double left = x + side * (width + 24);
+            const double w = kit.text(side_name(list, side), left, r.top() + 166, 19, 600, s.tx);
+            kit.text(count == 0 ? T("has everything") : T("%1 to go, %2 can be traded now").arg(count).arg(now), left + w + 12, r.top() + 167, 15.5, 500, s.mut, Qt::AlignLeft, width - w - 20);
+        }
+        m_list_most = std::max(0.0, most * STEP - area.height());
+        m_list_scroll = std::clamp(m_list_scroll, 0.0, m_list_most);
+        kit.p.save();
+        kit.p.setClipRect(area, Qt::IntersectClip);
+        double y[2] = {area.top() - m_list_scroll, area.top() - m_list_scroll};
+        for (const Pokemon::TradeGuide::Wish& wish : list.wishes){
+            double& top = y[wish.side];
+            if (top + STEP > area.top() && top < area.bottom()){
+                const double left = x + wish.side * (width + 24);
+                paint_ball(kit, QPointF(left + 15, top + STEP / 2), 11, wish.ready(), s);
+                kit.text(species_name(wish.slug), left + 40, top + STEP / 2 - 10, 17, 600, wish.ready() ? s.tx : s.mut, Qt::AlignLeft, width - 60);
+                kit.text(how(list, wish), left + 40, top + STEP / 2 + 12, 14.5, 500, s.mut, Qt::AlignLeft, width - 60);
+            }
+            top += STEP;
+        }
+        kit.p.restore();
+        if (m_list_most > 1){
+            const double part = area.height() / (area.height() + m_list_most);
+            kit.box(QRectF(r.right() - 14, area.top() + area.height() * (1 - part) * m_list_scroll / m_list_most, 5, area.height() * part), 2.5, s.dim);
+        }
+
+        //  Who does the trading.
+        const double by = r.bottom() - 68;
+        const auto beside = [&](const QString& words, double left){
+            const double room = r.right() - 26 - left;
+            const double lines = wrap_text(ui_font(16, 500), words, room).size() > 1 ? 2 : 1;
+            kit.para(words, left, by + 25 - 11 * lines, room, 16, s.mut, 22, 2);
+        };
+        if (list.game->id == "PokemonFRLG"){
+            const double w = kit.button_at("list:close", T("To the trading"), x, by, 50, Press::BLUE, "swap");
+            beside(T("Put them in the parties of the two games. AIPlaysAll trades what this list says, there and back."), x + w + 20);
+        }else if (const HomeProgram* program = list_program(); program != nullptr){
+            const double w = kit.button_at("list:go", T("Open the Trade Helper"), x, by, 50, Press::BLUE, "swap", !running_here());
+            beside(T("Put them in the boxes of the two games. This program finds them there and trades them, there and back (experimental)."), x + w + 20);
+        }else{
+            beside(T("AIPlaysAll cannot trade in this game by itself yet: trade these by hand, with this list next to you."), x);
+        }
     }
 
     //  ---- the choices: the settings of the program itself
@@ -4269,8 +4566,11 @@ protected:
         if (runs && !m_ran){
             forget_run();
         }
-        if (!runs && m_ran && m_stage != DONE){
-            m_stage = WAITING;
+        if (!runs && m_ran){
+            read_lists();
+            if (m_stage != DONE){
+                m_stage = WAITING;
+            }
         }
         m_ran = runs;
     }
@@ -4314,6 +4614,9 @@ protected:
             }
             m_stage = DONE;
             m_now[0] = m_now[1] = -1;
+        }else if (text.contains("Neither party has a Pokemon that the other game misses")){
+            m_result = T("Neither party has a Pokémon that the other game misses and can only get by trading. Put other ones in the parties: the list says which.");
+            m_stage = DONE;
         }else if (text.contains("No Pokemon was found that evolves") || text.contains("Nothing was traded")){
             m_result = T("No Pokémon was found that evolves in a trade. One with a nickname is not recognized: tap it and choose \"There and back\".");
             m_stage = DONE;
@@ -4351,8 +4654,8 @@ protected:
         //  The party: six places. (Which Pokemon it is, is known once the program has read it.)
         for (int c = 0; c < 6; c++){
             const QRectF place(r.left() + c * 91, 514, 85, 72);
-            const bool choose = m_mode != "evolve" && !runs;
-            const bool ticked = m_mode != "evolve" && m_ticked[c];
+            const bool choose = taps() && !runs;
+            const bool ticked = taps() && m_ticked[c];
             const bool now = m_now[side] == c;
             const bool evolved = m_evolved.count({side, c}) != 0;
             const QString id = "slot:" + QString::number(c) + (side == 0 ? "a" : "b");
@@ -4432,16 +4735,17 @@ protected:
         const Skin& s = kit.s;
         const QRectF r(36, 606, 760, 262);
         kit.box(r, 18, s.panel);
-        kit.text(T("What do you want?"), r.left() + 26, r.top() + 30, 20, 600, s.tx);
+        kit.text(T("What do you want?"), r.left() + 26, r.top() + 26, 20, 600, s.tx);
         const bool runs = running_here();
         const std::vector<std::array<QString, 3>> wishes{
+            {QString("pokedex"), T("Fill both Pokédexes"), T("Finds what the other game can only get by trading. Everything comes back.")},
             {QString("evolve"), T("Let them evolve, then give them back"), T("Finds the ones that only evolve by trading.")},
             {QString("back-and-forth"), T("There and back"), T("Trades the Pokémon you tap, and back again.")},
             {QString("for-good"), T("For good"), T("What you tap stays on the other Switch.")},
         };
-        double y = r.top() + 54;
+        double y = r.top() + 46;
         for (const auto& [mode, name, more] : wishes){
-            const QRectF row(r.left() + 14, y, r.width() - 28, 62);
+            const QRectF row(r.left() + 14, y, r.width() - 28, 50);
             const bool on = m_mode == mode;
             const QString id = "mode:" + mode;
             const bool over = !runs && kit.hit(id, row);
@@ -4452,10 +4756,49 @@ protected:
             kit.p.setBrush(Qt::NoBrush);
             kit.p.setPen(QPen(on ? NEW_BLUE : s.dim, on ? 7 : 2));
             kit.p.drawEllipse(dot, on ? 8.5 : 11, on ? 8.5 : 11);
-            kit.text(name, row.left() + 54, row.center().y() - 11, 18, 600, runs && !on ? s.dim : s.tx, Qt::AlignLeft, row.width() - 70);
-            kit.text(more, row.left() + 54, row.center().y() + 13, 15.5, 500, s.mut, Qt::AlignLeft, row.width() - 70);
+            kit.text(name, row.left() + 54, row.center().y() - 10, 17, 600, runs && !on ? s.dim : s.tx, Qt::AlignLeft, row.width() - 70);
+            kit.text(more, row.left() + 54, row.center().y() + 12, 14.5, 500, s.mut, Qt::AlignLeft, row.width() - 70);
             kit.focus(id, row, 14);
-            y += 66;
+            y += 53;
+        }
+    }
+
+    //  What could be traded now in this game, and the way to the whole list.
+    void paint_ready(Kit& kit, const QRectF& r){
+        const Skin& s = kit.s;
+        const double x = r.left() + 24;
+        const double button = Kit::button_w(T("The list"), false, 16);
+        kit.button("list:open", T("The list"), QRectF(r.right() - 20 - button, r.top() + 12, button, 38), Press::PLAIN, QString(), true, 16);
+        const TradeCollection::GameList* list = nullptr;
+        for (const TradeCollection::GameList& found : m_lists){
+            if (found.game->id == "PokemonFRLG"){
+                list = &found;
+            }
+        }
+        std::vector<const Pokemon::TradeGuide::Wish*> now;
+        if (list != nullptr){
+            for (const Pokemon::TradeGuide::Wish& wish : list->wishes){
+                if (wish.ready()){
+                    now.emplace_back(&wish);
+                }
+            }
+        }
+        const double room = r.width() - 44 - button - 12;
+        if (now.empty()){
+            kit.text(T("Only by trading"), x, r.top() + 30, 20, 600, s.tx, Qt::AlignLeft, room);
+            kit.para(list != nullptr && list->known()
+                    ? T("Your collection has nothing now that the other game needs. The list says what to catch first.")
+                    : T("What evolves in a trade, what only the other version has, and the other starters. The program reads both parties; the list has all of them."),
+                x, r.top() + 60, r.width() - 48, 16, s.mut, 22, 5);
+            return;
+        }
+        kit.text(now.size() == 1 ? T("1 to trade now") : T("%1 to trade now").arg(now.size()), x, r.top() + 30, 20, 600, s.tx, Qt::AlignLeft, room);
+        double y = r.top() + 72;
+        for (size_t c = 0; c < now.size() && c < 4; c++){
+            const QString name = species_name(now[c]->slug);
+            const double w = kit.text(name, x, y, 16.5, 600, s.tx);
+            kit.text(T("for %1").arg(side_name(*list, now[c]->side)), x + w + 10, y, 15, 500, s.mut, Qt::AlignLeft, r.width() - 58 - w);
+            y += 28;
         }
     }
 
@@ -4469,6 +4812,8 @@ protected:
         if (!m_result.isEmpty()){
             kit.text(T("Nothing was traded"), x, r.top() + 30, 20, 600, NEW_WARN);
             kit.para(m_result, x, r.top() + 48, r.width() - 48, 16, s.tx, 22, 6);
+        }else if (m_mode == "pokedex"){
+            paint_ready(kit, r);
         }else if (m_mode == "evolve"){
             kit.text(T("Only evolves by trading"), x, r.top() + 30, 20, 600, s.tx);
             static const std::vector<std::pair<QString, QString>> PAIRS{
@@ -4529,8 +4874,13 @@ protected:
     }
 
     const bool m_test;
-    QString m_mode = "evolve";
+    QString m_mode = "pokedex";
     bool m_ticked[6] = {};
+    std::vector<TradeCollection::GameList> m_lists;
+    bool m_list_open = false;
+    size_t m_list = 0;
+    double m_list_scroll = 0;
+    double m_list_most = 0;
     bool m_board_chosen[2] = {};
     bool m_picture_chosen[2] = {};
     QImage m_other;
@@ -5716,6 +6066,14 @@ private:
 
 
 //  ---------------------------------------------------------------------
+//  Collection: what the player has and misses, over all games
+//  ---------------------------------------------------------------------
+
+#include "AIPlaysAll_CollectionRoom.h"
+
+
+
+//  ---------------------------------------------------------------------
 //  The bar next to the rooms: the cross, what plays, and "Say what you want"
 //  ---------------------------------------------------------------------
 
@@ -5745,6 +6103,13 @@ std::vector<InstanceInfo> sample_consoles(){
     out.back().play["part"] = 9;
     out.back().play["parts"] = 31;
     out.back().play["part_name"] = "Misty";
+    {
+        TimeLeft::Estimate left;
+        left.kind = TimeLeft::Kind::STORY;
+        left.part_ms = 25 * 60000;
+        left.low_ms = left.high_ms = (qint64)31 * 3600000;
+        out.back().play["left"] = TimeLeft::to_json(left);
+    }
     out.back().play["badges"] = 1;
     out.back().play["badges_total"] = 8;
     out.back().play["fps"] = 60;
@@ -5752,6 +6117,12 @@ std::vector<InstanceInfo> sample_consoles(){
     out.back().board_open = true;
     out.push_back(make("2", "Switch 2", "switch2", "running", "Pokemon Scarlet and Violet: Egg Autonomous", 5.1));
     out.back().play["doing"] = "Egg 212, 1 shiny";
+    {
+        TimeLeft::Estimate left;
+        left.kind = TimeLeft::Kind::ENDS;
+        left.low_ms = left.high_ms = 45 * 60000;
+        out.back().play["left"] = TimeLeft::to_json(left);
+    }
     out.back().play["fps"] = 60;
     out.back().board_port = "COM8";
     out.back().board_open = true;
@@ -5873,6 +6244,7 @@ QJsonObject Canvas::play_report(const PlayNow& now) const{
     if (now.on){
         out["since"] = (double)now.since;
         out["fps"] = std::round(now.fps);
+        out["left"] = TimeLeft::to_json(TimeLeft::now());
         const StoryProgress story = story_progress();
         if (story.running){
             out["part"] = (double)story.part_number;
@@ -6069,7 +6441,9 @@ void Canvas::go_room(const QString& name){
         go_games();
         return;
     }
-    if (name == "trade"){
+    if (name == "trade" || name.startsWith("trade:")){
+        //  ("trade:PokemonSV": with the list of that game.)
+        const QString list = name.section(':', 1);
         fill_games();
         int game = -1;
         for (const HomeProgram& program : m_request.programs){
@@ -6080,16 +6454,21 @@ void Canvas::go_room(const QString& name){
         if (game < 0){
             return;
         }
-        queue_page([this, game]() -> std::unique_ptr<Page>{
+        queue_page([this, game, list]() -> std::unique_ptr<Page>{
             if (m_parked != nullptr && m_parked->plays()){
                 //  (The trading itself comes back; another program goes on behind it.)
                 if (m_parked->playing().program == TRADE_PROGRAM){
                     return take_parked();
                 }
             }
-            return std::unique_ptr<Page>(new TradeRoom(*this, game));
+            std::unique_ptr<TradeRoom> room(new TradeRoom(*this, game));
+            room->show_list(list);
+            return room;
         });
         return;
+    }
+    if (name.startsWith("collection")){
+        fill_games();
     }
     queue_page([this, name]() -> std::unique_ptr<Page>{
         if (name == "devices"){
@@ -6103,6 +6482,10 @@ void Canvas::go_room(const QString& name){
         }
         if (name == "together"){
             return std::unique_ptr<Page>(new TogetherRoom(*this));
+        }
+        if (name.startsWith("collection")){
+            //  "collection:PokemonFRLG": with that game open.
+            return std::unique_ptr<Page>(new CollectionRoom(*this, name.mid(11)));
         }
         return std::unique_ptr<Page>(new NowRoom(*this));
     });
@@ -6400,6 +6783,7 @@ void Canvas::fill_say(){
         {"pad", T("Pick a game"), "games start", "arm:games"},
         {"chat", T("The stream and its viewers"), "twitch chat stream vote blob", "arm:together"},
         {"swap", T("Link trade between two Switches"), "trade evolve swap pokemon", "arm:trade"},
+        {"ball", T("Collection"), "collection pokedex missing catch pokemon", "arm:collection"},
         {"m-board", T("Devices"), "board capture card console com", "arm:devices"},
         {"plus", T("New console"), "add console setup", "arm:devices"},
         {"shot", T("Runs"), "history errors health", "arm:runs"},

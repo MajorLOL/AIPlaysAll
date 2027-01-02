@@ -40,17 +40,25 @@ std::vector<std::string> split(const std::string& text){
 
 
 
+bool SceneClock::try_start(WallClock now) const{
+    if (now - m_moved >= 1000ms && now - m_tried >= 1000ms){
+        return true;
+    }
+    return now - m_busy >= 3000ms && now - m_tried >= 3000ms;
+}
+bool SceneClock::stuck(WallClock now){
+    m_tried = now;
+    return now - m_start >= m_min_time && now - m_moved >= 15000ms;
+}
+
+
 SceneResult play_scene(Story& story, const std::string& what, const SceneOptions& options){
     SceneResult ret;
     story.log("Scene: " + what);
     const std::vector<std::string> list = split(options.answers);
     const WallClock start = current_time();
-    const WallClock deadline = start + std::max(options.max_time, options.min_time + 5000ms);
-    WallClock last_activity = start;
-    //  When START did not open the menu for the last time.
-    WallClock not_free = start;
-    AutoStoryScroll::Screen previous;
-    bool has_previous = false;
+    WallClock deadline = start + std::max(options.max_time, options.min_time + 5000ms);
+    SceneClock clock(start, options.min_time);
     while (current_time() < deadline){
         VideoSnapshot frame = story.snapshot();
         if (!frame){
@@ -69,9 +77,15 @@ SceneResult play_scene(Story& story, const std::string& what, const SceneOptions
                 ret.ended = true;
                 return ret;
             }
-            story.watch_battle(what);
-            last_activity = current_time();
-            has_previous = false;
+            const WallClock began = current_time();
+            if (options.own_battle){
+                story.fight(what, false);
+            }else{
+                story.watch_battle(what);
+            }
+            //  The rest of the scene has its time as if there was no battle.
+            deadline += current_time() - began;
+            clock.busy(current_time());
             continue;
         }
         if (question_shown(image, story.game)){
@@ -82,8 +96,7 @@ SceneResult play_scene(Story& story, const std::string& what, const SceneOptions
             ret.words = true;
             story.log("Question in the scene, answer: " + answer);
             answer_question(story, answer == "YES");
-            last_activity = current_time();
-            has_previous = false;
+            clock.busy(current_time());
             continue;
         }
         if (words_shown(image, story.game)){
@@ -97,43 +110,41 @@ SceneResult play_scene(Story& story, const std::string& what, const SceneOptions
             }else if (words_wait(story)){
                 story.press(BUTTON_B, 100ms, 200ms);
             }
-            last_activity = current_time();
-            has_previous = false;
+            clock.busy(current_time());
             continue;
         }
-        AutoStoryScroll::Screen now = sample_game(image);
-        //  (A black picture is a pause of the scene, not its end: the party is
-        //  healed for a moment, or a new map comes.)
-        const bool still = !faded(now) && (!has_previous || AutoStoryScroll::screen_mismatch(previous, now, 0, 0) <= 3.0);
-        previous = std::move(now);
-        has_previous = true;
-        if (!still){
-            last_activity = current_time();
-        }
+        AutoStoryScroll::Screen now;
+        const bool still = still_picture(story, now, STILL_AT_SEA);
         const WallClock t = current_time();
-        if (options.wall_clock && ret.answered == 0 && t - last_activity >= 2000ms){
+        if (faded(now)){
+            //  A pause of the scene, not its end: the party is healed for a
+            //  moment, or a new map comes.
+            clock.busy(t);
+        }else{
+            clock.picture(still, t);
+        }
+        if (options.wall_clock && ret.answered == 0 && clock.still_for(t) >= 2000ms){
             //  Its question is in a window without the frame of a text box, so
             //  not known as one here. UP goes from NO to YES there, and does
             //  nothing while the clock is set (wallclock.c).
             story.dpad(DPAD_UP, 80ms, 250ms);
             story.press(BUTTON_A, 100ms, 1000ms);
-            last_activity = current_time();
+            clock.busy(current_time());
             continue;
         }
-        if (t - last_activity >= 1000ms && t - not_free >= 1000ms){
+        if (clock.try_start(t)){
             if (player_is_free(story)){
                 ret.ended = true;
                 return ret;
             }
-            not_free = current_time();
-            if (t - start >= options.min_time && t - last_activity >= 15000ms){
+            if (clock.stuck(current_time())){
                 story.log("Nothing moves for 15 seconds, but the start menu does not open (going on): " + what, COLOR_ORANGE);
                 ret.ended = true;
                 return ret;
             }
             continue;
         }
-        story.wait(200ms);
+        story.wait(50ms);
     }
     story.log("The scene did not end in time (going on): " + what, COLOR_ORANGE);
     return ret;
@@ -150,6 +161,7 @@ bool talk(Story& story, const char* label, const char* answer, bool battle_next,
     SceneOptions options;
     options.answers = answer;
     options.stop_at_battle = battle_next;
+    options.own_battle = true;
     if (patience > 0){
         const WallClock deadline = current_time() + Milliseconds((int64_t)patience * 1000);
         while (current_time() < deadline){
@@ -290,6 +302,101 @@ void pick_starter(Story& story){
         }else if (asked || battle_shown(*frame.frame, story.game)){
             return;
         }
+    }
+}
+
+
+namespace{
+
+enum class Briney{
+    SILENT,         //  No text box.
+    GREETS,         //  "Ahoy! For you, I'll go out to sea anytime!"
+    ASKS,           //  "Now, my friend, where are we bound?"
+    SLATEPORT,      //  "SLATEPORT, is it?"
+    PETALBURG,      //  "PETALBURG, is it?"
+    CANCELED,       //  "Just tell me whenever you want to set sail again."
+    OTHER,          //  Not read.
+};
+Briney read_briney(Story& story){
+    VideoSnapshot frame = story.snapshot();
+    if (!frame){
+        return Briney::OTHER;
+    }
+    if (!words_shown(*frame.frame, story.game)){
+        return Briney::SILENT;
+    }
+    const std::string text = read_text_box(*frame.frame, false);
+    if (reads_as(text, "go out to sea anytime")){
+        return Briney::GREETS;
+    }
+    if (reads_as(text, "where are we bound")){
+        return Briney::ASKS;
+    }
+    if (reads_as(text, "slateport is it")){
+        return Briney::SLATEPORT;
+    }
+    if (reads_as(text, "petalburg is it")){
+        return Briney::PETALBURG;
+    }
+    if (reads_as(text, "just tell me whenever")){
+        return Briney::CANCELED;
+    }
+    return Briney::OTHER;
+}
+
+}
+
+//  (What cannot be read is taken as if every press arrived.)
+void wait_for_boat_list(Story& story){
+    for (int presses = 0; presses < 12; presses++){
+        words_wait(story);
+        switch (read_briney(story)){
+        case Briney::SILENT:
+            story.log("MR. BRINEY says nothing, talking to him again.", COLOR_ORANGE);
+            story.press(BUTTON_A, 100ms, 900ms);
+            continue;
+        case Briney::GREETS:
+        case Briney::CANCELED:
+            story.press(BUTTON_A, 100ms, 400ms);
+            continue;
+        default:
+            //  The list comes a few frames after the last letter.
+            story.wait(300ms);
+            return;
+        }
+    }
+    story.fail("MR. BRINEY does not ask where to go.");
+}
+void wait_for_boat_to_slateport(Story& story){
+    int again = 0;
+    WallClock pressed = current_time();
+    while (current_time() - pressed < 4000ms){
+        const Briney says = read_briney(story);
+        if (says == Briney::SLATEPORT){
+            return;
+        }
+        if (says == Briney::PETALBURG){
+            story.fail("MR. BRINEY sails to Petalburg City instead of Slateport City.");
+        }
+        //  (Between two texts the box can be gone for a moment.)
+        const bool over = says == Briney::CANCELED || says == Briney::SILENT;
+        if (says == Briney::OTHER || (says != Briney::CANCELED && current_time() - pressed < 1000ms)){
+            story.wait(100ms);
+            continue;
+        }
+        if (++again > 3){
+            story.fail("MR. BRINEY does not sail to Slateport City.");
+        }
+        if (over){
+            story.log("The boat to Slateport City was not chosen, asking MR. BRINEY again.", COLOR_ORANGE);
+            wait_for_boat_list(story);
+            story.dpad(DPAD_UP, 100ms, 600ms);
+        }else{
+            //  The cursor is on SLATEPORT already.
+            story.log("MR. BRINEY still waits for the answer, pressing A again.", COLOR_ORANGE);
+        }
+        story.press(BUTTON_A, 100ms, 400ms);
+        pressed = current_time();
     }
 }
 

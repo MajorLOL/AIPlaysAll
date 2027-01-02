@@ -177,6 +177,11 @@ StoryGoal MadeUpGame::read_goal(){
     }
     return ret;
 }
+std::optional<size_t> MadeUpGame::read_lead_level(){
+    return showing == Showing::PAGE && tile == X_MENU_POKEMON && lead_level > 0
+        ? std::optional<size_t>(lead_level)
+        : std::nullopt;
+}
 std::optional<StoryAreaBanner> MadeUpGame::read_area_banner(){
     const Milliseconds since = m_now - m_area_since;
     if (m_area.empty() || showing != Showing::WORLD || since < 500ms || since > 4500ms){

@@ -1930,6 +1930,10 @@ std::string twitch_category_of(const std::string& game){
     if (lower.find("firered") != std::string::npos || lower.find("leafgreen") != std::string::npos){
         return "Pok\xC3\xA9mon FireRed/LeafGreen";
     }
+    //  (Not Omega Ruby and Alpha Sapphire: those have a category of their own.)
+    if (lower == "pokemon ruby" || lower == "pokemon sapphire"){
+        return "Pok\xC3\xA9mon Ruby/Sapphire";
+    }
     //  Twitch writes Pokemon with the accent on the e.
     if (lower.rfind("pokemon ", 0) == 0){
         return "Pok\xC3\xA9mon " + name.substr(8);
@@ -2564,6 +2568,9 @@ std::string twitch_test_failures(){
         check(twitch_category_of("Pokemon FireRed: Auto Story") == "Pok\xC3\xA9mon FireRed/LeafGreen", "category of FireRed");
         check(twitch_category_of("Pokemon LeafGreen: Auto Story") == "Pok\xC3\xA9mon FireRed/LeafGreen", "category of LeafGreen");
         check(twitch_category_of("Pokemon Emerald: Auto Story") == "Pok\xC3\xA9mon Emerald", "category of Emerald");
+        check(twitch_category_of("Pokemon Ruby: Auto Story") == "Pok\xC3\xA9mon Ruby/Sapphire", "category of Ruby");
+        check(twitch_category_of("Pokemon Sapphire: Auto Story") == "Pok\xC3\xA9mon Ruby/Sapphire", "category of Sapphire");
+        check(twitch_category_of("Pokemon Omega Ruby") == "Pok\xC3\xA9mon Omega Ruby", "category of Omega Ruby");
         check(twitch_category_of("Chat test (no game)").empty(), "no category for the chat test");
         check(twitch_category_of("").empty(), "no category without a game");
         check(

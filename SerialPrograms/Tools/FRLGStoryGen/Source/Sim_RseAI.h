@@ -1,9 +1,10 @@
-/*  FRLG Story Generator: the AI of the trainers of Pokemon Emerald
+/*  FRLG Story Generator: the AI of the trainers of Pokemon Emerald, Ruby and Sapphire
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The scripts of data/battle_ai_scripts.s, read as they are and played by
- *  the rules of src/battle_ai_script_commands.c.
+ *  The scripts of data/battle_ai_scripts.s, read as they are (pokeruby's with
+ *  the names of pokeemerald's commands: Sim_RubyData.cpp) and played by the
+ *  rules of src/battle_ai_script_commands.c.
  *
  */
 
@@ -25,7 +26,7 @@ enum class AiCmd;
 
 class AiScripts{
 public:
-    explicit AiScripts(const std::string& path);
+    explicit AiScripts(const std::string& root);        //  the decompilation's folder
 
     struct Op{
         AiCmd cmd;

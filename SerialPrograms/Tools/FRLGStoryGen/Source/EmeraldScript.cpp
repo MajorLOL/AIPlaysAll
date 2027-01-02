@@ -1,4 +1,4 @@
-/*  FRLG Story Generator: the event scripts of pokeemerald
+/*  FRLG Story Generator: the event scripts of pokeemerald and pokeruby
  *
  *  From: https://github.com/PokemonAutomation/
  *
@@ -111,6 +111,8 @@ std::string without_comments(const std::string& text, bool at_sign){
 //  defined (include/config.h). Other directives are kept for the caller.
 class Conditions{
 public:
+    explicit Conditions(HoennGame game) : m_game(game) {}
+
     //  true when the line is one of these directives.
     bool directive(std::string_view line){
         line = trim(line);
@@ -121,12 +123,12 @@ public:
         std::string_view word = first_word(rest);
         std::string_view name = trim(rest.substr(word.size()));
         if (word == "ifdef" || word == "if"){
-            m_stack.push_back({name == "ENGLISH", active()});
+            m_stack.push_back({defined(name), active()});
         }else if (word == "ifndef"){
-            m_stack.push_back({name != "ENGLISH", active()});
+            m_stack.push_back({!defined(name), active()});
         }else if (word == "else" || word == "elif"){
             if (!m_stack.empty()){
-                m_stack.back().first = word == "else" && !m_stack.back().first;
+                m_stack.back().first = (word == "else" || (m_game != HoennGame::EMERALD && defined(name))) && !m_stack.back().first;
             }
         }else if (word == "endif"){
             if (!m_stack.empty()){
@@ -142,6 +144,16 @@ public:
     }
 
 private:
+    //  What the build defines (Makefile of pokeruby: -D RUBY -D ENGLISH).
+    bool defined(std::string_view name) const{
+        if (name.substr(0, 8) == "defined(" && name.back() == ')'){
+            name = name.substr(8, name.size() - 9);
+        }
+        return name == "ENGLISH" || (m_game == HoennGame::RUBY && name == "RUBY") ||
+            (m_game == HoennGame::SAPPHIRE && name == "SAPPHIRE");
+    }
+
+    HoennGame m_game;
     std::vector<std::pair<bool, bool>> m_stack;
 };
 
@@ -413,13 +425,37 @@ const Operands OPERANDS[] = {
     {"POKENAVCALL", "w"}, {"WARPWHITEFADE", "bbbhh"}, {"BUFFERCONTESTNAME", "bh"}, {"BUFFERITEMNAMEPLURAL", "bhh"},
 };
 
+//  The commands with another name in pokeruby (ScrCmd_*, data/script_cmd_table.inc)
+//  that read the same operands and do the same. What the two do not do alike is
+//  where the command is played (EmeraldWorld_Script.cpp).
+const std::pair<const char*, const char*> RUBY_COMMANDS[] = {
+    {"GOTOSTD", "GOTO_STD"}, {"CALLSTD", "CALL_STD"}, {"GOTOSTD_IF", "GOTO_STD_IF"}, {"CALLSTD_IF", "CALL_STD_IF"},
+    {"GOTORAM", "RETURNRAM"}, {"KILLSCRIPT", "ENDRAM"}, {"LOADWORD", "LOAD_WORD"}, {"LOADBYTE", "LOAD_BYTE"},
+    {"WRITEBYTETOADDR", "SETPTR"}, {"LOADBYTEFROMADDR", "LOADBYTEFROMPTR"}, {"COMPARE_LOCAL_TO_ADDR", "COMPARE_LOCAL_TO_PTR"},
+    {"COMPARE_ADDR_TO_LOCAL", "COMPARE_PTR_TO_LOCAL"}, {"COMPARE_ADDR_TO_VALUE", "COMPARE_PTR_TO_VALUE"},
+    {"COMPARE_ADDR_TO_ADDR", "COMPARE_PTR_TO_PTR"}, {"APPLYMOVEMENT_AT", "APPLYMOVEMENTAT"}, {"WAITMOVEMENT_AT", "WAITMOVEMENTAT"},
+    {"REMOVEOBJECT_AT", "REMOVEOBJECTAT"}, {"ADDOBJECT_AT", "ADDOBJECTAT"}, {"TRAINERBATTLEBEGIN", "DOTRAINERBATTLE"},
+    {"MOVEOBJECTOFFSCREEN", "COPYOBJECTXYTOPERM"}, {"SHOWCONTESTWINNER", "SHOWCONTESTPAINTING"},
+    {"GETPRICEREDUCTION", "GETPOKENEWSACTIVE"}, {"SETFLASHRADIUS", "SETFLASHLEVEL"}, {"SETOBJECTPRIORITY", "SETOBJECTSUBPRIORITY"},
+    {"RESETOBJECTPRIORITY", "RESETOBJECTSUBPRIORITY"}, {"VLOADPTR", "VBUFFERMESSAGE"},
+};
+
 }
 
 
-EmeraldScript::EmeraldScript(std::string root) : m_root(std::move(root)){
+EmeraldScript::EmeraldScript(std::string root, HoennGame game) : m_root(std::move(root)), m_game(game){
     m_memory.reserve(4 << 20);
     read_constants();
     read_generated();
+    if (ruby()){
+        //  Its Makefile: --defsym RUBY=1 --defsym REVISION=0 ... (the English
+        //  game; what REVISION changes in the scripts is two words of texts).
+        m_symbols[m_game == HoennGame::RUBY ? "RUBY" : "SAPPHIRE"] = 1;
+        m_symbols["ENGLISH"] = 1;
+        for (const char* off : {"REVISION", "DEBUG", "DEBUG_FIX", "MODERN"}){
+            m_symbols[off] = 0;
+        }
+    }
     assemble_file("data/event_scripts.s");
     for (const Fixup& fix : m_fixups){
         int64_t value = 0;
@@ -461,10 +497,34 @@ EmeraldScript::EmeraldScript(std::string root) : m_root(std::move(root)){
     };
     m_commands = numbered("SCR_OP_", "");
     m_specials = numbered("SPECIAL_", "SPECIAL_WAITSTATE_");
+    if (ruby()){
+        read_ruby_names();
+    }
     for (const std::string& command : m_commands){
         if (operands(command) == nullptr){
             throw std::runtime_error("The replay check does not know the script command " + command);
         }
+    }
+}
+
+//  pokeruby has no SCR_OP_* and no list of its own for them: gScriptCmdTable is
+//  a row of functions, ScrCmd_nop first.
+void EmeraldScript::read_ruby_names(){
+    m_commands.clear();
+    for (uint32_t at = address("gScriptCmdTable"); at < address("gScriptCmdTableEnd"); at += 4){
+        std::string name = external_name(read32(at));
+        if (name.compare(0, 7, "ScrCmd_") != 0){
+            throw std::runtime_error("gScriptCmdTable of pokeruby holds " + name);
+        }
+        name = name.substr(7);
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c){ return static_cast<char>(std::toupper(c)); });
+        for (const auto& [here, emerald] : RUBY_COMMANDS){
+            if (name == here){
+                name = emerald;
+                break;
+            }
+        }
+        m_commands.push_back(std::move(name));
     }
 }
 
@@ -484,7 +544,7 @@ void EmeraldScript::add_expression(const std::string& name, std::string expressi
 
 void EmeraldScript::read_header(const std::string& text){
     std::vector<std::string> lines = split_lines(without_comments(text, false));
-    Conditions conditions;
+    Conditions conditions(m_game);
     std::string code;
     for (size_t i = 0; i < lines.size(); i++){
         std::string line = lines[i];
@@ -601,6 +661,10 @@ void EmeraldScript::read_generated(){
     }
     //  constants/tms_hms.inc makes ITEM_TM_FOCUS_PUNCH = ITEM_TM01, ... from
     //  the lists FOREACH_TM(F) and FOREACH_HM(F).
+    //  (pokeruby writes them out: ITEM_TM01_FOCUS_PUNCH, ITEM_HM01_CUT.)
+    if (ruby()){
+        return;
+    }
     std::string moves = read_file(m_root + "/include/constants/tms_hms.h");
     for (const std::string kind : {"TM", "HM"}){
         size_t at = moves.find("#define FOREACH_" + kind + "(F)");
@@ -723,7 +787,7 @@ std::string EmeraldScript::load(const std::string& path) const{
     std::string text = without_comments(read_file(m_root + "/" + path), true);
     std::string out;
     out.reserve(text.size());
-    Conditions conditions;
+    Conditions conditions(m_game);
     for (const std::string& line : split_lines(text)){
         if (!conditions.directive(line) && conditions.active() && !(trim(line).substr(0, 1) == "#")){
             out += line;
@@ -744,6 +808,14 @@ void EmeraldScript::assemble(const std::vector<std::string>& lines, const std::s
         bool outer;
     };
     std::vector<Condition> conditions;
+    //  A label that comes later (or NO_MUSIC, which pokeruby defines nowhere)
+    //  is not 0 and equals nothing.
+    auto later = [this](const std::string& name, int64_t& x){
+        if (!symbol(name, x)){
+            x = 0x7F000000 + static_cast<int64_t>(name.size());
+        }
+        return true;
+    };
     Source where{file, 0};
     if (depth > MAX_DEPTH){
         fail(where, "macros that never end");
@@ -762,14 +834,7 @@ void EmeraldScript::assemble(const std::vector<std::string>& lines, const std::s
                 std::string_view rest = trim(line.substr(word.size()));
                 if (word == ".if"){
                     int64_t value = 0;
-                    //  A label that comes later is not 0 and equals nothing.
-                    auto lookup = [this](const std::string& name, int64_t& x){
-                        if (!symbol(name, x)){
-                            x = 0x7F000000 + static_cast<int64_t>(name.size());
-                        }
-                        return true;
-                    };
-                    if (!evaluate_with(rest, lookup, value)){
+                    if (!evaluate_with(rest, later, value)){
                         fail(where, "cannot work out .if " + std::string(rest));
                     }
                     yes = value != 0;
@@ -794,7 +859,7 @@ void EmeraldScript::assemble(const std::vector<std::string>& lines, const std::s
             bool yes = condition.outer && !condition.taken;
             if (yes && word == ".elseif"){
                 int64_t value = 0;
-                if (!evaluate(line.substr(word.size()), value)){
+                if (!evaluate_with(line.substr(word.size()), later, value)){
                     fail(where, "cannot work out " + std::string(line));
                 }
                 yes = value != 0;
@@ -803,7 +868,7 @@ void EmeraldScript::assemble(const std::vector<std::string>& lines, const std::s
             condition.taken = condition.taken || yes;
             continue;
         }
-        if (word == ".endif"){
+        if (word == ".endif" || word == ".endc"){
             if (conditions.empty()){
                 fail(where, ".endif without .if");
             }
@@ -823,11 +888,11 @@ void EmeraldScript::assemble(const std::vector<std::string>& lines, const std::s
         for (std::string_view part : split_arguments(rest.substr(macro.name.size()))){
             Macro::Parameter parameter;
             parameter.name = std::string(first_word(part));
-            std::string_view tail = part.substr(parameter.name.size());
+            std::string_view tail = trim(part.substr(parameter.name.size()));
             if (tail == ":req"){
                 parameter.required = true;
             }else if (!tail.empty() && tail[0] == '='){
-                parameter.fallback = std::string(tail.substr(1));
+                parameter.fallback = std::string(trim(tail.substr(1)));
             }else if (!tail.empty()){
                 fail(where, "macro parameter " + std::string(part));
             }

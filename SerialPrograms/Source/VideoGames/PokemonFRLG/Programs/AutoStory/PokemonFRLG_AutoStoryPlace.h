@@ -70,11 +70,13 @@ Place find_place(
     int reach = DEFAULT_REACH
 );
 //  The same on the maps of another game (Emerald's: PokemonRSE_AutoStoryMapsData.h).
+//  "rows": only so many rows of cells are compared, where something covers the
+//  rows under them (a text box).
 Place find_place(
     const AutoStoryMaps::MapSet& maps,
     const AutoStoryScroll::Screen& screen,
     const std::string& map, int x, int y,
-    int reach = DEFAULT_REACH
+    int reach = DEFAULT_REACH, int rows = CELLS_Y
 );
 
 //  The same for a player who may be anywhere on a straight run of the route:

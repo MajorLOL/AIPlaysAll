@@ -17,7 +17,6 @@
 #include <map>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <utility>
 #include <QDate>
 #include <QDateTime>
@@ -37,6 +36,7 @@
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_TwitchStream.h"
@@ -585,7 +585,7 @@ public:
                 m_last_evolution_when = now;
             }
             if (!m_thread.joinable()){
-                m_thread = std::thread([this]{ run(); });
+                m_thread = PoolThread([this]{ run(); });
             }
             while (m_waiting.size() >= MOST_WAITING){
                 m_waiting.pop_front();
@@ -637,7 +637,7 @@ public:
                 return;
             }
             if (!m_thread.joinable()){
-                m_thread = std::thread([this]{ run(); });
+                m_thread = PoolThread([this]{ run(); });
             }
             m_talk.add(moment);
             m_talk_new = true;
@@ -678,7 +678,7 @@ public:
                 return;
             }
             if (!m_thread.joinable()){
-                m_thread = std::thread([this]{ run(); });
+                m_thread = PoolThread([this]{ run(); });
             }
             //  Several gifts at once (a gifted batch): one line.
             for (const Waiting& item : m_waiting){
@@ -737,7 +737,7 @@ public:
                 return;
             }
             if (!m_thread.joinable()){
-                m_thread = std::thread([this]{ run(); });
+                m_thread = PoolThread([this]{ run(); });
             }
             if (welcome){
                 if (m_greeted.size() > 20000){
@@ -877,7 +877,7 @@ private:
             return;
         }
         if (!m_thread.joinable()){
-            m_thread = std::thread([this]{ run(); });
+            m_thread = PoolThread([this]{ run(); });
         }
         m_follows.store(true);
     }
@@ -1456,7 +1456,7 @@ private:
         std::mutex timer_lock;
         std::condition_variable timer_cv;
         bool done = false;
-        std::thread timer([&]{
+        PoolThread timer([&]{
             std::unique_lock<std::mutex> lg(timer_lock);
             if (!timer_cv.wait_for(lg, std::chrono::milliseconds(CLAUDE_LIMIT_MS), [&]{ return done; })){
                 scope.cancel();
@@ -1530,7 +1530,7 @@ private:
     std::deque<Waiting> m_waiting;
     Line m_line;
     CancellableScope* m_asking = nullptr;
-    std::thread m_thread;
+    PoolThread m_thread;
     std::atomic<bool> m_follows{false};
 
     //  The chat (under m_lock): who was greeted on which day (Julian), the

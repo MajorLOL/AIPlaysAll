@@ -68,6 +68,10 @@ constexpr size_t MOST_NIGHTS = 10;
 constexpr size_t MOST_TRAININGS = 3;
 constexpr size_t LOSSES_BEFORE_TRAINING = 4;
 
+const StoryFailure DONUT_MISSING{
+    .code = "no_donut", .detail = "the portal stays closed, and there are too few berries for its donut", .repeats = true
+};
+
 } // namespace
 
 
@@ -77,22 +81,28 @@ StoryPilot::StoryPilot(PilotHooks hooks, const PilotStory& story)
     , m_walk(m_hooks.minimap, story.city)
     , m_ways(m_walk, m_hooks.ways, story.city && story.plan ? lanes_of(*story.plan, *story.city) : std::vector<Lane>())
     , m_room(m_hooks.minimap, m_hooks.marker)
+    , m_trip(m_hooks.portals, m_walk, m_ways, story.city)
     , m_battle(/*hits=*/2, /*window=*/2s, /*off_after=*/1s)
     , m_loads_save(story.loads_save)
     , m_load_first(story.loads_save && !story.loaded)
 {
     //  The places of the plan are places of the city.
     if (story.city && story.plan){
-        m_guide.emplace(*story.plan, story.mission, story.just_begun);
+        m_guide.emplace(*story.plan, story.mission, story.just_begun, story.others_done);
         m_walk.stop_for([this](const CityPoint& place, bool sure){
             const PlanPart* const part = sure ? m_guide->part_at(place) : nullptr;
-            return (part && (!part->ways.empty() || part->kind == PlanPart::Kind::CATCH)) || m_ways.closed_in(place);
+            const bool known = part && (
+                !part->ways.empty() || part->kind == PlanPart::Kind::CATCH ||
+                part->kind == PlanPart::Kind::DONUTS || part->kind == PlanPart::Kind::ARENA || m_guide->arena_behind(*part)
+            );
+            return known || m_ways.closed_in(place);
         });
     }
 }
 
 void StoryPilot::changed(){
     m_progress.main_mission = main_mission();
+    m_progress.others_done = others_done();
     if (m_on_progress){
         m_on_progress(m_progress);
     }
@@ -117,6 +127,9 @@ StoryPilot::Screen StoryPilot::classify(const ScreenObservation& look){
     }
     if (TEXT_SHOWS.matches(look)){
         return Screen::TEXT;
+    }
+    if (m_hooks.portals.in_hyperspace && !(m_part && !has_portal(*m_part)) && m_hooks.portals.in_hyperspace(look)){
+        return Screen::HYPERSPACE;
     }
     if (battle){
         return Screen::BATTLE;
@@ -162,11 +175,11 @@ StoryFailure StoryPilot::play(PlzaBackend& backend){
 }
 
 StoryFailure StoryPilot::explained(StoryFailure failure) const{
-    if (failure.code == Pokemon::GAME_NOT_RUNNING || failure.code == "no_mission_left"){
+    if (failure.code == Pokemon::GAME_NOT_RUNNING || failure.code == "story_done"){
         return failure;
     }
-    if (m_part){
-        failure.detail += std::format(". This is Main Mission {}, \"{}\"", m_part->mission, m_part->name);
+    if (m_part && failure.code != "no_mission_left"){
+        failure.detail += std::format(". This is {}, \"{}\"", m_guide->name_of(m_part->mission), m_part->name);
         if (!m_part->by_hand.empty()){
             failure.detail += ": " + m_part->by_hand;
         }
@@ -209,12 +222,13 @@ std::optional<StoryFailure> StoryPilot::step(PlzaBackend& backend, const ScreenO
     case Screen::TEXT:
         read_on(backend, look);
         return std::nullopt;
+    case Screen::HYPERSPACE:
     case Screen::FREE:
         if (look.when - m_since < FREE_FOR){
             backend.wait(POLL);
             return std::nullopt;
         }
-        return walk_on(backend, look);
+        return screen == Screen::FREE ? walk_on(backend, look) : in_hyperspace(backend);
     case Screen::OTHER:
         return unknown_screen(backend, look);
     }
@@ -260,12 +274,17 @@ void StoryPilot::close_card(PlzaBackend& backend, const ScreenObservation& look)
                 m_guide->done(*m_part);
             }else{
                 m_guide->mission_complete();
+                m_all_complete = m_guide->over();
                 m_trainings = 0;
                 m_training.reset();
                 m_left_out.clear();
             }
         }
         m_part = nullptr;
+        m_portal_presses = 0;
+        m_arena = {};
+        m_arena_closed = 0;
+        m_talk_at_hotel = nullptr;
         m_on_way = false;
         m_roofs.reset();
         m_walk.new_goal();
@@ -618,13 +637,25 @@ void StoryPilot::now_at(PlzaBackend& backend, const PlanPart* part){
     m_part_menus = 0;
     m_part_lost = false;
     m_beating = false;
+    m_portal_presses = 0;
+    m_portal_place.reset();
+    m_lists_in_vain = 0;
+    m_arena_closed = 0;
+    m_donut_failures = 0;
+    if (part && part != m_talk_at_hotel){
+        m_talk_at_hotel = nullptr;
+    }
     if (part){
-        backend.log(std::format("[Pilot] Main Mission {}: {}.", part->mission, part->name));
+        backend.log(std::format("[Pilot] {}: {}.", m_guide->name_of(part->mission), part->name));
     }
 }
 
 bool StoryPilot::near_part(double metres) const{
-    return m_part && m_part->place && m_walk.map().in_city() && distance(m_walk.map().player(), *m_part->place) <= metres;
+    return m_part && m_part->place && m_walk.map().in_city() && distance(m_walk.map().player(), place_of(*m_part)) <= metres;
+}
+
+CityPoint StoryPilot::place_of(const PlanPart& part) const{
+    return &part == m_part && m_portal_place ? *m_portal_place : *part.place;
 }
 
 bool StoryPilot::to_catch() const{
@@ -632,7 +663,7 @@ bool StoryPilot::to_catch() const{
 }
 
 void StoryPilot::part_happened(){
-    if (m_guide && m_part && !to_catch()){
+    if (m_guide && m_part && !to_catch() && !has_portal(*m_part) && m_part->kind != PlanPart::Kind::DONUTS){
         m_guide->happened(*m_part);
     }
 }
@@ -642,13 +673,22 @@ std::optional<StoryFailure> StoryPilot::go_to_part(PlzaBackend& backend, const P
     const PlanPart* const before = m_part;
     const size_t menus_before = m_part_menus;
     now_at(backend, &part);
+    if (part.kind == PlanPart::Kind::DONUTS && m_talk_at_hotel != &part){
+        return bring_donuts(backend, part);
+    }
+    //  Nobody can fly to Ansha from behind a door.
+    const PlanPart* const arena = part.kind == PlanPart::Kind::ARENA ? &part : m_guide->arena_behind(part);
+    if (arena && prepare_for_arena(backend, *arena)){
+        return std::nullopt;
+    }
+    const CityPoint place = place_of(part);
     const bool door = part.wild && part.marker;
     const bool talk = !(part.kind == PlanPart::Kind::BEAT || (to_catch() && part.wild && !door));
-    const std::optional<WalkOutcome> between = part.ways.empty() ? m_ways.leave_lane(backend, *part.place) : std::nullopt;
+    const std::optional<WalkOutcome> between = part.ways.empty() ? m_ways.leave_lane(backend, place) : std::nullopt;
     const WalkOutcome outcome =
         between ? *between :
-        part.ways.empty() ? m_walk.walk_to(backend, *part.place, talk) :
-        m_ways.walk(backend, part.ways[m_part_tries % part.ways.size()], *part.place, talk);
+        part.ways.empty() ? m_walk.walk_to(backend, place, talk, part.kind == PlanPart::Kind::ARENA ? PORTAL_REACH : 0) :
+        m_ways.walk(backend, part.ways[m_part_tries % part.ways.size()], place, talk);
     if (m_walk.saw_map()){
         m_room.start_over();
     }
@@ -657,6 +697,15 @@ std::optional<StoryFailure> StoryPilot::go_to_part(PlzaBackend& backend, const P
     if (const StoryFailure* failure = std::get_if<StoryFailure>(&outcome)){
         if (to_catch() && !part.wild && !m_without_marker && failure->code == "nothing_at_mission"){
             return catch_here(backend);     //  Its prompt may not show.
+        }
+        //  The place of a portal in the plan may be off, and from afar both can
+        //  lie in the same direction. From there the marker shows where it is.
+        constexpr double ELSEWHERE = 12;
+        const std::optional<CityPoint>& seen = m_walk.seen().place();
+        const bool in_vain = failure->code == "nothing_at_mission" || failure->code == "no_way_to_mission";
+        if (part.kind == PlanPart::Kind::ARENA && part.ways.empty() && in_vain && seen && distance(*seen, place) > ELSEWHERE){
+            backend.log("[Pilot] The marker stands somewhere else: on to it.");
+            return std::nullopt;
         }
         return part_failed(backend, part, *failure);
     }
@@ -671,11 +720,25 @@ std::optional<StoryFailure> StoryPilot::go_to_part(PlzaBackend& backend, const P
         m_part_menus = 0;
         m_progress.talks++;
         m_after_talk = true;
+        m_portal_presses = part.kind == PlanPart::Kind::ARENA ? PRESSES_AT_PORTAL : 0;
         changed();
         if (++m_part_talks > MOST_TALKS){
             m_part_talks = 0;
             if (to_catch() && !part.wild && !m_without_marker){
                 return StoryFailure{.code = "battle_not_begun", .detail = "the talks do not begin the battle"};
+            }
+            if (part.kind == PlanPart::Kind::ARENA){
+                constexpr size_t MOST_TIMES_CLOSED = 2;
+                m_donuts_for = nullptr;
+                if (tries_at(part).donut_missing){
+                    return DONUT_MISSING;
+                }
+                if (++m_arena_closed <= MOST_TIMES_CLOSED){
+                    backend.log("[Pilot] The portal stays closed: once more.");
+                    return std::nullopt;
+                }
+                m_arena_closed = 0;
+                m_special_in_bag.clear();
             }
             return part_failed(backend, part, StoryFailure{
                 .code = "nothing_at_mission", .detail = "the talks at the mission do not bring the story on"
@@ -728,10 +791,11 @@ std::optional<StoryFailure> StoryPilot::part_failed(PlzaBackend& backend, const 
         return recover(backend, std::move(failure));
     }
     if (part.marker && m_without_marker){
-        if (m_guide->go_back_from(part)){
+        if (!m_maybe_past && m_guide->go_back_from(part)){
             backend.log(std::format("[Pilot] {}. Something before it in the plan may be missing.", failure));
             m_left_out.clear();
         }else{
+            m_maybe_past = true;
             backend.log(std::format("[Pilot] {}. The story may be past it: on to the next part.", failure));
             m_guide->done(part);
             m_passed_over = true;
@@ -770,6 +834,13 @@ bool StoryPilot::try_another_part(PlzaBackend& backend, const StoryFailure& fail
         return true;
     }
     const bool nothing = failure.code == "nothing_at_mission";
+    if (nothing && m_guide->mission_was_done(*m_part)){
+        backend.log(std::format("[Pilot] Nothing happens there: {} may be done already.", m_guide->name_of(m_part->mission)));
+        m_part = nullptr;
+        m_walk.new_goal();
+        changed();  //  The next start begins at the mission after it.
+        return true;
+    }
     if (nothing && m_guide->go_on_from(*m_part)){
         backend.log("[Pilot] Nothing happens there: the story may be past it, at the next part.");
         m_part = nullptr;
@@ -905,9 +976,29 @@ std::optional<StoryFailure> StoryPilot::walk_inside(PlzaBackend& backend){
             now_at(backend, before);
             return std::nullopt;
         }
-        return recover(backend, *failure);
+        //  After a start the story may be past this talk with Ansha.
+        constexpr size_t MOST_TRIES = 2;
+        const bool at_ansha = m_hooks.portals.make_donuts && m_part &&
+            (m_part->kind == PlanPart::Kind::DONUTS || !m_part->after.empty());
+        if (at_ansha && ++m_part_tries >= MOST_TRIES &&
+            try_another_part(backend, StoryFailure{.code = "nothing_at_mission", .detail = failure->detail})
+        ){
+            return std::nullopt;
+        }
+        //  Another donut in the bag may still open the portal in there.
+        const bool donut_missing = m_part && m_part->kind == PlanPart::Kind::ARENA && tries_at(*m_part).donut_missing;
+        std::optional<StoryFailure> end = recover(backend, *failure);
+        return end && donut_missing ? DONUT_MISSING : end;
     }
     if (std::get<WalkEnd>(inside) == WalkEnd::TALKED){
+        const bool arena = m_part && m_part->kind == PlanPart::Kind::ARENA;
+        //  Without a new donut only those in the bag are left to try.
+        constexpr size_t MOST_LISTS = 10;
+        constexpr size_t MOST_TALKS = 20;
+        if (arena && tries_at(*m_part).donut_missing && (m_lists_in_vain >= MOST_LISTS || ++m_part_talks > MOST_TALKS)){
+            return DONUT_MISSING;
+        }
+        m_portal_presses = arena ? PRESSES_AT_PORTAL : 0;
         m_talked_at_goal = true;
         m_progress.talks++;
         changed();
@@ -919,6 +1010,7 @@ std::optional<StoryFailure> StoryPilot::walk_on(PlzaBackend& backend, const Scre
     m_after_battle = false;
     m_after_talk = false;
     m_at_nurse = false;
+    m_portal_presses = 0;
     m_menus.something_happened();
     //  Longer after a flight without a nurse: every flight undoes the walk to
     //  the mission.
@@ -937,12 +1029,12 @@ std::optional<StoryFailure> StoryPilot::walk_on(PlzaBackend& backend, const Scre
     }
     if (m_guide){
         if (const PlanPart* const part = m_guide->on_its_own()){
-            return go_to_part(backend, *part);
+            return part->kind == PlanPart::Kind::SURVEY ? survey(backend, look, *part) : go_to_part(backend, *part);
         }
         m_walk.expect_goals(m_guide->likely_places());
         //  On with the way from where the player is, unless the story went on.
         //  Straight to the marker would be off the roof.
-        if (m_on_way && m_part && m_walk.mission_is_at(backend, *m_part->place)){
+        if (m_on_way && m_part && m_walk.mission_is_at(backend, place_of(*m_part))){
             return go_to_part(backend, *m_part);
         }
         m_on_way = false;
@@ -990,7 +1082,12 @@ std::optional<StoryFailure> StoryPilot::walk_on(PlzaBackend& backend, const Scre
         if (m_ways.closed_in(*m_walk.goal().place())){
             return std::nullopt;
         }
+        m_maybe_past = false;
         if (const PlanPart* const part = m_guide->marker_at(*m_walk.goal().place())){
+            if (part->kind == PlanPart::Kind::ARENA || m_guide->arena_behind(*part)){
+                now_at(backend, part);
+                m_portal_place = m_walk.goal().place();
+            }
             return go_to_part(backend, *part);
         }
         return std::nullopt;
@@ -1004,7 +1101,13 @@ std::optional<StoryFailure> StoryPilot::walk_on(PlzaBackend& backend, const Scre
 
 std::optional<StoryFailure> StoryPilot::look_for_mission(PlzaBackend& backend, const ScreenObservation& look){
     if (m_guide && m_guide->over()){
-        return StoryFailure{.code = "no_mission_left", .detail = "the last mission of the story is done", .repeats = true};
+        return m_all_complete
+            ? StoryFailure{.code = "story_done", .detail = "the last mission of the story is done", .repeats = true}
+            : StoryFailure{
+                .code = "no_mission_left",
+                .detail = "no part of the story is left, but the game did not say that its last mission is complete",
+                .repeats = true,
+            };
     }
     //  Only a guess while the mission is not known: the map may bring the marker.
     if (m_guide && (m_guide->mission_number() != 0 || !m_hooks.turn_on_guidance || m_guidance_tries > 0)){
@@ -1052,7 +1155,7 @@ std::optional<StoryFailure> StoryPilot::look_for_mission(PlzaBackend& backend, c
         if (!m_royale_in_vain){
             return StoryFailure{
                 .code = "no_mission_marker",
-                .detail = std::format("Main Mission {} waits for ticket points of the Z-A Royale, and the option for it is off", next->mission),
+                .detail = m_guide->name_of(next->mission) + " waits for ticket points of the Z-A Royale, and the option for it is off",
                 .repeats = true,
             };
         }
@@ -1060,7 +1163,8 @@ std::optional<StoryFailure> StoryPilot::look_for_mission(PlzaBackend& backend, c
         m_guide->done(*next);
         return std::nullopt;
     }
-    if (guidance == Guidance::NO_MISSION){
+    //  The missions of the expansion may be in a part of the list that was not seen.
+    if (guidance == Guidance::NO_MISSION && !m_hooks.portals.make_donuts){
         return StoryFailure{
             .code = "no_mission_left",
             .detail = "the mission list has no main mission to go on with",
@@ -1271,6 +1375,20 @@ std::optional<StoryFailure> StoryPilot::unknown_screen(PlzaBackend& backend, con
         return std::nullopt;
     }
     m_last_press = look.when;
+    if (m_portal_presses > 0){
+        //  A donut of the list, and yes. It may not be good enough: then the next
+        //  ones. When that does nothing either it is another screen.
+        size_t downs = m_portal_presses % PRESSES_PER_DONUT == 0;
+        if (m_portal_presses == PRESSES_AT_PORTAL){
+            downs = m_lists_in_vain++;
+        }
+        for (size_t c = 0; c < downs; c++){
+            backend.press(BUTTON_DOWN, PRESS_HOLD, PRESS_RELEASE);
+        }
+        backend.press(BUTTON_A, PRESS_HOLD, PRESS_RELEASE);
+        m_portal_presses--;
+        return std::nullopt;
+    }
     //  B first: in a shop A buys. A for "You obtained ...!" and a page that
     //  only A turns, a long + for a film.
     constexpr Button PRESSES[] = {BUTTON_B, BUTTON_B, BUTTON_A, BUTTON_B, BUTTON_A, BUTTON_PLUS};

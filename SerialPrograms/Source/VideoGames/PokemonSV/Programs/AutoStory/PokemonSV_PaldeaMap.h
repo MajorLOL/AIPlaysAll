@@ -34,6 +34,13 @@ MapPlace paldea_place(double x, double z);
 
 const std::vector<MapPlace>& paldea_pokecenters();
 MapPlace los_platos_pokecenter();
+MapPlace porto_marinada_pokecenter();
+MapPlace medali_west_pokecenter();
+MapPlace glaseado_mountain_pokecenter();
+MapPlace montenevera_pokecenter();
+MapPlace glaseado_gym_pokecenter();
+MapPlace north_province_area_one_pokecenter();
+MapPlace north_province_area_three_pokecenter();
 
 //  In meters.
 double paldea_distance(const MapPlace& a, const MapPlace& b);

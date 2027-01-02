@@ -381,7 +381,7 @@ Speaker::Speaker(std::function<void(const std::string& text, bool problem)> log)
     : m_log(std::move(log))
 {
     g_no_voice.store(false, std::memory_order_relaxed);
-    m_thread = std::thread([this]{ run(); });
+    m_thread = PoolThread([this]{ run(); });
 }
 Speaker::~Speaker(){
     {

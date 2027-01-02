@@ -1,4 +1,4 @@
-/*  FRLG Story Generator: the AI of the trainers of Pokemon Emerald
+/*  FRLG Story Generator: the AI of the trainers of Pokemon Emerald, Ruby and Sapphire
  *
  *  From: https://github.com/PokemonAutomation/
  *
@@ -82,6 +82,7 @@ const CommandInfo COMMANDS[] = {
     {"get_hold_effect", AiCmd::HOLD_EFFECT, -1, false}, {"get_gender", AiCmd::GENDER, -1, false},
     {"is_first_turn_for", AiCmd::FIRST_TURN, -1, false},
     {"get_stockpile_count", AiCmd::ZERO, -1, false}, {"get_used_held_item", AiCmd::ZERO, -1, false},
+    {"is_double_battle", AiCmd::ZERO, -1, false},
     {"get_move_type_from_result", AiCmd::RESULT_TYPE, -1, false},
     {"get_move_power_from_result", AiCmd::RESULT_POWER, -1, false},
     {"get_move_effect_from_result", AiCmd::RESULT_EFFECT, -1, false},
@@ -145,8 +146,8 @@ int value_of(const std::string& text){
 }
 
 
-AiScripts::AiScripts(const std::string& path){
-    const std::string text = read_file(path);
+AiScripts::AiScripts(const std::string& root){
+    const std::string text = read_decomp(root, "data/battle_ai_scripts.s");
     struct Open{ size_t op; std::string label; bool is_list; };
     std::map<std::string, int> labels;
     std::vector<Open> open;
@@ -447,6 +448,10 @@ const MoveData* ai_move(Battle& b){
         if (score[i] > top){
             top = score[i];
             best.assign(1, i);
+            //  BattleAI_GetAIActionToUse() of Ruby and Sapphire asks for
+            //  "equal" after this, not before: a move that beats the ones
+            //  before it stands in the list twice.
+            if (b.world.ruby) best.push_back(i);
         }else if (score[i] == top){
             best.push_back(i);
         }

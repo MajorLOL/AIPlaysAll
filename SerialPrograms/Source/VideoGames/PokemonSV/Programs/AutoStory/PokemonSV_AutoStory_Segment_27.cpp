@@ -13,6 +13,8 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_PaldeaMap.h"
+#include "PokemonSV_StoryTrainingTrip.h"
 #include "PokemonSV_AutoStory_Segment_27.h"
 
 //#include <iostream>
@@ -142,6 +144,11 @@ void checkpoint_67(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         // this clears Pokemon in minimap
 
         move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::ZOOM_OUT, -1, +1, 0ms}, FlyPoint::POKECENTER);
+        //  AIPlaysAll: the training of the starter can have been there.
+        if (fly_if_been_there(env, context, stats, glaseado_mountain_pokecenter(), north_province_area_three_pokecenter())){
+            return;
+        }
+
         move_from_glaseado_mountain_to_north_province_area_three(env, context);
 
     }); 

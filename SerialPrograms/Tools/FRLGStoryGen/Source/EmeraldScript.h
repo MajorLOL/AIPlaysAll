@@ -1,4 +1,4 @@
-/*  FRLG Story Generator: the event scripts of pokeemerald
+/*  FRLG Story Generator: the event scripts of pokeemerald and pokeruby
  *
  *  From: https://github.com/PokemonAutomation/
  *
@@ -9,6 +9,11 @@
  *  what comes out is the same row of bytes the game has. The commands are then
  *  run from those bytes (src/script.c, src/scrcmd.c), so a macro never has to be
  *  known here by name.
+ *
+ *  pret/pokeruby is both Ruby and Sapphire: which one is said when the scripts
+ *  are read (.ifdef SAPPHIRE). The commands of the two decompilations have the
+ *  same numbers and operands; where pokeruby has another name for one, this
+ *  gives it pokeemerald's (RUBY_COMMANDS in EmeraldScript.cpp).
  *
  *  Nothing here is shared with the story engine (Engine.cpp, Story*.cpp).
  *
@@ -36,9 +41,16 @@ constexpr uint32_t SCRIPT_EXTERNAL_BASE = 0x03000000;
 constexpr uint32_t SCRIPT_MEMORY_BASE = 0x08000000;
 
 
+enum class HoennGame{ EMERALD, RUBY, SAPPHIRE };
+
+
 class EmeraldScript{
 public:
-    explicit EmeraldScript(std::string root);
+    explicit EmeraldScript(std::string root, HoennGame game = HoennGame::EMERALD);
+
+    HoennGame game() const{ return m_game; }
+    //  pret/pokeruby: Ruby or Sapphire.
+    bool ruby() const{ return m_game != HoennGame::EMERALD; }
 
     //  --- Constants (include/constants/*.h, the generated ones included)
     bool has_constant(const std::string& name) const;
@@ -112,6 +124,7 @@ private:
     void add_constant(const std::string& name, int64_t value);
     void add_expression(const std::string& name, std::string expression);
     void read_generated();
+    void read_ruby_names();
     std::string load(const std::string& path) const;    //  comments and #if done
     void assemble_file(const std::string& path);
     void assemble(const std::vector<std::string>& lines, const std::string& file, int depth);
@@ -125,6 +138,7 @@ private:
     [[noreturn]] void fail(const Source& where, const std::string& what) const;
 
     std::string m_root;
+    HoennGame m_game;
     mutable std::unordered_map<std::string, int64_t> m_constants;
     mutable std::unordered_map<std::string, std::string> m_expressions;
     mutable std::unordered_map<std::string, std::map<int64_t, std::string>> m_names;

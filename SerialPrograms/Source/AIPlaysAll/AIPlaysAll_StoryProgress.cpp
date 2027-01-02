@@ -14,6 +14,7 @@
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_StuckWatch.h"
+#include "AIPlaysAll_TimeLeft.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -39,6 +40,8 @@ int64_t now_ms(){
 
 
 void story_progress_start(const std::string& game, const std::vector<std::string>& badges){
+    //  (How long the story still takes.)
+    TimeLeft::story_started(game);
     std::lock_guard<std::mutex> lg(progress_lock());
     StoryProgress& progress = progress_now();
     progress = StoryProgress();
@@ -54,6 +57,7 @@ void story_progress_part(
     int chapter, const std::string& id, const std::string& title,
     size_t number, size_t count, size_t badges_had
 ){
+    TimeLeft::story_part(id, title, number, count);
     std::lock_guard<std::mutex> lg(progress_lock());
     StoryProgress& progress = progress_now();
     progress.chapter = chapter;
@@ -88,6 +92,7 @@ void story_progress_part(
 }
 
 void story_progress_step(size_t step, size_t count, const std::string& doing){
+    TimeLeft::story_step(step, count);
     std::lock_guard<std::mutex> lg(progress_lock());
     StoryProgress& progress = progress_now();
     progress.step = step;
@@ -136,6 +141,7 @@ StoryProgress& progress_last(){
 }
 
 void story_progress_end(){
+    TimeLeft::story_ended();
     std::lock_guard<std::mutex> lg(progress_lock());
     if (progress_now().running){
         progress_last() = progress_now();

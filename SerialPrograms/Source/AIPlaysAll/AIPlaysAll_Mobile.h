@@ -26,13 +26,13 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <thread>
 #include <utility>
 #include <vector>
 #include <QImage>
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
+#include "AIPlaysAll_PoolThread.h"
 
 class QApplication;
 
@@ -330,7 +330,7 @@ private:
     bool m_follows = false;         //  see follows_screen()
     QString m_error;
     std::atomic<bool> m_stop{false};
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 //  The sound of the phone (/v1/audio of agent 0.4.0 and newer, from scrcpy's
@@ -383,7 +383,7 @@ private:
     quint64 m_total = 0;
     QString m_error;
     std::atomic<bool> m_stop{false};
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 //  The token of the agent, kept apart from the settings, like the keys of the

@@ -4289,6 +4289,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
     rt.collection_at_save = COLLECTION.snapshot();
+    story_tell_collection(rt, rt.collection_at_save);
     //  A run that ends between two saves (stopped by hand, or an error after
     //  the last retry) leaves what it caught since the last save behind: the
     //  next start loads that save. The table goes back to it too, as it does

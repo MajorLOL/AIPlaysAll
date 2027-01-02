@@ -144,10 +144,14 @@ void add_tests_auto_story_shown(UnitTestDatabase& database){
         std::vector<std::string>{"Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth"}
     );
     const std::vector<std::string> hoenn{"Stone", "Knuckle", "Dynamo", "Heat", "Balance"};
+    using Game = PokemonRSE::AutoStory::Game;
     using Starter = PokemonRSE::AutoStory::Starter;
-    database.add<Test_StoryBadges>("Emerald with Treecko", PokemonRSE::autostory_routes(Starter::TREECKO), hoenn);
-    database.add<Test_StoryBadges>("Emerald with Torchic", PokemonRSE::autostory_routes(Starter::TORCHIC), hoenn);
-    database.add<Test_StoryBadges>("Emerald with Mudkip", PokemonRSE::autostory_routes(Starter::MUDKIP), hoenn);
+    for (Game game : {Game::EMERALD, Game::RUBY, Game::SAPPHIRE}){
+        const std::string name = game == Game::EMERALD ? "Emerald" : game == Game::RUBY ? "Ruby" : "Sapphire";
+        database.add<Test_StoryBadges>(name + " with Treecko", PokemonRSE::autostory_routes(game, Starter::TREECKO), hoenn);
+        database.add<Test_StoryBadges>(name + " with Torchic", PokemonRSE::autostory_routes(game, Starter::TORCHIC), hoenn);
+        database.add<Test_StoryBadges>(name + " with Mudkip", PokemonRSE::autostory_routes(game, Starter::MUDKIP), hoenn);
+    }
 }
 
 

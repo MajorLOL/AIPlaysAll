@@ -68,6 +68,29 @@ AdventureRuntime::AdventureRuntime(
         console.ore.set_limits(p_ore_limits);
     }
 }
+AdventureRuntime::AdventureRuntime(
+    ConsoleHandle& console,
+    const Consoles& p_console_settings,
+    const EndBattleDecider& p_actions,
+    const OreLimits& p_ore_limits,
+    HostingSettings& p_hosting_settings,
+    EventNotificationOption& p_notification_status,
+    EventNotificationOption& p_notification_shiny,
+    Stats& p_session_stats
+)
+    : host_index(0)
+    , console_settings(p_console_settings)
+    , actions(p_actions)
+    , go_home_when_done(false)
+    , hosting_settings(p_hosting_settings)
+    , notification_status(p_notification_status)
+    , notification_shiny(p_notification_shiny)
+    , ocr_watchdog(1)
+    , session_stats(p_session_stats)
+{
+    ocr_watchdog.emplace_back(console.logger(), console_settings.PLAYERS[0]->language);
+    consoles[0].ore.set_limits(p_ore_limits);
+}
 
 
 StateMachineAction run_state_iteration(
@@ -179,6 +202,9 @@ StateMachineAction run_state_iteration(
         );
     case 6:
         console.log("Current State: Caught Menu");
+        if (runtime.caught_screen){
+            return runtime.caught_screen(context, global_state);
+        }
         return run_caught_screen(
             runtime,
             env, console_index,

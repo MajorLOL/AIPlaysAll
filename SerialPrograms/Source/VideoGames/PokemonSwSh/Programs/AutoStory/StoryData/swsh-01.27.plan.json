@@ -1,0 +1,25 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.27",
+    "title": "Catch the second strong Pokemon in a Dynamax Adventure",
+    "metadata": {
+      "notes": "Starts and ends in front of the Scientist in the Max Lair. Plays Dynamax Adventures alone with three Trainers of the game until the party has two Pokemon of level 65. The party is looked at first, so nothing is caught twice when the game has saved by itself after an adventure.",
+      "source": "AIPlaysAll, with its Max Lair programs. Not played on a console yet."
+    },
+    "events": [
+      {
+        "id": "catch_strong_pokemon",
+        "action": "max_lair_catch",
+        "why": "Play Dynamax Adventures with the Scientist, and take along the best Pokemon that was caught, but never the boss, until the party has a second Pokemon of level 65.",
+        "args": {
+          "want": 1,
+          "before": 1,
+          "max_adventures": 8
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

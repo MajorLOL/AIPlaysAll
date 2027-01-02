@@ -1,4 +1,4 @@
-/*  FRLG Story Generator: plays a generated Emerald story and checks it
+/*  FRLG Story Generator: plays a generated story of a Hoenn game and checks it
  *
  *  From: https://github.com/PokemonAutomation/
  *
@@ -167,6 +167,9 @@ public:
         if (mine == nullptr){
             throw std::runtime_error("The story has no " + m_variant);
         }
+        if (m_world.game() != game_of_variant(m_variant)){
+            throw std::runtime_error("The world is not the game of " + m_variant);
+        }
         m_segments = mine->get("segments");
         m_legs = mine->get("legs");
         m_world.new_game();
@@ -207,6 +210,8 @@ private:
     void save(const Json& step);
 
     void check_place(const Json& expected);
+    void check_start(const Json& expected);
+    void check_healed(const Json& step);
     void nothing_open(const char* why);
     std::string read_on();
     std::vector<Event> take_events();
@@ -233,6 +238,16 @@ private:
     bool m_battled_on_approach = false;
     bool m_asks_later = false;
     bool m_scene_before = false;            //  the step before played a scene to its end
+    bool m_healed = false;                  //  a script healed the party, the story did not say so yet
+    //  What the program knows by itself of the player: the way they face
+    //  (Story::facing) and if it knows the tile (Story::at). A scene, a warp
+    //  and a trainer who comes up make it forget.
+    Direction m_facing = EmeraldWorld::NO_DIRECTION;
+    bool m_knows_tile = false;
+    void place_unknown(){
+        m_facing = EmeraldWorld::NO_DIRECTION;
+        m_knows_tile = false;
+    }
     //  Scripts that started since the last step that had one.
     std::vector<Event> m_scenes;
     std::set<std::string> m_seen_by;        //  trainers named on this leg
@@ -282,6 +297,9 @@ std::vector<Event> StoryPlayer::take_events(){
         case Event::Kind::BATTLE:
             battles++;
             m_last_battle = event.text;
+            break;
+        case Event::Kind::HEAL:
+            m_healed = true;
             break;
         default:
             break;
@@ -346,6 +364,12 @@ void StoryPlayer::nothing_open(const char* why){
     if (m_world.wait() == Wait::NONE && m_scenes.empty()){
         return;
     }
+    //  A script that only sets a variable: the player walks on.
+    if (m_world.wait() == Wait::NONE && std::all_of(m_scenes.begin(), m_scenes.end(), [](const Event& scene){ return scene.at_once; })){
+        say("a script that is over at once: " + m_scenes.back().script);
+        m_scenes.clear();
+        return;
+    }
     std::string script = m_scenes.empty() ? m_world.script_label() : m_scenes.back().script;
     if (m_world.wait() == Wait::TEXT && m_scenes.empty()){
         const std::string text = std::string("the text of the step before is still on ") + why + ": \"" + words(m_world.text()) + "\"";
@@ -377,9 +401,9 @@ void StoryPlayer::check_place(const Json& expected){
         if (want.facing == here.facing || want.facing == EmeraldWorld::NO_DIRECTION){
             return;
         }
-        //  The game goes on with its own: what comes next turns the player, or
-        //  it shows there.
-        difference(false, std::string("the player looks ") + EmeraldWorld::direction_name(here.facing) +
+        //  The first press of the next walk goes by it: half a step longer when
+        //  the player has to turn.
+        difference(true, std::string("the player looks ") + EmeraldWorld::direction_name(here.facing) +
             " here, the story says " + EmeraldWorld::direction_name(want.facing));
         return;
     }
@@ -387,6 +411,42 @@ void StoryPlayer::check_place(const Json& expected){
     m_world.teleport(want);
     read_on();
     m_scenes.clear();
+}
+
+//  The start of a walk. The program goes by what it saw last; the way the story
+//  has the player face counts only when it knows nothing (walk_leg() of
+//  PokemonRSE_AutoStoryWalk.cpp): after a scene, a warp, a load.
+void StoryPlayer::check_start(const Json& expected){
+    Place want = place_of(expected);
+    const Place here = m_world.place();
+    if (want.map != here.map || want.x != here.x || want.y != here.y){
+        check_place(expected);
+        return;
+    }
+    if (m_facing == EmeraldWorld::NO_DIRECTION && !m_knows_tile){
+        check_place(expected);
+    }else if (m_facing != EmeraldWorld::NO_DIRECTION && m_facing != here.facing){
+        difference(true, std::string("the player looks ") + EmeraldWorld::direction_name(here.facing) +
+            " here, the program still thinks " + EmeraldWorld::direction_name(m_facing));
+    }
+}
+
+//  The program counts the PP that its moves have left, and starts again where
+//  the story says that the party is healed: at a nurse, after a scene that is
+//  marked so (CUTSCENE, p4 & 2). A script between two scenes counts for the
+//  scene after it.
+void StoryPlayer::check_healed(const Json& step){
+    const std::string type = text_of(step, "type");
+    if (type == "HEAL" || type == "GRIND"){
+        m_healed = false;
+    }else if (type == "CUTSCENE" || type == "SAVE"){
+        const bool says = type == "CUTSCENE" && (int_of(step, "p4") & 2) != 0;
+        if (says != m_healed){
+            difference(true, says ? "the story has the party healed in this scene, no script does it"
+                                  : "a script heals the party, the story does not say so");
+        }
+        m_healed = false;
+    }
 }
 
 std::string StoryPlayer::in_the_way(Direction direction){
@@ -431,6 +491,10 @@ bool StoryPlayer::walk_tile(const Json& leg, Direction direction, const std::str
     want.facing = direction;
     const std::string way = std::string(" ") + EmeraldWorld::direction_name(direction) + " from " + name(before);
 
+    const Json* runs = leg.get("run");
+    if (runs != nullptr && runs->is_bool() && runs->as_bool() && !m_world.can_run()){
+        difference(true, "the story runs here, the game lets the player only walk");
+    }
     std::string blocked = in_the_way(direction);
     if (const EmeraldWorld::Object* walker = wanderer(want.x, want.y)){
         //  The program waits, or goes around them (Walker::walk_around).
@@ -528,7 +592,11 @@ bool StoryPlayer::walk_tile(const Json& leg, Direction direction, const std::str
     }
     //  (With turning_trainers_see they had their battle on an earlier walk.)
     if (kind == "CHECKED_TRAINER" && !seen && !scene_here && !m_world.turning_trainers_see){
-        difference(false, "the story expects a trainer's look here, nobody sees the player");
+        if (m_world.seen_by_other_rule()){
+            say("a trainer sees the player here in a European edition");
+        }else{
+            difference(false, "the story expects a trainer's look here, nobody sees the player");
+        }
     }
     //  (The program looks for a battle after every jump.)
     if (m_world.wild_pokemon_at(m_world.place().x, m_world.place().y) && kind == "WALK" &&
@@ -542,7 +610,31 @@ bool StoryPlayer::walk_tile(const Json& leg, Direction direction, const std::str
 //  walk_leg() of PokemonRSE_AutoStoryWalk.cpp.
 void StoryPlayer::walk_leg(const Json& leg, const Json* next){
     nothing_open("at the start of a walk");
-    check_place(*leg.get("start"));
+    //  RunKind::BACK: away from a trainer who turns around, to where they see
+    //  the player first. If they did on the way to them (RunKind::APPROACH),
+    //  the player is somewhere on this line already.
+    int done = 0;
+    if (m_battled_on_approach && leg.get("runs")->items().size() == 1 && leg.get("runs")->items()[0].items()[2].as_string() == "BACK"){
+        const Json& run = leg.get("runs")->items()[0];
+        const Direction away = EmeraldWorld::direction_from_name(upper(run.items()[0].as_string()));
+        const Place begin = place_of(*leg.get("start"));
+        const Place at = m_world.place();
+        for (int i = 1; i <= static_cast<int>(run.items()[1].as_int()); i++){
+            if (at.map == begin.map && at.x == begin.x + i * EmeraldWorld::dx(away) && at.y == begin.y + i * EmeraldWorld::dy(away)){
+                done = i;
+            }
+        }
+    }
+    if (done == 0){
+        check_start(*leg.get("start"));
+    }
+    //  In the dark the program walks a step at a time and watches the lit
+    //  circle; it stops at every step when the rest of the picture is lit too.
+    const Json* dark = leg.get("dark");
+    if ((dark != nullptr && dark->truthy()) != (m_world.light_radius() < 200)){
+        difference(true, std::string("the story takes it for ") + (m_world.light_radius() < 200 ? "light" : "dark") +
+            " here, the circle of light has a radius of " + std::to_string(m_world.light_radius()) + " (200: all of the screen)");
+    }
     m_battled_on_way = false;
     m_battled_on_approach = false;
     m_seen_by.clear();
@@ -556,14 +648,18 @@ void StoryPlayer::walk_leg(const Json& leg, const Json* next){
         const int count = static_cast<int>(runs[r].items()[1].as_int());
         const std::string kind = runs[r].items()[2].as_string();
         if (kind == "SPIN" || kind == "SURF" || kind == "DISMOUNT"){
-            difference(true, "a walk of the kind " + kind + ", which the program does not play in Emerald");
+            difference(true, "a walk of the kind " + kind + ", which the program does not play in this game");
         }
-        for (int i = 0; i < count; i++){
+        for (int i = done; i < count; i++){
             const bool last = r + 1 == runs.size() && i + 1 == count;
             if (!walk_tile(leg, direction, kind, last, next)){
                 m_scenes.clear();
+                place_unknown();
                 return;
             }
+            //  (Whoever came at the end of a CHECKED_TRAINER run turned them.)
+            m_facing = last && end == "STOP" && kind == "CHECKED_TRAINER" ? EmeraldWorld::NO_DIRECTION : direction;
+            m_knows_tile = true;
             const bool open = m_world.wait() != Wait::NONE || !m_scenes.empty();
             if (!open || (last && end != "STOP" && end != "INTERACT")){
                 continue;               //  a trigger or a warp at the end: for the next step
@@ -585,6 +681,7 @@ void StoryPlayer::walk_leg(const Json& leg, const Json* next){
             }
             read_on();
             m_battled_on_way = true;
+            m_facing = EmeraldWorld::NO_DIRECTION;
             say("fought on the way: " + m_last_battle);
             if (kind == "APPROACH"){
                 m_battled_on_approach = true;
@@ -596,6 +693,9 @@ void StoryPlayer::walk_leg(const Json& leg, const Json* next){
         }
     }
 
+    if (end != "STOP" && end != "INTERACT"){
+        place_unknown();
+    }
     if (end == "WARP_PUSH"){
         const Direction push = EmeraldWorld::direction_from_name(upper(text_of(leg, "push")));
         const std::string blocked = in_the_way(push);
@@ -633,6 +733,7 @@ void StoryPlayer::walk_leg(const Json& leg, const Json* next){
             m_world.face(face);
             take_events();
         }
+        m_facing = face;
         //  Not a talk: A right away, the scene after it reads on.
         if (next != nullptr && next_type != "TALK" && next_type != "TALK_YES" && next_type != "TALK_NO" && next_type != "HEAL" &&
             next_type != "WALK" && !(next_type == "BATTLE" && m_battled_on_approach)
@@ -653,7 +754,8 @@ void StoryPlayer::press_a(const std::string& what){
 
 //  play_scene() of PokemonRSE_AutoStoryScenes.cpp: B through the text, the
 //  answers in order (the last one again for the rest, NO without a list), until
-//  nothing moves for 2 seconds after min_time.
+//  START opens the menu. It goes on without the menu when nothing moves for 15
+//  seconds after min_time, or after the longest time the story gives.
 StoryPlayer::Scene StoryPlayer::scene(
     int min_ms, int max_ms, const std::string& answers, bool stop_at_battle, const Json* next
 ){
@@ -678,12 +780,12 @@ StoryPlayer::Scene StoryPlayer::scene(
                 std::snprintf(text, sizeof(text), "still for %.1f s, about %.0f s into the scene", lasts, begins);
                 say(text);
             }
-            if (more && !left && lasts > 2.0 && begins + lasts > min_ms / 1000.0){
+            if (more && !left && lasts > 15.0 && begins + lasts > min_ms / 1000.0){
                 left = true;
                 char text[200];
                 std::snprintf(text, sizeof(text), "nothing moves for %.1f s about %.0f s into the scene, and then it goes on: "
                     "the program takes it for over (min_time %d ms)", lasts, begins, min_ms);
-                difference(false, text, m_world.script_label());
+                difference(true, text, m_world.script_label());
             }
         }
         seconds += frames / 60.0;
@@ -744,10 +846,12 @@ StoryPlayer::Scene StoryPlayer::scene(
             out.healed = out.healed || event.kind == Event::Kind::HEAL;
         }
     }
-    if (seconds * 1000 > std::max(max_ms, min_ms + 5000)){
+    //  The program goes on with the next step then, in the middle of it.
+    const int longest = std::max(max_ms, min_ms + 5000);
+    if (seconds * 1000 > longest){
         char text[120];
-        std::snprintf(text, sizeof(text), "the scene takes about %.0f s, the story gives it %d s at most", seconds, max_ms / 1000);
-        difference(false, text, first_script);
+        std::snprintf(text, sizeof(text), "the scene takes about %.0f s, the program waits %d s at most", seconds, longest / 1000);
+        difference(true, text, first_script);
     }
     if (static_cast<size_t>(out.asked) < list.size() && !out.battle && list.size() > 1){
         difference(true, "the story has " + std::to_string(list.size()) + " answers (" + answers + "), the game asked " +
@@ -789,10 +893,12 @@ void StoryPlayer::battle(const Json& step){
         seconds += m_world.take_frames() / 60.0;
         take_events();
     }
-    if (seconds > std::max(int_of(step, "p0"), 5000) / 1000.0){
+    //  The program stops there: "No battle started".
+    const int longest = std::max(int_of(step, "p0"), 5000);
+    if (seconds * 1000 > longest){
         char text[120];
-        std::snprintf(text, sizeof(text), "the battle comes after about %.0f s, the story waits %d s", seconds, int_of(step, "p0") / 1000);
-        difference(false, text, m_world.script_label());
+        std::snprintf(text, sizeof(text), "the battle comes after about %.0f s, the program waits %d s at most", seconds, longest / 1000);
+        difference(true, text, m_world.script_label());
     }
     say("battle: " + m_world.battle_name());
     fight();
@@ -806,6 +912,9 @@ void StoryPlayer::battle(const Json& step){
 
 void StoryPlayer::heal(const Json& step){
     nothing_open("in front of the nurse");
+    if (m_world.place().facing != EmeraldWorld::NORTH){
+        m_world.face(EmeraldWorld::NORTH);      //  as ask_nurse() does
+    }
     if (step.get("at") != nullptr){
         check_place(*step.get("at"));
     }
@@ -819,6 +928,7 @@ bool StoryPlayer::ask_nurse(){
     if (m_world.place().facing != EmeraldWorld::NORTH){
         m_world.face(EmeraldWorld::NORTH);
     }
+    m_facing = EmeraldWorld::NORTH;
     press_a("(the nurse)");
     return scene(4000, 30000, "YES", true, nullptr).healed;
 }
@@ -862,7 +972,8 @@ void StoryPlayer::grind(const Json& step){
         bool grass = false;
         Json nothing;
         for (int i = 0; i < 2 * (line - 1); i++){
-            walk_tile(nothing, i < line - 1 ? direction : EmeraldWorld::opposite(direction), "CHECKED", false, nullptr);
+            m_facing = i < line - 1 ? direction : EmeraldWorld::opposite(direction);
+            walk_tile(nothing, m_facing, "CHECKED", false, nullptr);
             grass = grass || m_world.wild_pokemon_at(m_world.place().x, m_world.place().y);
             nothing_open("on the line of the training");
         }
@@ -887,9 +998,8 @@ void StoryPlayer::teach(const Json& step){
     std::string move = text_of(step, "text");
     std::replace(move.begin(), move.end(), ' ', '_');
     bool found = false;
-    for (const char* machine : {"ITEM_HM_", "ITEM_TM_"}){
-        found = found || (m_world.code().has_constant(machine + move) &&
-            m_world.item_count(static_cast<int>(m_world.code().constant(machine + move))) > 0);
+    for (int machine : m_world.machines(move)){
+        found = found || m_world.item_count(machine) > 0;
     }
     if (!found){
         difference(true, "no TM or HM with " + move + " in the bag");
@@ -913,7 +1023,7 @@ void StoryPlayer::press(const Json& step){
             difference(true, "PROF. BIRCH's bag is not open");
             return;
         }
-        m_world.close_screen(m_variant == "TREECKO" ? 0 : m_variant == "TORCHIC" ? 1 : 2);
+        m_world.close_screen(starter_of_variant(m_variant));
         take_events();
         return;
     }
@@ -924,6 +1034,7 @@ void StoryPlayer::press(const Json& step){
         case Wait::NONE:
             if (direction != EmeraldWorld::NO_DIRECTION){
                 m_world.face(direction);
+                m_facing = direction;
             }else if (what == "A"){
                 press_a("(a press of A)");
             }
@@ -1014,6 +1125,7 @@ void StoryPlayer::play_step(const Json& step, const Json* next){
             difference(true, "the talk does not end in a battle");
         }
     }else if (type == "CUTSCENE"){
+        place_unknown();
         if (m_world.wait() == Wait::NONE && m_scenes.empty() && m_world.stills().empty()){
             if (!m_scene_before && !m_battled_on_way){
                 difference(true, "nothing happens here, the story has a scene");
@@ -1036,7 +1148,7 @@ void StoryPlayer::play_step(const Json& step, const Json* next){
     }else if (type == "PRESS"){
         press(step);
     }else if (type != "WAIT"){
-        difference(true, "the program does not play steps of the type " + type + " in Emerald");
+        difference(true, "the program does not play steps of the type " + type + " in this game");
     }
 }
 
@@ -1045,7 +1157,7 @@ void StoryPlayer::play(const std::string& until, int until_step){
     m_reached_from = start.empty();
     for (const Json& segment : m_segments->items()){
         m_segment = text_of(segment, "id");
-        m_reached_from = m_reached_from || m_segment == start;
+        m_reached_from = m_reached_from || m_segment.compare(0, start.size(), start) == 0;
         const std::map<std::string, int> before = m_world.snapshot();
         if (traced()){
             std::printf("\n%s %s (%s)\n", m_variant.c_str(), m_segment.c_str(), text_of(segment, "title").c_str());
@@ -1065,6 +1177,7 @@ void StoryPlayer::play(const std::string& until, int until_step){
                 std::printf("   %2d %s \"%s\"  %s\n", m_step, m_type.c_str(), m_label.c_str(), name(m_world.place()).c_str());
             }
             play_step(list[i], i + 1 < list.size() ? &list[i + 1] : nullptr);
+            check_healed(list[i]);
             steps++;
         }
         if (m_segment == until){
@@ -1103,32 +1216,73 @@ void print(const Difference& d, const char* when){
 }
 
 
-int replay_emerald(const ReplayOptions& options){
+HoennGame game_of_variant(const std::string& variant){
+    const std::string name = upper(variant);
+    return name.compare(0, 5, "RUBY_") == 0 ? HoennGame::RUBY :
+        name.compare(0, 9, "SAPPHIRE_") == 0 ? HoennGame::SAPPHIRE : HoennGame::EMERALD;
+}
+int starter_of_variant(const std::string& variant){
+    const std::string name = upper(variant).substr(variant.rfind('_') + 1);     //  npos + 1 = 0
+    static const char* const STARTERS[] = {"TREECKO", "TORCHIC", "MUDKIP"};
+    for (int i = 0; i < 3; i++){
+        if (name == STARTERS[i]){
+            return i;
+        }
+    }
+    throw std::runtime_error("No starter in the variant " + variant);
+}
+
+
+int replay_hoenn(const ReplayOptions& options){
     const auto begin = std::chrono::steady_clock::now();
-    EmeraldWorld world(options.decomp);
+    std::map<HoennGame, std::unique_ptr<EmeraldWorld>> worlds;
     const Json story = Json::parse(read_file(options.story));
     int errors_of_all = 0;
+    //  Once with the trainers who turn around looking away, and once with them
+    //  seeing the player wherever they can. In Ruby and Sapphire both once more
+    //  with trainers who see as in the European editions.
+    struct Round{
+        bool see;
+        bool european;
+        const char* text;
+    };
+    static const Round ROUNDS[] = {
+        {false, false, ""}, {true, false, " (when the trainers who turn around look here)"},
+        {true, true, " (when the trainers see as in a European edition)"},
+        {false, true, " (when the trainers see as in a European edition, and those who turn around look away)"},
+    };
     for (const std::string& variant : split(options.variants)){
-        //  Once with the trainers who turn around looking away, and once with
-        //  them seeing the player wherever they can.
+        if ((game_of_variant(variant) != HoennGame::EMERALD) != options.ruby){
+            throw std::runtime_error(options.ruby ? variant + ": the variants of Ruby and Sapphire are RUBY_TREECKO, SAPPHIRE_MUDKIP, ..." :
+                variant + ": the variants of Emerald are TREECKO, TORCHIC and MUDKIP");
+        }
+        std::unique_ptr<EmeraldWorld>& mine = worlds[game_of_variant(variant)];
+        if (mine == nullptr){
+            mine = std::make_unique<EmeraldWorld>(options.decomp, game_of_variant(variant));
+        }
+        EmeraldWorld& world = *mine;
         std::vector<Difference> found;
+        std::vector<const Round*> when;         //  found in which round
         std::set<std::string> known;
-        size_t first_time = 0;
         std::string summary;
         std::map<std::string, int> notes;
-        for (bool see : {false, true}){
-            world.turning_trainers_see = see;
+        for (const Round& round : ROUNDS){
+            if (round.european && !world.ruby()){
+                continue;
+            }
+            world.turning_trainers_see = round.see;
+            world.european_trainers = round.european;
             StoryPlayer player(world, story, variant);
-            player.trace = options.trace && !see;
+            player.trace = options.trace && !round.see && !round.european;
             player.from = options.from;
             player.play();
             for (Difference& d : player.differences){
                 if (known.insert(d.key()).second){
                     found.push_back(std::move(d));
+                    when.push_back(&round);
                 }
             }
-            if (!see){
-                first_time = found.size();
+            if (!round.see && !round.european){
                 notes = player.notes;
                 summary = std::to_string(player.steps) + " steps, " + std::to_string(player.tiles) + " tiles, " +
                     std::to_string(player.battles) + " battles";
@@ -1139,14 +1293,14 @@ int replay_emerald(const ReplayOptions& options){
         std::printf("%s\n", variant.c_str());
         bool on = options.from.empty();
         for (size_t i = 0; i < found.size(); i++){
-            if (i == first_time){
+            if (i != 0 && when[i] != when[i - 1]){
                 on = options.from.empty();
             }
             on = on || found[i].segment >= options.from;
             if (!on){
                 continue;
             }
-            print(found[i], i < first_time ? "" : " (when the trainers who turn around look here)");
+            print(found[i], when[i]->text);
             (found[i].error ? errors : lesser)++;
         }
         for (const auto& [text, count] : notes){
@@ -1165,9 +1319,9 @@ int replay_emerald(const ReplayOptions& options){
 
 
 void play_until(
-    EmeraldWorld& world, const Json& story, const std::string& starter, const std::string& segment_id, int step_index
+    EmeraldWorld& world, const Json& story, const std::string& variant, const std::string& segment_id, int step_index
 ){
-    StoryPlayer player(world, story, starter);
+    StoryPlayer player(world, story, variant);
     player.strict = true;
     player.play(segment_id, step_index);
 }

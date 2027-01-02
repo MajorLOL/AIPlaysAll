@@ -1571,6 +1571,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradePrograms.h
     Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeWords.cpp
     Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeWords.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_TradeHelperProgram.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_TradeHelperProgram.h
     Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.cpp
     Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.cpp
@@ -1940,6 +1942,15 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ClipRate.h
     Source/AIPlaysAll/AIPlaysAll_Avatar.cpp
     Source/AIPlaysAll/AIPlaysAll_Avatar.h
+    Source/AIPlaysAll/AIPlaysAll_Collection.cpp
+    Source/AIPlaysAll/AIPlaysAll_Collection.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionData.cpp
+    Source/AIPlaysAll/AIPlaysAll_CollectionData.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionImport.cpp
+    Source/AIPlaysAll/AIPlaysAll_CollectionImport.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionRoom.h
+    Source/AIPlaysAll/AIPlaysAll_CollectionWays.cpp
+    Source/AIPlaysAll/AIPlaysAll_CollectionWays.h
     Source/AIPlaysAll/AIPlaysAll_Commentary.cpp
     Source/AIPlaysAll/AIPlaysAll_Commentary.h
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.cpp
@@ -2045,6 +2056,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TesterPictures.h
     Source/AIPlaysAll/AIPlaysAll_Testers.cpp
     Source/AIPlaysAll/AIPlaysAll_Testers.h
+    Source/AIPlaysAll/AIPlaysAll_TradeCollection.cpp
+    Source/AIPlaysAll/AIPlaysAll_TradeCollection.h
     Source/AIPlaysAll/AIPlaysAll_Twitch.cpp
     Source/AIPlaysAll/AIPlaysAll_Twitch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
@@ -2062,6 +2075,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Speaker.h
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.h
+    Source/AIPlaysAll/AIPlaysAll_TimeLeft.cpp
+    Source/AIPlaysAll/AIPlaysAll_TimeLeft.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
     Source/AIPlaysAll/AIPlaysAll_FileHolders.cpp
@@ -2294,6 +2309,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PaperMario.h
     Source/AIPlaysAll/AIPlaysAll_PokemonSnap.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonSnap.h
+    Source/AIPlaysAll/AIPlaysAll_PoolThread.cpp
+    Source/AIPlaysAll/AIPlaysAll_PoolThread.h
+    Source/AIPlaysAll/AIPlaysAll_PoolThread_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_StillPicture.cpp
     Source/AIPlaysAll/AIPlaysAll_StillPicture.h
     Source/AIPlaysAll/AIPlaysAll_SteadyFile.cpp
@@ -2808,6 +2826,10 @@ file(GLOB LIBRARY_SOURCES
     Source/Pokemon/Pokemon_StatsCalculation.h
     Source/Pokemon/Pokemon_Strings.cpp
     Source/Pokemon/Pokemon_Strings.h
+    Source/Pokemon/Pokemon_TradeGuide.cpp
+    Source/Pokemon/Pokemon_TradeGuide.h
+    Source/Pokemon/Pokemon_TradePlanner.cpp
+    Source/Pokemon/Pokemon_TradePlanner.h
     Source/Pokemon/Pokemon_Types.cpp
     Source/Pokemon/Pokemon_Types.h
     Source/Pokemon/Pokemon_Xoroshiro128Plus.cpp
@@ -4186,6 +4208,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Inference/Donuts/PokemonLZA_FlavorPowerScreenDetector.h
     Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_DirectionArrowDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_DirectionArrowDetector.h
+    Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_DistortionReader.cpp
+    Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_DistortionReader.h
+    Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_DistortionReader_Tests.cpp
+    Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_DistortionReader_Tests.h
     Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_LocationNameReader.cpp
     Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_LocationNameReader.h
     Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MapDetector.cpp
@@ -4251,6 +4277,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_SelectionArrowDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_StoryDialogDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_StoryDialogDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_SurveyReader.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_SurveyReader.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_SurveyReader_Tests.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_SurveyReader_Tests.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_TutorialCardDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_TutorialCardDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_WeatherDetector.cpp
@@ -4329,10 +4359,18 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_CityMap.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_FollowStory.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_FollowStory.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_HyperspaceConsole.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_HyperspaceConsole.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_HyperspaceSurvey.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_HyperspaceSurvey.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_HyperspaceSurvey_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_HyperspaceSurvey_Tests.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_LumioseMap.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_LumioseMap.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_Lumiose_Tests.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_Lumiose_Tests.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_MegaDimension.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_MegaDimension.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_MenuMemory.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_MenuMemory.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_MissionWalk.cpp
@@ -4343,16 +4381,22 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PilotConsole.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PilotLumiose.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PilotLumiose.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PilotLumiosePortals.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_Pilot_Tests.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_Pilot_Tests.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PortalConsole.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PortalConsole.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_RoomWalk.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_RoomWalk.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryGuide.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryGuide.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryPilot.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryPilot.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryPilotPortals.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryPlan.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryPlan.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_SurveyTrip.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_SurveyTrip.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_WayWalk.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_WayWalk.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.cpp
@@ -4365,6 +4409,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_ClothingBuyer.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_DonutBerrySession.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_DonutBerrySession.h
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_DonutMaking.cpp
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_DonutMaking.h
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_DonutMaking_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_DonutMaking_Tests.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_FastTravelNavigation.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_FastTravelNavigation.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.cpp
@@ -4427,6 +4475,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.h
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.cpp
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.h
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeHelper.cpp
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeHelper.h
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeRoutines.cpp
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeRoutines.h
     Source/VideoGames/PokemonLZA/Resources/PokemonLZA_AvailablePokemon.cpp
@@ -4518,10 +4568,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle_Tests.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle_Tests.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryDataRS.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsDataRS.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMenus.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMenus.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryPicture_Tests.cpp
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryPicture_Tests.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryRuntime.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryRuntime.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryScenes.cpp
@@ -4922,6 +4976,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTeam.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTrainingTrip.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTrainingTrip.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOption.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOption.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionDatabase.cpp
@@ -5111,6 +5167,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.h
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.cpp
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.h
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeHelper.cpp
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeHelper.h
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeRoutines.cpp
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeRoutines.h
     Source/VideoGames/PokemonSV/Resources/PokemonSV_AuctionItemNames.cpp
@@ -5412,6 +5470,11 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryJourney.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryJourney.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryJourney_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLair.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLair.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLair_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLairConsole.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLairConsole.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLearnedWays.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryLearnedWays.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMenus.cpp
@@ -5420,6 +5483,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMotion.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryNewGame.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryNewGame.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryParty.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryParty.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPartyScreen.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPartyScreen.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlaceNames.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlaceNames.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlaces.cpp

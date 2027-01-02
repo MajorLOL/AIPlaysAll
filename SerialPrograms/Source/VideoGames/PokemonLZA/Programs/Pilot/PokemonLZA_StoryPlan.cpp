@@ -58,28 +58,48 @@ PlanStep read_step(const JsonValue& value){
     };
 }
 
+constexpr std::pair<const char*, PlanPart::Kind> PART_NAMES[] = {
+    {"points", PlanPart::Kind::POINTS},
+    {"catch", PlanPart::Kind::CATCH},
+    {"beat", PlanPart::Kind::BEAT},
+    {"donuts", PlanPart::Kind::DONUTS},
+    {"survey", PlanPart::Kind::SURVEY},
+    {"arena", PlanPart::Kind::ARENA},
+};
+
 PlanPart read_part(const JsonObject& json, int mission){
     PlanPart part;
     part.mission = mission;
     part.name = json.get_string_throw("name");
     const std::string kind = json.get_string_default("kind", "talk");
-    part.kind =
-        kind == "points" ? PlanPart::Kind::POINTS :
-        kind == "catch" ? PlanPart::Kind::CATCH :
-        kind == "beat" ? PlanPart::Kind::BEAT :
-        PlanPart::Kind::TALK;
+    for (const auto& known : PART_NAMES){
+        if (kind == known.first){
+            part.kind = known.second;
+        }
+    }
     if (const JsonArray* at = json.get_array("at")){
         if (at->size() != 2){
             throw ParseException("A place of the Legends: Z-A story is two numbers.");
         }
         part.place = CityPoint{(*at)[0].to_double_throw(), (*at)[1].to_double_throw()};
-    }else if (part.kind != PlanPart::Kind::POINTS){
+    }else if (part.kind != PlanPart::Kind::POINTS && part.kind != PlanPart::Kind::SURVEY){
         throw ParseException(std::format("The Legends: Z-A story does not say where \"{}\" is.", part.name));
     }
     part.marker = json.get_boolean_default("marker", true);
     part.side = json.get_boolean_default("side", false);
     part.wild = json.get_boolean_default("wild", false);
     part.by_hand = json.get_string_default("by_hand", "");
+    part.points = (int)json.get_integer_default("points", 0);
+    if (const JsonObject* donuts = json.get_object("donuts")){
+        part.donuts = PlanDonuts{
+            .count = (int)donuts->get_integer_throw("count"),
+            .stars = (int)donuts->get_integer_default("stars", 0),
+            .berries = (int)donuts->get_integer_throw("berries"),
+            .special = donuts->get_string_default("special", ""),
+        };
+    }else if (part.kind == PlanPart::Kind::DONUTS || part.kind == PlanPart::Kind::SURVEY || part.kind == PlanPart::Kind::ARENA){
+        throw ParseException(std::format("The Legends: Z-A story does not say which donuts \"{}\" needs.", part.name));
+    }
     if (const JsonArray* missions = json.get_array("after")){
         for (const JsonValue& number : *missions){
             part.after.push_back((int)number.to_integer_throw());
@@ -118,6 +138,8 @@ StoryPlan::StoryPlan(const std::string& json){
         const JsonObject& mission = value.to_object_throw();
         PlanMission read;
         read.number = (int)mission.get_integer_throw("mission");
+        const std::string* const name = mission.get_string("name");
+        read.name = name ? *name : std::format("Main Mission {}", read.number);
         read.title = mission.get_string_throw("title");
         read.level = (int)mission.get_integer_default("level", 0);
         read.begin = m_parts.size();
@@ -167,8 +189,27 @@ void StoryPlan::find_order(){
     }
 }
 
+namespace{
+
+const std::string& file_named(const std::string& name){
+    const std::vector<std::pair<std::string, std::string>>& files = lza_story_plan_json();
+    const auto found = std::find_if(files.begin(), files.end(), [&](const auto& file){
+        return file.first == name;
+    });
+    if (found == files.end()){
+        throw ParseException(std::format("The program has no {}.json.", name));
+    }
+    return found->second;
+}
+
+} // namespace
+
 const StoryPlan& StoryPlan::instance(){
-    static const StoryPlan plan(lza_story_plan_json().at(0).second);
+    static const StoryPlan plan(file_named("main-story"));
+    return plan;
+}
+const StoryPlan& StoryPlan::mega_dimension(){
+    static const StoryPlan plan(file_named("mega-dimension"));
     return plan;
 }
 
@@ -177,6 +218,22 @@ const PlanMission* StoryPlan::mission(int number) const{
         return mission.number == number;
     });
     return found == m_missions.end() ? nullptr : &*found;
+}
+
+std::vector<int> StoryPlan::others_of(int number) const{
+    for (size_t c = 0; c < m_parts.size(); c++){
+        std::vector<int> others = m_parts[c].after;
+        const auto here = std::find(others.begin(), others.end(), number);
+        const bool halfway = m_parts[c].mission == number && mission(number)->begin != c && !others.empty();
+        if (halfway){
+            return others;
+        }
+        if (here != others.end()){
+            others.erase(here);
+            return others;
+        }
+    }
+    return {};
 }
 
 

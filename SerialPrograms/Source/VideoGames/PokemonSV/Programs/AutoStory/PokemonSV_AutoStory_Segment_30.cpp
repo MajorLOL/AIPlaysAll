@@ -14,6 +14,8 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_PaldeaMap.h"
+#include "PokemonSV_StoryTrainingTrip.h"
 #include "PokemonSV_AutoStory_Segment_30.h"
 
 //#include <iostream>
@@ -296,6 +298,19 @@ void checkpoint_77(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::ZOOM_OUT, 0, +1, 240ms});
         move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::ZOOM_IN, +0.567, -1, 880ms});
 
+        //  AIPlaysAll: the training of the starter can have been there.
+        if (fly_if_been_there(env, context, stats, glaseado_gym_pokecenter(), north_province_area_one_pokecenter())){
+            return;
+        }
+
+        leave_glaseado_gym_pokecenter(env, context);
+        move_from_glaseado_gym_to_north_province_area_one(env, context);
+
+    });   
+}
+
+
+void leave_glaseado_gym_pokecenter(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
         DirectionDetector direction;
 
         do_action_and_monitor_for_battles(env.program_info(), env.console, context,
@@ -316,10 +331,6 @@ void checkpoint_77(SingleSwitchProgramEnvironment& env, ProControllerContext& co
             // direction.change_direction(env.program_info(), env.console, context, 1.343606);   //1.327724
            
         });
-
-        move_from_glaseado_gym_to_north_province_area_one(env, context);
-
-    });   
 }
 
 

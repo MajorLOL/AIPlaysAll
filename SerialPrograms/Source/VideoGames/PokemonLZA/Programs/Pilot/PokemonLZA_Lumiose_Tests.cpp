@@ -26,6 +26,7 @@
 #include "PokemonLZA_LumioseMap.h"
 #include "PokemonLZA_Lumiose_Tests.h"
 #include "PokemonLZA_PilotLumiose.h"
+#include "PokemonLZA_PortalConsole.h"
 #include "PokemonLZA_StoryGuide.h"
 #include "PokemonLZA_StoryPilot.h"
 #include "PokemonLZA_StoryPlan.h"
@@ -53,6 +54,13 @@ PilotHooks hooks_of(PilotLumioseGame& game){
             .glide = [&](double degrees, Milliseconds duration){ game.glide(degrees, duration); },
             .strike = [&]{ game.strike(); },
         },
+        .portals = {
+            .make_donuts = [&](const PlanDonuts& donuts){ return game.make_donuts(donuts); },
+            .find_distortions = [&](const CityPoint&, const PlanDonuts&){ return std::optional(game.find_distortions()); },
+            .in_hyperspace = [&](const ScreenObservation&){ return game.in_hyperspace(); },
+            .survey = [&](bool){ return game.survey(); },
+            .arena = [&](const PlanDonuts&){ return game.arena(); },
+        },
     };
 }
 
@@ -69,17 +77,43 @@ struct Chapter{
     size_t false_catches = 0;
     //  The story is over already.
     bool nothing_left = false;
+    //  Of the plan of Mega Dimension; its missions are counted from 1.
+    bool mega_dimension = false;
+    //  The bag has berries for so many donuts.
+    size_t berries = 1000;
+    //  The arenas are up to so many metres from where the plan has them.
+    double arenas_off = 0;
+    //  Which of the many ways it may go.
+    uint32_t seed = 1;
+    //  It is done in so many minutes of the game; 0 = some hours.
+    int minutes = 0;
+    //  So many arenas look won and are not.
+    size_t false_arenas = 0;
+    //  The missions that come before or after it in any order are done.
+    bool others_done = false;
+    //  Ansha makes every special donut, needed or not.
+    bool any_donut = false;
+    //  The bag has so many others, which stand before the right ones.
+    size_t other_donuts = 0;
+    bool list_closes = false;
+    //  The goal of the survey loses a digit, which makes it an earlier one's.
+    bool goal_misread = false;
+    //  What it ends with; empty: it gets to the end.
+    std::string ends_with = "";
 };
 
 class ChapterTest : public UnitTest{
 public:
     explicit ChapterTest(Chapter chapter)
-        : UnitTest(std::format("PokemonLZA::Lumiose - Main Mission {}: {}", chapter.mission, chapter.name))
+        : UnitTest(std::format(
+            "PokemonLZA::Lumiose - {} {}: {}",
+            chapter.mega_dimension ? "Mega Dimension" : "Main Mission", chapter.mission, chapter.name
+        ))
         , m_chapter(std::move(chapter))
     {}
     virtual UnitTestResult run(Logger&, CancellableScope& scope) const override{
         const LumioseMap& city = LumioseMap::instance();
-        const StoryPlan& plan = StoryPlan::instance();
+        const StoryPlan& plan = m_chapter.mega_dimension ? StoryPlan::mega_dimension() : StoryPlan::instance();
         const PlanMission* const mission = plan.mission(m_chapter.mission);
         if (!mission){
             return "the plan does not have it";
@@ -89,29 +123,45 @@ public:
             begin++;
         }
         PilotLumioseGame game(city, plan, {
+            .seed = m_chapter.seed,
             .begin = m_chapter.nothing_left ? mission->end : begin,
             .end = mission->end,
+            .berries = m_chapter.berries,
             .balls = m_chapter.balls,
             .losses = m_chapter.losses,
             .false_catches = m_chapter.false_catches,
+            .false_arenas = m_chapter.false_arenas,
+            .any_donut = m_chapter.any_donut,
+            .other_donuts = m_chapter.other_donuts,
+            .list_closes = m_chapter.list_closes,
+            .goal_misread = m_chapter.goal_misread,
+            .arenas_off = m_chapter.arenas_off,
+            .survey_percent = 120,
             .goes_on_after = m_chapter.nothing_left,
             .start = plan.parts()[begin].place,
             .scaffolds = m_chapter.scaffolds,
-            .limit = 2h,
+            .limit = m_chapter.minutes > 0 ? std::chrono::minutes(m_chapter.minutes) : m_chapter.mega_dimension ? 8h : 2h,
         }, scope);
         StoryPilot pilot(hooks_of(game), PilotStory{
             .city = &city, .plan = &plan, .mission = m_chapter.mission,
             .just_begun = m_chapter.from.empty() && !m_chapter.nothing_left,
             .loads_save = true,
+            .others_done = m_chapter.others_done,
+        });
+        //  A start goes on at the mission that was told last.
+        int earliest = m_chapter.mission;
+        pilot.on_progress([&](const PilotProgress& now){
+            earliest = now.main_mission == 0 ? earliest : std::min(earliest, now.main_mission);
         });
         const Pokemon::StoryFailure ended = pilot.play(game);
-        if (m_chapter.nothing_left){
-            return ended.code == "no_mission_left" ? UnitTestResult(true) : UnitTestResult(std::format("with nothing left it ends with {}", ended));
+        if (m_chapter.goal_misread && earliest < m_chapter.mission){
+            return std::format("it went back to mission {}", earliest);
         }
-        if (!m_chapter.balls){
-            return ended.code == "not_caught" ? UnitTestResult(true) : UnitTestResult(std::format("without a ball it ends with {}", ended));
+        if (!m_chapter.ends_with.empty()){
+            return ended.code == m_chapter.ends_with ? UnitTestResult(true) : UnitTestResult(std::format("it ends with {}", ended));
         }
-        if (pilot.progress().losses != m_chapter.losses){
+        //  An arena ends in other ways than a lost battle too.
+        if (!m_chapter.mega_dimension && pilot.progress().losses != m_chapter.losses){
             return std::format("{} battles lost instead of {}", pilot.progress().losses, m_chapter.losses);
         }
         if (game.part() < mission->end){
@@ -119,6 +169,10 @@ public:
                 "ended at \"{}\", the player at ({:.0f}, {:.0f}): {}",
                 plan.parts()[game.part()].name, game.player().east, game.player().south, ended
             );
+        }
+        //  The berries of a special one are hard to get.
+        if (m_chapter.other_donuts > 0 && game.specials_made() > 1){
+            return std::format("{} special donuts instead of one", game.specials_made());
         }
         return true;
     }
@@ -745,12 +799,137 @@ UnitTestResult plan_is_whole(){
     return true;
 }
 
+UnitTestResult mega_dimension_is_whole(){
+    const LumioseMap& city = LumioseMap::instance();
+    const StoryPlan& plan = StoryPlan::mega_dimension();
+    int number = 1;
+    for (const PlanMission& mission : plan.missions()){
+        const std::string name = number == 1 ? "Side Mission 120" : std::format("Hyperspace Mission {}", number - 1);
+        if (mission.number != number || mission.name != name || mission.title.empty() || mission.begin >= mission.end){
+            return std::format("number {} is {}, \"{}\"", number, mission.name, mission.title);
+        }
+        number++;
+    }
+    if (number != 16){
+        return std::format("{} missions", number - 1);
+    }
+    using Kind = PlanPart::Kind;
+    const PlanPart* survey = nullptr;
+    for (const PlanPart& part : plan.parts()){
+        const std::string who = std::format("{}, \"{}\"", plan.mission(part.mission)->name, part.name);
+        if (part.kind == Kind::POINTS || (part.kind == Kind::SURVEY) != (part.points > 0) || !part.place != (part.kind == Kind::SURVEY)){
+            return who + ": its kind";
+        }
+        const bool donuts = part.kind == Kind::DONUTS || part.kind == Kind::SURVEY || part.kind == Kind::ARENA;
+        if (donuts != part.donuts.has_value()){
+            return who + ": its donuts";
+        }
+        if (donuts && (part.donuts->berries < 3 || part.donuts->berries > 8 || part.donuts->count < 1)){
+            return who + ": how many berries";
+        }
+        if (part.place && city.ground((int)std::lround(part.place->east), (int)std::lround(part.place->south)) == MinimapGround::OUTSIDE){
+            return who + " is not in the city";
+        }
+        if (part.kind == Kind::SURVEY){
+            if (survey && part.points <= survey->points){
+                return who + " wants fewer points than the one before it";
+            }
+            survey = &part;
+            StoryGuide guide(plan, 1);
+            if (guide.survey_of(part.points) != &part){
+                return who + " is not found by its points";
+            }
+        }
+    }
+    return true;
+}
+
+//  Groudon and Kyogre come in any order, and the last mission waits for both.
+UnitTestResult missions_in_any_order(){
+    const StoryPlan& plan = StoryPlan::mega_dimension();
+    using Missions = std::vector<int>;
+    if (plan.others_of(13) != Missions{14, 15} || plan.others_of(14) != Missions{15} || plan.others_of(15) != Missions{14} ||
+        !plan.others_of(12).empty()
+    ){
+        return "the missions that come in any order";
+    }
+    const auto donuts_of = [&](int mission, const std::string& special) -> const PlanPart*{
+        for (const PlanPart& part : plan.parts()){
+            if (part.mission == mission && part.kind == PlanPart::Kind::DONUTS && part.donuts->special == special){
+                return &part;
+            }
+        }
+        return nullptr;
+    };
+    const PlanPart* const omega = donuts_of(14, "omega");
+    const PlanPart* const alpha = donuts_of(15, "alpha");
+    const PlanPart* const delta = donuts_of(13, "delta");
+    if (!omega || !alpha || !delta){
+        return "the three Old-Fashioned Donuts";
+    }
+    using Names = std::vector<std::string>;
+    const auto sorted = [](Names names){
+        std::sort(names.begin(), names.end());
+        return names;
+    };
+    StoryGuide first(plan, 14);
+    StoryGuide second(plan, 15, /*just_begun=*/false, /*others_done=*/true);
+    StoryGuide last(plan, 13, /*just_begun=*/false, /*others_done=*/true);
+    if (sorted(first.donuts_to_come(*omega)) != Names{"alpha", "delta"} || second.donuts_to_come(*alpha) != Names{"delta"} ||
+        !last.donuts_to_come(*delta).empty()
+    ){
+        return "the donuts still to come";
+    }
+    if (!last.next() || last.next()->after != Missions{14, 15} || !last.others_done() || first.others_done()){
+        return "the last mission does not go on after Groudon and Kyogre";
+    }
+    //  The portal is not where the plan has it, and the Rust Syndicate Office is nearer to the marker.
+    second.done(*alpha);
+    if (const PlanPart* const portal = second.marker_at({334, 592}); !portal || portal->kind != PlanPart::Kind::ARENA || portal->mission != 15){
+        return "the marker of Kyogre's portal is taken for that of another part";
+    }
+    //  Darkrai's may be right beside a place of the next mission.
+    StoryGuide dark(plan, 12);
+    const PlanPart* const cruller = donuts_of(12, "bad-dreams");
+    const PlanMission& greatest_gift = *plan.mission(13);
+    const auto cafe = std::find_if(
+        plan.parts().begin() + (ptrdiff_t)greatest_gift.begin, plan.parts().begin() + (ptrdiff_t)greatest_gift.end,
+        [&](const PlanPart& part){ return cruller && part.place && distance(*part.place, {543, 587}) <= 12; }
+    );
+    if (!cruller || cafe->mission != 13 || !cafe->place){
+        return "the cafe beside Centrico Plaza";
+    }
+    dark.marker_at(*cruller->place);
+    dark.happened(*cruller);
+    const PlanPart* const portal = dark.marker_at(*cafe->place);
+    if (!portal || portal->kind != PlanPart::Kind::ARENA || portal->mission != 12){
+        return "the marker of Darkrai's portal is taken for that of the next mission";
+    }
+    //  Once it was fought there, the story is further on.
+    dark.happened(*portal);
+    if (const PlanPart* const later = dark.marker_at(*cafe->place); !later || later->mission != 13){
+        return "the marker stays at Darkrai's portal";
+    }
+    return true;
+}
+
+UnitTestResult arena_menu(){
+    //  "Retry", "Keep HP", "Give Up"; or without the one in the middle.
+    const bool good =
+        row_to_try_again(3, TryAgain::AGAIN) == 0 && row_to_try_again(3, TryAgain::KEEP_HP) == 1 && row_to_try_again(3, TryAgain::GIVE_UP) == 2 &&
+        row_to_try_again(2, TryAgain::KEEP_HP) == 0 && row_to_try_again(2, TryAgain::GIVE_UP) == 1 && row_to_try_again(0, TryAgain::GIVE_UP) == 0;
+    return good ? UnitTestResult(true) : UnitTestResult("another row");
+}
+
 } // namespace
 
 
 void add_tests_Lumiose(UnitTestDatabase& database){
     database.add<LumioseTest>("where the player is, by the minimap", where_the_player_is);
     database.add<LumioseTest>("the plan is whole", plan_is_whole);
+    database.add<LumioseTest>("the plan of Mega Dimension is whole", mega_dimension_is_whole);
+    database.add<LumioseTest>("the missions of Mega Dimension in any order", missions_in_any_order);
+    database.add<LumioseTest>("the menu after a lost arena", arena_menu);
     database.add<LumioseTest>("yards and the lanes into them", yards_and_lanes);
     database.add<LumioseTest>("ladders near a roof", ways_up);
     database.add<LumioseTest>("the guide follows the marker", guide_follows_the_marker);
@@ -772,8 +951,61 @@ void add_tests_Lumiose(UnitTestDatabase& database){
     database.add<ChapterTest>(Chapter{23, "a jump to a lower roof"});
     database.add<ChapterTest>(Chapter{37, "glides"});
     database.add<ChapterTest>(Chapter{.mission = 40, .name = "one to catch, after three losses", .from = "Xerneas", .losses = 3});
-    database.add<ChapterTest>(Chapter{.mission = 40, .name = "one to catch without balls", .from = "Xerneas", .balls = false});
-    database.add<ChapterTest>(Chapter{.mission = 42, .name = "nothing left", .nothing_left = true});
+    database.add<ChapterTest>(Chapter{
+        .mission = 40, .name = "one to catch without balls", .from = "Xerneas", .balls = false, .ends_with = "not_caught"
+    });
+    database.add<ChapterTest>(Chapter{.mission = 42, .name = "nothing left", .nothing_left = true, .ends_with = "no_mission_left"});
+    database.add<ChapterTest>(Chapter{.mission = 2, .name = "a survey and an arena", .mega_dimension = true, .arenas_off = 70});
+    database.add<ChapterTest>(Chapter{
+        .mission = 10, .name = "a portal far beside its place", .from = "to the portal behind the boulders in Wild Zone 9: Mega Heatran",
+        .mega_dimension = true, .arenas_off = 70, .seed = 16, .minutes = 18
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 12, .name = "a start at a portal that lies nearer to another mission's place",
+        .from = "to Corbeau in Centrico Plaza, and to Darkrai", .mega_dimension = true, .arenas_off = 70, .seed = 2, .minutes = 18
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 2, .name = "no berries", .from = "the survey: 7,000 points", .mega_dimension = true, .berries = 0, .ends_with = "no_donut"
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 14, .name = "an arena lost twice", .from = "to Hotel Z, for the Omega Old-Fashioned Donut",
+        .losses = 2, .mega_dimension = true
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 14, .name = "an arena that only looked won", .from = "to Hotel Z, for the Omega Old-Fashioned Donut",
+        .mega_dimension = true, .false_arenas = 1
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 14, .name = "an arena that is never won", .from = "to Hotel Z, for the Omega Old-Fashioned Donut",
+        .mega_dimension = true, .false_arenas = 100, .ends_with = "not_caught"
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 14, .name = "the right donut behind twelve others", .from = "to Hotel Z, for the Omega Old-Fashioned Donut",
+        .mega_dimension = true, .other_donuts = 12
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 14, .name = "the right donut behind seven others, and a list that closes",
+        .from = "to Hotel Z, for the Omega Old-Fashioned Donut", .mega_dimension = true, .other_donuts = 7, .list_closes = true
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 2, .name = "a survey with two other donuts in the bag", .from = "the survey: 7,000 points",
+        .mega_dimension = true, .other_donuts = 2
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 13, .name = "a survey whose goal is misread", .from = "the survey: 100,000 points",
+        .mega_dimension = true, .others_done = true, .goal_misread = true
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 13, .name = "the end, after Groudon and Kyogre", .from = "to Hotel Z, for the Delta Old-Fashioned Donut",
+        .mega_dimension = true, .others_done = true
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 13, .name = "the end, and nobody told that the others are done",
+        .from = "to Korrina on the roof of Hotel Z, and to Rayquaza", .mega_dimension = true, .any_donut = true
+    });
+    database.add<ChapterTest>(Chapter{
+        .mission = 15, .name = "nothing left", .nothing_left = true, .mega_dimension = true, .ends_with = "no_mission_left"
+    });
     database.add<NoMarkerTest>(3, /*waits=*/false);
     database.add<NoMarkerTest>(4, /*waits=*/false);
     database.add<NoMarkerTest>(0, /*waits=*/true);

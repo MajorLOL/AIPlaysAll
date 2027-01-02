@@ -780,7 +780,8 @@ TwitchStreamOption::TwitchStreamOption()
         "<b>Fight Recaps (experimental):</b><br>An overview of the last fight, from what the program saw: who "
         "fought, how it went and how it ended. After a gym leader, the rival, the Elite Four, a legendary "
         "Pokemon and every lost battle, and after another trainer at most every 10 minutes. A viewer who types "
-        "!fight gets the last one (with \"Answer the chat\" on). For the Auto Story of FireRed/LeafGreen and Emerald.",
+        "!fight gets the last one (with \"Answer the chat\" on). For the Auto Story of FireRed/LeafGreen and "
+        "Ruby/Sapphire/Emerald.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
@@ -788,7 +789,7 @@ TwitchStreamOption::TwitchStreamOption()
         "<b>Talk Through the Fights (experimental):</b><br>With \"Speak the commentary\" on: the commentator says "
         "that a battle comes, which move is next, how much HP it cost, and with \"Fight Recaps\" how it went, "
         "also after every wild one. Only spoken: not on the picture and not in the chat. For the Auto Story of "
-        "FireRed/LeafGreen and Emerald, and the Level Trainer of Ruby/Sapphire/Emerald.",
+        "FireRed/LeafGreen and Ruby/Sapphire/Emerald, and the Level Trainer of Ruby/Sapphire/Emerald.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
@@ -1027,7 +1028,7 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
         (m_between_runs ? " (No program reads the chat: only !help is answered.)" : ""),
         COLOR_BLUE
     );
-    m_thread = std::thread([this]{
+    m_thread = PoolThread([this]{
         run();
     });
 }
@@ -1788,7 +1789,7 @@ DeviationWatch::DeviationWatch(
         limit_ms = max_ms;
     }
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(limit_ms);
-    m_thread = std::thread([this, &scope, deadline, stop_asked = std::move(stop_asked)]{
+    m_thread = PoolThread([this, &scope, deadline, stop_asked = std::move(stop_asked)]{
         std::unique_lock<std::mutex> lg(m_lock);
         while (!m_done){
             if (std::chrono::steady_clock::now() >= deadline){

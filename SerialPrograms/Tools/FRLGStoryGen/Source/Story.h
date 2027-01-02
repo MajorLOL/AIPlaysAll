@@ -184,6 +184,8 @@ private:
         int back;
     };
     std::optional<Approach> mark_approach(const Steps& out, const MapData& m, XY target_xy, const std::string& target_key);
+    std::set<Point> unseen_sides(const std::set<Point>& goals, const FaceMap& faces, const MapData& m, const std::string& target_key,
+                                 const std::string& label);      //  may set engine.approached
     void emit_back(const Approach& approach, const std::string& label, Steps& out);
 
     //  ------------------------------------------------------------ fly

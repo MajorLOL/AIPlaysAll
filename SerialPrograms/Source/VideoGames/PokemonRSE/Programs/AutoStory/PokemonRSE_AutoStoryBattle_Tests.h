@@ -3,8 +3,9 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  The screens of an Emerald battle, drawn here with the places and colors of
- *  pret/pokeemerald and letters of our own, and the battle's words as a text
+ *  The screens of a battle of each game, and the menus of the Ruby and Sapphire
+ *  AutoStory, drawn here with the places and colors of pret/pokeemerald and
+ *  pret/pokeruby and letters of our own, and the battle's words as a text
  *  recognition gives them.
  *
  */

@@ -92,7 +92,7 @@ std::set<std::string> maps_of_story(const Decomp& d, const std::string& story_js
 }
 
 std::string maps_header(
-    const std::string& decomp_root, std::string& summary, Game game, const std::string& story_json,
+    const std::string& decomp_root, std::string& summary, Game game, const std::string& story_json, bool places,
     const std::set<std::string>& only, const std::string& program
 ){
     const Decomp d(decomp_root, game);
@@ -130,6 +130,8 @@ std::string maps_header(
     std::vector<std::string> tiles;
     std::vector<std::string> neighbors;
     std::vector<std::string> maps;
+    //  (The program looks through the fog only in the games of Hoenn.)
+    const bool hoenn = d.emerald() || d.ruby();
     for (const MapData* m : all){
         const size_t first_tile = tiles.size();
         const size_t first_neighbor = neighbors.size();
@@ -165,7 +167,8 @@ std::string maps_header(
         maps.push_back(
             "    {\"" + readable_map_name(m->name) + "\", " +
             std::to_string(m->width) + ", " + std::to_string(m->height) + ", " + std::to_string(first_tile) + ", " +
-            std::to_string(first_neighbor) + ", " + std::to_string(neighbors.size() - first_neighbor) + "},\r\n"
+            std::to_string(first_neighbor) + ", " + std::to_string(neighbors.size() - first_neighbor) +
+            (hoenn && (m->weather == "WEATHER_FOG_1" || m->weather == "WEATHER_FOG_HORIZONTAL") ? ", true" : "") + "},\r\n"
         );
     }
     if (known.size() > 65535){
@@ -240,12 +243,20 @@ std::string maps_header(
         }
     }
     if (d.ruby()){
-        for (const auto& change : {
-            std::pair<const char*, const char*>("Pokemon RSE Autostory Maps (Emerald)", "Pokemon RSE Level Trainer Maps (Ruby and Sapphire)"),
-            {"gen-maps --game emerald (", "gen-maps --game ruby ("},
+        using Changes = std::vector<std::pair<const char*, const char*>>;
+        const bool walks = places || !only.empty();
+        for (const auto& change : walks ? Changes{
+            {"Pokemon RSE Autostory Maps (Emerald)", "Pokemon RSE Level Trainer Maps (Ruby and Sapphire)"},
+            {"gen-maps --game emerald (", places ? "gen-maps --game ruby --places (" : "gen-maps --game ruby ("},
             {"from the pret/pokeemerald map data (the story's maps).", "from the pret/pokeruby map data (the maps of the walks)."},
             {"PokemonRSE_AutoStoryMapsData_H", "PokemonRSE_LevelTrainerMapsDataRS_H"},
             {"namespace AutoStoryMapsData{", "namespace LevelTrainerMapsDataRS{"},
+        } : Changes{
+            {"Pokemon RSE Autostory Maps (Emerald)", "Pokemon RSE Autostory Maps (Ruby and Sapphire)"},
+            {"gen-maps --game emerald (", "gen-maps --game ruby ("},
+            {"pret/pokeemerald", "pret/pokeruby"},
+            {"PokemonRSE_AutoStoryMapsData_H", "PokemonRSE_AutoStoryMapsDataRS_H"},
+            {"namespace AutoStoryMapsData{", "namespace AutoStoryMapsDataRS{"},
         }){
             const std::string from = change.first;
             const std::string to = change.second;

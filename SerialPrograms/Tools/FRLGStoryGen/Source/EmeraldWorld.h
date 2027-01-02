@@ -1,4 +1,5 @@
-/*  FRLG Story Generator: the overworld of Pokemon Emerald, played by inputs
+/*  FRLG Story Generator: the overworld of Pokemon Emerald, and of Ruby and
+ *  Sapphire, played by inputs
  *
  *  From: https://github.com/PokemonAutomation/
  *
@@ -10,10 +11,17 @@
  *  the program runs (EmeraldScript.h). Nothing is shared with the story engine:
  *  that is the point, Replay.cpp plays the engine's story here to check it.
  *
+ *  Ruby and Sapphire run on nearly the same code (pret/pokeruby). It is one
+ *  model: EmeraldWorld(root, HoennGame::SAPPHIRE) reads pokeruby, runs the
+ *  scripts of that version, and follows pokeruby's C code where it differs
+ *  (ruby(); trainers above all). Function names in the comments are Emerald's
+ *  unless a comment says otherwise; pokeruby often calls them sub_80....
+ *
  *  Time does not exist here: a movement in a scene, a delay or a fade is over
  *  at once. Where the game waits for the player, wait() says for what:
  *
  *      EmeraldWorld world(root);               the start of a new game
+ *                                              (Emerald; or HoennGame::RUBY)
  *      world.walk(EmeraldWorld::EAST);         one tile, a turn included
  *      world.press_a();                        talk, read, use
  *      while (world.wait() == Wait::TEXT) world.advance();
@@ -103,6 +111,7 @@ public:
         std::string text;
         std::string script;     //  label
         Place at;               //  the player
+        bool at_once = false;   //  SCENE: over in the same moment, without a word or a step
     };
 
     struct Object{
@@ -144,9 +153,13 @@ public:
     };
 
 public:
-    explicit EmeraldWorld(const std::string& root);
+    //  "root": pret/pokeemerald, or pret/pokeruby for the other two.
+    explicit EmeraldWorld(const std::string& root, HoennGame game = HoennGame::EMERALD);
     EmeraldWorld(const EmeraldWorld&) = delete;
     EmeraldWorld& operator=(const EmeraldWorld&) = delete;
+
+    HoennGame game() const{ return m_code.game(); }
+    bool ruby() const{ return m_code.ruby(); }          //  Ruby or Sapphire
 
     //  src/new_game.c NewGameInitData, then the truck ride.
     void new_game(bool female = false);
@@ -210,6 +223,8 @@ public:
     std::string player_name = "PLAYER";
     //  Whether a species can learn a TM's or HM's move ("ROCK_SMASH").
     bool can_learn(int species, const std::string& move);
+    //  The items that teach it: the HM, the TM, or none.
+    std::vector<int> machines(const std::string& move) const;
     //  Puts the player somewhere without playing how it got there. On another
     //  map: loads it as a warp does.
     void teleport(const Place& place, bool reload = false);
@@ -229,6 +244,12 @@ public:
     const std::string& map_name(int map);       //  the folder: "LittlerootTown"
     //  Primary and secondary tileset of the current map ("gTileset_General").
     std::pair<std::string, std::string> tilesets() const;
+    //  Whether the RUNNING SHOES run from this tile (src/bike.c,
+    //  IsRunningDisallowed); the player holds B.
+    bool can_run() const;
+    //  How far the player sees in the dark, in pixels around the player (200 =
+    //  everything): src/field_screen_effect.c, sFlashLevelToRadius.
+    int light_radius() const;
     //  Whether a step in this direction would go: src/event_object_movement.c.
     bool can_walk(int direction);
     //  Whether wild Pokemon can come on a step here (on foot).
@@ -239,6 +260,36 @@ public:
     bool wait_for_someone(int which = 0);
     //  Someone who wanders is there now.
     void move_object(int local_id, int x, int y);
+
+    //  --- For a picture of the game, which this model does not have: any map
+    //  as its files say ("MAP_ROUTE101"). metatile_at() has the current map as
+    //  the scripts changed it, objects() the people on it.
+    struct MapFiles{
+        struct Side{
+            Direction direction = NO_DIRECTION;
+            std::string map;
+            int offset = 0;
+        };
+        std::string folder;                 //  "data/maps/Route101"
+        int width = 0;
+        int height = 0;
+        std::vector<uint16_t> blocks;       //  metatile (10 bits), collision (2), elevation (4)
+        std::vector<uint16_t> border;       //  2 x 2 metatiles, for what is outside
+        std::string primary;                //  folders of its tilesets:
+        std::string secondary;              //  "data/tilesets/primary/general"
+        std::vector<Side> sides;            //  the maps next door
+        bool outdoors = false;              //  IsMapTypeOutdoors
+        bool dark = false;                  //  needs FLASH
+        int wild_rate = 0;                  //  wild Pokemon on land, 0 = none
+    };
+    MapFiles map_files(const std::string& map_id);
+    //  Whose picture it is: "OBJ_EVENT_GFX_VAR_1" is whom the variable says
+    //  (VarGetObjectEventGraphicsId; the grunts of the two teams, the rival).
+    std::string graphics_of(const Object& object) const;
+    //  A text with the names in it: {PLAYER}, {RIVAL}, and of Ruby and Sapphire
+    //  {EVIL_TEAM}, {GOOD_LEADER}... (src/string_util.c). What a script puts in
+    //  {STR_VAR_1} to _3 is not played here: these stay.
+    std::string with_names(std::string words) const;
 
     //  --- Time, in frames (60 a second). The scripts run at once here, but
     //  what they took is added up: how long since the last take_frames(), and
@@ -262,6 +313,11 @@ public:
     //  A trainer who turns around sees the player when he can (true), or never
     //  does (false, with a MAY_SEE event).
     bool turning_trainers_see = false;
+    //  Ruby and Sapphire: how far a trainer sees. The English (and Japanese)
+    //  editions have a fault there: false. The European ones look as Emerald
+    //  does: true (BUGFIX_TRAINERAPPROACH, include/config.h; trainer_sees()).
+    bool european_trainers = false;
+    bool seen_by_other_rule();
 
     const EmeraldScript& code() const{ return m_code; }
     //  All scripts the game can reach on these maps ("Route104", all when
@@ -296,6 +352,8 @@ private:
     static constexpr int CABLE_CAR_FRAMES = 600;
     //  PetalburgGymSlideOpenRoomDoors: five pictures, roughly.
     static constexpr int SLIDING_DOOR_FRAMES = 30;
+    //  Ruby's task50_0807B6D4 (sub_807E25C): white in 6 frames, away in 160.
+    static constexpr int FLASH_FRAMES = 166;
     //  The picture of the Pokemon that uses a field move, roughly.
     static constexpr int FIELD_MOVE_FRAMES = 150;
 
@@ -351,6 +409,8 @@ private:
         std::string folder;
         int layout = 0;
         int type = 0;
+        bool dark = false;          //  requires_flash
+        bool running = true;        //  allow_running, which only Emerald has
         uint32_t scripts = 0;
         std::vector<Template> templates;
         std::vector<WarpEvent> warps;
@@ -405,6 +465,7 @@ private:
     void take_elevation();
     void warp_event(int index);
     void warp_to(const WarpTo& to, Exit exit);
+    bool outdoors(int map_type) const;
     void load_map(const WarpTo& to, bool keep_place);
     int warp_at(int x, int y) const;
     bool try_arrow_warp(int direction);
@@ -446,6 +507,9 @@ private:
     void list(int id, int cursor, bool no_b);
     int party_state() const;
     int number(const char* constant) const;
+    void read_metatile_files();
+    void read_tile_flags();
+    void read_lists();
 
 private:
     EmeraldScript m_code;
@@ -456,12 +520,13 @@ private:
     std::vector<Action> m_actions;          //  by movement action
     std::vector<char> m_surfable;           //  by behavior
     std::vector<char> m_wild;               //  by behavior: grass, sand, cave floors...
-    std::set<int> m_wild_maps;              //  with wild Pokemon on land
+    std::unordered_map<int, int> m_wild_maps;   //  with wild Pokemon on land: how often
     std::vector<int> m_list_sizes;          //  by MULTI_*
     std::string m_learnsets;                //  src/data/pokemon/tmhm_learnsets.h
     std::unordered_map<int, std::unique_ptr<Map>> m_maps;
     std::unordered_map<int, std::unique_ptr<Layout>> m_layouts;
     std::unordered_map<int, std::string> m_layout_files;
+    std::unordered_map<int, std::string> m_border_files;
     std::unordered_map<int, std::string> m_folder_of;
     std::vector<WarpTo> m_heal_places;      //  by HEAL_LOCATION_*
     mutable std::unordered_map<std::string, int> m_numbers;
@@ -505,6 +570,7 @@ private:
     //  Time
     int64_t m_clock = 0;
     bool m_faded = false;
+    int m_flash_level = 0;
     int m_frames = 0;
     int m_still = 0;
     int m_longest_still = 0;

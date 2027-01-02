@@ -54,6 +54,7 @@
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PhoneUsb.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_PreciseWait.h"
 
 namespace PokemonAutomation{
@@ -817,7 +818,7 @@ public:
     enum class Result{ DONE, NOT_READY, BROKE_HALFWAY };
 
     Control(const Adb& adb, const Tools& tools) : m_adb(adb), m_tools(tools) {
-        m_thread = std::thread([this]{ run(); });
+        m_thread = PoolThread([this]{ run(); });
     }
     ~Control(){
         {
@@ -999,7 +1000,7 @@ private:
     bool m_ready = false;
     bool m_refused = false;
     std::chrono::steady_clock::time_point m_retry_after{};
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 
@@ -1059,7 +1060,7 @@ struct Launch{
     std::atomic<bool> end{false};
     int code = 0;
     QString error;
-    std::thread thread;
+    PoolThread thread;
 };
 
 class Agent{
@@ -1078,7 +1079,7 @@ public:
     int start(QString& error){
         std::promise<int> listening;
         std::future<int> port = listening.get_future();
-        m_thread = std::thread([this, &listening]{ serve(listening); });
+        m_thread = PoolThread([this, &listening]{ serve(listening); });
         const int got = port.get();
         if (got <= 0){
             error = "the agent of this computer cannot listen on 127.0.0.1";
@@ -1110,7 +1111,7 @@ private:
                     std::lock_guard<std::mutex> lock(m_handlers_lock);
                     m_handlers++;
                 }
-                std::thread([this, descriptor]{
+                PoolThread([this, descriptor]{
                     g_requests++;
                     handle(descriptor);
                     g_request_ended = QDateTime::currentMSecsSinceEpoch();
@@ -1843,7 +1844,7 @@ private:
             const QString program = m_adb.program();
             const QStringList args = m_adb.line({"shell", "monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1"});
             Launch* raw = launch.get();
-            launch->thread = std::thread([raw, program, args]{
+            launch->thread = PoolThread([raw, program, args]{
                 QProcess process;
                 process.start(program, args);
                 if (!process.waitForStarted(10000)){
@@ -1889,7 +1890,7 @@ private:
     Adb m_adb;
     Control m_control;
     std::atomic<bool> m_stop{false};
-    std::thread m_thread;
+    PoolThread m_thread;
     std::mutex m_handlers_lock;
     std::condition_variable m_handlers_done;
     int m_handlers = 0;
@@ -2092,7 +2093,7 @@ void prepare(){
     if (g_port.load() > 0 || g_preparing.load()){
         return;
     }
-    std::thread([]{
+    PoolThread([]{
         if (local_port(nullptr, true) > 0){
             look_for_phone();
         }

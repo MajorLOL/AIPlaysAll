@@ -51,6 +51,7 @@ public:
     virtual std::string read_text_box() override;
     virtual StoryGoal read_goal() override;
     virtual std::string read_area_name() override;
+    virtual StoryParty read_party(bool with_text) override;
     virtual bool is_english() const override{
         return m_language == Language::English;
     }

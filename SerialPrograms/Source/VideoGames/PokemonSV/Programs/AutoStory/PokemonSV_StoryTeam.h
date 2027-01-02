@@ -26,6 +26,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "PokemonSV_StoryCatch.h"
 #include "PokemonSV_StoryMoves.h"
+#include "PokemonSV_StoryTrainingTrip.h"
 #include "PokemonSV_WalkByMap.h"
 
 namespace PokemonAutomation{
@@ -73,6 +74,9 @@ private:
     void go_to_story_pokecenter(size_t checkpoint);
     //  True if it was needed: then the player is healed too.
     bool train(size_t checkpoint, std::optional<int>& level);
+    //  The Pokemon Center where the player is, if there are trips from there. If the map does not show
+    //  it, there are none.
+    std::optional<MapPlace> start_of_trips(size_t checkpoint, int level);
     void set_moves(std::optional<int> level, bool remember_moves);
     //  True if it caught some: then the player is healed too.
     bool fill_party(size_t checkpoint);
@@ -89,6 +93,7 @@ private:
     const bool m_catch_as_speedrunners;
 
     StoryCatcher m_catcher;
+    TrainingTrips m_trips;
     int m_moves_level = 0;      //  The level at which the moves were set in this run.
     bool m_setting_moves = false;
 };

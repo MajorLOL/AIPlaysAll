@@ -1,4 +1,4 @@
-/*  FRLG Story Generator: battles of Pokemon Emerald
+/*  FRLG Story Generator: battles of Pokemon Emerald, Ruby and Sapphire
  *
  *  From: https://github.com/PokemonAutomation/
  *
@@ -122,6 +122,13 @@ static const int I_POTION = sym("ITEM_POTION");
 static const int I_SUPER_POTION = sym("ITEM_SUPER_POTION");
 static const int I_HYPER_POTION = sym("ITEM_HYPER_POTION");
 static const int I_FULL_RESTORE = sym("ITEM_FULL_RESTORE");
+static const int I_X_ATTACK = sym("ITEM_X_ATTACK");
+static const int I_X_DEFEND = sym("ITEM_X_DEFEND");
+static const int I_X_SPEED = sym("ITEM_X_SPEED");
+static const int I_X_SPECIAL = sym("ITEM_X_SPECIAL");
+static const int I_X_ACCURACY = sym("ITEM_X_ACCURACY");
+static const int I_DIRE_HIT = sym("ITEM_DIRE_HIT");
+static const int I_GUARD_SPEC = sym("ITEM_GUARD_SPEC");
 static const int W_SUN = sym("AI_WEATHER_SUN");
 static const int W_RAIN = sym("AI_WEATHER_RAIN");
 static const int W_SAND = sym("AI_WEATHER_SANDSTORM");
@@ -196,7 +203,7 @@ int gender_of(int threshold, uint32_t personality){
 //  ------------------------------------------------------------------- World
 
 World::World(const Data& d)
-    : data(d)
+    : data(d), ruby(is_pokeruby(d.root()))
 {
     std::map<std::string, int> dex_moves;
     for (size_t i = 0; i < Dex::moves().size(); i++){
@@ -232,11 +239,10 @@ World::World(const Data& d)
         m_chart.push_back(list);
     }
 
-    const std::string sep = d.root().empty() || d.root().back() == '/' || d.root().back() == '\\' ? "" : "/";
     //  [SPECIES_COMBUSKEN] = _("COMBUSKEN"),
     std::map<std::string, std::string> names;
     {
-        const std::string t = read_file(d.root() + sep + "src/data/text/species_names.h");
+        const std::string t = read_decomp(d.root(), "src/data/text/species_names.h");
         for (size_t p = t.find("[SPECIES_"); p != std::string::npos; p = t.find("[SPECIES_", p + 1)){
             size_t e = t.find(']', p), a = t.find('"', p), z = a == std::string::npos ? a : t.find('"', a + 1);
             if (z == std::string::npos) break;
@@ -246,7 +252,7 @@ World::World(const Data& d)
     //  [NATIONAL_DEX_COMBUSKEN] = { ... .weight = 195,
     std::map<std::string, int> weights;
     {
-        const std::string t = read_file(d.root() + sep + "src/data/pokemon/pokedex_entries.h");
+        const std::string t = read_decomp(d.root(), "src/data/pokemon/pokedex_entries.h");
         for (size_t p = t.find("[NATIONAL_DEX_"); p != std::string::npos; p = t.find("[NATIONAL_DEX_", p + 1)){
             size_t e = t.find(']', p), w = t.find(".weight = ", p);
             if (w == std::string::npos) break;
@@ -256,7 +262,7 @@ World::World(const Data& d)
     //  [SPECIES_COMBUSKEN] = { .learnset = { .FOCUS_PUNCH = TRUE, ... } },
     std::map<std::string, std::set<std::string>> machines;
     {
-        const std::string t = read_file(d.root() + sep + "src/data/pokemon/tmhm_learnsets.h");
+        const std::string t = read_decomp(d.root(), "src/data/pokemon/tmhm_learnsets.h");
         for (size_t p = t.find("[SPECIES_"); p != std::string::npos;){
             size_t next = t.find("[SPECIES_", p + 1);
             size_t e = t.find(']', p);
@@ -335,7 +341,7 @@ World::World(const Data& d)
         }
         m_trainers[x.first] = out;
     }
-    m_ai = std::make_unique<AiScripts>(d.root() + sep + "data/battle_ai_scripts.s");
+    m_ai = std::make_unique<AiScripts>(d.root());
 }
 World::~World() = default;
 
@@ -575,8 +581,9 @@ int Battle::base_damage(const Mon& att, const Mon& def, const MoveData& move, in
     int defense = def.stats[phys ? DF : SPD];
     if (phys && (att.ability == A_HUGE_POWER || att.ability == A_PURE_POWER)) attack *= 2;
     //  ShouldGetStatBadgeBoost()
-    if (by_player && policy.badges >= (phys ? 1 : 7)) attack = attack * 110 / 100;
-    if (!by_player && policy.badges >= (phys ? 5 : 7)) defense = defense * 110 / 100;
+    const int badges = world.ruby && trainer == nullptr ? 0 : policy.badges;
+    if (by_player && badges >= (phys ? 1 : 7)) attack = attack * 110 / 100;
+    if (!by_player && badges >= (phys ? 5 : 7)) defense = defense * 110 / 100;
     if (by_player && policy.held_type == type) attack = attack * 110 / 100;
     if (def.ability == A_THICK_FAT && (type == T_FIRE || type == T_ICE)) attack /= 2;
     if (phys && att.ability == A_HUSTLE) attack = attack * 150 / 100;
@@ -658,7 +665,7 @@ const MoveData* Battle::lead_move(){
     Fight::Fighter me{lead.species->dex, lead.level, (double)lead.hp / lead.max_hp()};
     Fight::Fighter other{foe().species->dex, foe().level, (double)foe().hp / foe().max_hp()};
     me.attack_up = m_bulked;
-    int slot = Fight::pick_move(moves, blocked, me, other);
+    int slot = Fight::pick_move(moves, blocked, me, other, world.ruby);
     if (slot < 0){
         //  No move does anything: the first with PP. None: STRUGGLE.
         for (int i = 0; i < 4 && slot < 0; i++){
@@ -757,6 +764,10 @@ int Battle::foe_item(){
         }else if (item == I_POTION || item == I_SUPER_POTION || item == I_HYPER_POTION){
             const int heals = item == I_POTION ? 20 : item == I_SUPER_POTION ? 50 : 200;
             use = f.hp < f.max_hp() / 4 || f.max_hp() - f.hp > heals;
+        }else if (world.ruby){
+            //  AI_ITEM_X_STAT, AI_ITEM_GUARD_SPECS: those of the trainers in
+            //  the rooms of the PETALBURG GYM, in the first turn.
+            use = f.v.first_turn && !(item == I_GUARD_SPEC && side[1].mist);
         }
         if (use){
             m_items[i] = 0;
@@ -767,6 +778,20 @@ int Battle::foe_item(){
 }
 void Battle::use_item(int item){
     Mon& f = foe();
+    const int raised = item == I_X_ATTACK ? S_ATK : item == I_X_DEFEND ? S_DF : item == I_X_SPEED ? S_SPE
+                     : item == I_X_SPECIAL ? S_SPA : item == I_X_ACCURACY ? S_ACC : -1;
+    if (raised >= 0){
+        change_stage(f, raised, 1, false);
+        return;
+    }
+    if (item == I_DIRE_HIT){
+        f.v.focus_energy = true;
+        return;
+    }
+    if (item == I_GUARD_SPEC){
+        side[1].mist = 5;
+        return;
+    }
     const int heals = item == I_POTION ? 20 : item == I_SUPER_POTION ? 50 : item == I_HYPER_POTION ? 200 : 9999;
     f.hp = std::min(f.max_hp(), f.hp + heals);
     if (item == I_FULL_RESTORE){
@@ -885,6 +910,9 @@ bool Battle::give_status(Mon& d, Status s, Mon* by){
         give_status(*by, s == Status::TOX ? Status::PSN : s, by);
     }
     return true;
+}
+bool Battle::happens(int percent){
+    return rng.randrange(100) < percent + (world.ruby ? 1 : 0);
 }
 bool Battle::confuse(Mon& d){
     if (d.hp <= 0 || d.v.confused || d.ability == A_OWN_TEMPO) return false;
@@ -1246,18 +1274,18 @@ void Battle::hit(Mon& a, Mon& d, const MoveData& move, bool first){
         change_stage(a, S_DF, -1, false);
     }
     const int chance = a.ability == A_SERENE_GRACE ? move.chance * 2 : move.chance;
-    if (e == E_ATTACK_UP_HIT && rng.randrange(100) < chance) change_stage(a, S_ATK, 1, false);
-    if (e == E_DEFENSE_UP_HIT && rng.randrange(100) < chance) change_stage(a, S_DF, 1, false);
-    if (e == E_ALL_STATS_UP_HIT && rng.randrange(100) < chance){
+    if (e == E_ATTACK_UP_HIT && happens(chance)) change_stage(a, S_ATK, 1, false);
+    if (e == E_DEFENSE_UP_HIT && happens(chance)) change_stage(a, S_DF, 1, false);
+    if (e == E_ALL_STATS_UP_HIT && happens(chance)){
         for (int s : {S_ATK, S_DF, S_SPE, S_SPA, S_SPD}) change_stage(a, s, 1, false);
     }
     if (d.hp <= 0) return;
-    if (e == E_TRI_ATTACK && d.ability != A_SHIELD_DUST && rng.randrange(100) < chance){
+    if (e == E_TRI_ATTACK && d.ability != A_SHIELD_DUST && happens(chance)){
         const int r = rng.randrange(3);
         give_status(d, r == 0 ? Status::BRN : r == 1 ? Status::FRZ : Status::PAR, &a);
     }
     const HitEffect* he = hit_effect(e);
-    if (he != nullptr && rng.randrange(100) < (chance ? chance : e == E_FAKE_OUT ? 100 : 0)){
+    if (he != nullptr && happens(chance ? chance : e == E_FAKE_OUT ? 100 : 0)){
         if (he->kind == 'd'){
             change_stage(d, he->stage, he->n, true);
         }else if (d.ability == A_SHIELD_DUST){
