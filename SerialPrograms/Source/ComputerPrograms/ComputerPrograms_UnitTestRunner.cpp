@@ -215,6 +215,7 @@
 #include "NintendoSwitch/Inference/NintendoSwitch_CheckOnlineDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_UpdateNeededDetector.h"
+#include "NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_HomeTileReader.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_SelectedButtonDetector.h"
@@ -454,6 +455,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     NintendoSwitch::add_tests_FailedToConnectDetector(ret);
     NintendoSwitch::add_tests_UpdateNeededDetector(ret);
     NintendoSwitch::add_tests_SystemKeyboardDetector(ret);
+    NintendoSwitch::add_tests_HomeMenuDetector(ret);
     NintendoSwitch::add_tests_HomeTileReader(ret);
     NintendoSwitch::add_tests_LinkTrade(ret);
     NintendoSwitch::add_tests_UpdatePopupDetector(ret);

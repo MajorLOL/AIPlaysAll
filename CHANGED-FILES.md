@@ -2461,3 +2461,9 @@ Pokémon Automation's #2266 and #2275, with tests.
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/time-left.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`
+
+## The type of the Switch is no longer read while the HOME menu closes (2 January 2027)
+
+- M `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.cpp`, `NintendoSwitch_HomeMenuDetector.h` (with their tests), `NintendoSwitch_ConsoleTypeDetector.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `docs/HARDWARE-TESTS.md`
