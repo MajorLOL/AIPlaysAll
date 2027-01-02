@@ -322,25 +322,36 @@ Place find_place_on_run(
     );
 }
 
+namespace{
+//  Every tile of every map of the game was compared with these places (23
+//  December 2026): outside of the Pokemon Centers none is taken for one
+//  of them. (A tile or more beside them is not told: the black around a
+//  room makes a corner of Viridian Forest look like that.) Pictures of a
+//  capture card fit 0.98 and better.
+struct NurseSpot{
+    Nurse nurse;
+    const char* map;
+    int x;
+    int y;
+};
+const NurseSpot NURSE_SPOTS[] = {
+    {Nurse::POKEMON_CENTER, "Viridian City Pokemon Center 1F", 7, 4},
+    {Nurse::INDIGO_PLATEAU, "Indigo Plateau Pokemon Center 1F", 13, 12},
+    {Nurse::ONE_ISLAND, "One Island Pokemon Center 1F", 5, 4},
+};
+}
+
+double nurse_fit(const AutoStoryScroll::Screen& screen){
+    double best = -1;
+    for (const NurseSpot& spot : NURSE_SPOTS){
+        best = std::max(best, find_place(screen, spot.map, spot.x, spot.y, 0).best);
+    }
+    //  She heals there as well, but a loss does not end in front of her.
+    return std::max(best, find_place(screen, "Trainer Tower Lobby", 4, 11, 0).best);
+}
+
 Nurse nurse_after_loss(const AutoStoryScroll::Screen& screen, Place* place){
-    //  Every tile of every map of the game was compared with these places (23
-    //  December 2026): outside of the Pokemon Centers none is taken for one
-    //  of them. (A tile or more beside them is not told: the black around a
-    //  room makes a corner of Viridian Forest look like that.) Pictures of a
-    //  capture card fit 0.98 and better.
-    constexpr double MIN_NURSE_FIT = 0.85;
-    struct Spot{
-        Nurse nurse;
-        const char* map;
-        int x;
-        int y;
-    };
-    static const Spot SPOTS[] = {
-        {Nurse::POKEMON_CENTER, "Viridian City Pokemon Center 1F", 7, 4},
-        {Nurse::INDIGO_PLATEAU, "Indigo Plateau Pokemon Center 1F", 13, 12},
-        {Nurse::ONE_ISLAND, "One Island Pokemon Center 1F", 5, 4},
-    };
-    for (const Spot& spot : SPOTS){
+    for (const NurseSpot& spot : NURSE_SPOTS){
         const Place found = find_place(screen, spot.map, spot.x, spot.y);
         if (found.clear && found.x == 0 && found.y == 0 && found.best >= MIN_NURSE_FIT){
             if (place != nullptr){

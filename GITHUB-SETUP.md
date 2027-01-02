@@ -109,7 +109,7 @@ All of it public; none of it needs a secret. The full list of libraries, with ve
 | ccache | Its release | Its version. |
 | The compiler's cache | The repository's Actions cache (`aiplaysall-windows-2025`, 5 GB) | Written by pushes, read by pull requests. |
 
-The first build in a new repository has an empty cache and takes about 35 minutes to compile; after that, about 2. With the tests, a run takes 20 to 25 minutes. The Actions cache of a repository is 10 GB in total and old entries are removed by GitHub after 7 days without use: a pause of more than a week means a slow build again.
+The first build in a new repository has an empty cache and takes about 35 minutes to compile; after that, 2 to 15. With the tests, a run takes about an hour. The Actions cache of a repository is 10 GB in total and old entries are removed by GitHub after 7 days without use: a pause of more than a week means a slow build again.
 
 ## 8. The first run, as a list
 
@@ -118,7 +118,7 @@ The first build in a new repository has an empty cache and takes about 35 minute
 3. Releases: a pre-release such as "AIPlaysAll - V 0.3.1.1" (the version of `VERSION.txt`, its first day, its first build) with the zip.
 4. Set the branch rule of section 3 now that the check `build` exists.
 5. Download the zip, compare its SHA-256 with the text of the release, unzip, run `AIPlaysAll.exe`.
-6. Open the **AI Assistant** (the button along the top of the window), enter the key on its first page and the token under its **Settings** (section 4), and ask a question about a program.
+6. Open the **AI Assistant** (type a question in "Say what you want" at the left of the window, or Ctrl+K, and choose "Let an AI do it"), enter the key on its first page and the token under its **Settings** (section 4), and ask a question about a program.
 
 ## 9. Keeping up with Pokémon Automation
 

@@ -9,15 +9,15 @@ Every step of a run, with the log lines and the pictures it saves: [the steps](G
 ## What you need
 
 - An Android phone with Pokémon GO, plugged into this computer by a USB cable that carries data, with USB debugging on.
-- The setup for it: choose **Android phone** as the console in the setup (Settings, *Open the setup*) and allow USB debugging on the phone; AIPlaysAll downloads adb the first time.
-- Tesseract OCR on this computer, to read the text on the screens. **About**, *Run the self-test* checks it.
+- The setup for it: choose **Android phone** as the console in the setup (it opens at the first start; later: **Devices**, **New console**) and allow USB debugging on the phone; AIPlaysAll downloads adb the first time.
+- Tesseract OCR on this computer, to read the text on the screens. **Settings**, **About AIPlaysAll**, *Run the self-test* checks it.
 
 ## Starting it
 
-1. On the Pokémon GO tile, open **Auto play**.
+1. Under **Games**, open Pokémon GO and choose **Auto play**.
 2. Set the options (below). They are kept for next time.
 3. Put Pokémon GO on the map, or let the program start it.
-4. Press **Start**. The phone is shown live under the options: a click on it is a tap, a drag a swipe, so you can help it by hand.
+4. Press **Start**. The phone is shown live in the big picture: a click on it is a tap, a drag a swipe, so you can help it by hand.
 
 Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fight that is going on is not finished.
 

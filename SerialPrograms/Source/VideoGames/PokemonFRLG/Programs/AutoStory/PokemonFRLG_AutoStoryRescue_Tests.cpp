@@ -405,6 +405,42 @@ std::vector<std::string> test_places_on_runs(size_t& runs){
     if (around.clear || !on_run.clear || on_run.x != 0 || on_run.y != 9){
         failed.push_back("the Indigo Plateau: around the tile " + around.summary() + ", on the run " + on_run.summary());
     }
+
+    //  In front of a nurse or not (story_heal()): the three kinds of Pokemon
+    //  Center, the house where a story once took someone else for her, and
+    //  the places of the game that look most like one.
+    struct Spot{
+        const char* map;
+        int x;
+        int y;
+        bool nurse;
+    };
+    for (const Spot& spot : {
+        Spot{"Fuchsia City Pokemon Center 1F", 7, 4, true},
+        Spot{"Indigo Plateau Pokemon Center 1F", 13, 12, true},
+        Spot{"One Island Pokemon Center 1F", 5, 4, true},
+        Spot{"Fuchsia City Pokemon Center 1F", 7, 5, false},
+        Spot{"Fuchsia City House 1", 3, 2, false},
+        Spot{"Fuchsia City Pokemon Center 2F", 7, 4, false},
+        Spot{"SS Anne 1F Corridor", 13, 15, false},
+        Spot{"Trainer Tower Lobby", 4, 11, true},
+        Spot{"Trainer Tower Lobby", 9, 11, false},
+    }){
+        stands.map = spot.map;
+        stands.x = spot.x;
+        stands.y = spot.y;
+        if (!screen_from(screen, stands)){
+            failed.push_back("no map of " + std::string(spot.map));
+            continue;
+        }
+        const double fit = AutoStoryPlace::nurse_fit(screen);
+        if ((fit >= AutoStoryPlace::MIN_NURSE_FIT) != spot.nurse){
+            failed.push_back(
+                std::string(spot.map) + (spot.nurse ? ": not taken for a nurse's" : ": taken for a nurse's") +
+                " spot, fit " + std::to_string(fit)
+            );
+        }
+    }
     return failed;
 }
 

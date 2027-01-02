@@ -107,6 +107,13 @@ enum class Nurse{
 //  told: they look like places where battles are fought.
 Nurse nurse_after_loss(const AutoStoryScroll::Screen& screen, Place* place = nullptr);
 
+//  How well the picture fits the spot in front of a nurse, the best of the
+//  three above and the Trainer Tower's, on that very tile (1: exactly). Those
+//  fit 0.97 and better, every other place of the game less than 0.80 (but for
+//  0.845 on one tile of Diglett's Cave, and nobody is in there).
+double nurse_fit(const AutoStoryScroll::Screen& screen);
+constexpr double MIN_NURSE_FIT = 0.85;
+
 //  That place in words: "the Pokemon Center of the Indigo Plateau".
 const char* nurse_name(Nurse nurse);
 

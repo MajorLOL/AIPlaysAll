@@ -138,7 +138,7 @@ Every connection gets the raw H.264 (Annex B, 854x480) of the GamePad's screen, 
 
 ## Encryption (TLS, bridge 3)
 
-Every port has an encrypted twin 10 higher (51210, 51211, 51212; `--tls-offset`, 0 = off). At its first start the bridge makes a key and a certificate itself, next to the token (`~/.aiplaysall-agent/tls-key.pem` and `tls-cert.pem`, with `openssl`; the phone's agent uses the same files when it runs on the same Pi). AIPlaysAll pins that certificate with `GET /v1/pin?nonce=<hex>` as the first line on a plain port: the answer has the SHA-256 of the certificate and an HMAC of it with the token, so only the real bridge can give it. After that the commands, the token and the pictures only go encrypted. Without a token there is no TLS: with `--bind 0.0.0.0 --no-token` everything goes over the network unencrypted.
+Every port has an encrypted twin 10 higher (51210, 51211, 51212; `--tls-offset`, 0 = off). At its first start the bridge makes a key and a certificate itself, next to the token (`~/.aiplaysall-agent/tls-key.pem` and `tls-cert.pem`, with `openssl`). AIPlaysAll pins that certificate with `GET /v1/pin?nonce=<hex>` as the first line on a plain port: the answer has the SHA-256 of the certificate and an HMAC of it with the token, so only the real bridge can give it. After that the commands, the token and the pictures only go encrypted. Without a token there is no TLS: with `--bind 0.0.0.0 --no-token` everything goes over the network unencrypted.
 
 ## Pictures for AIPlaysAll (port 51202)
 
@@ -154,7 +154,7 @@ curl -s http://localhost:51202/v1/video --output - | head -c 200000 > pictures.b
 
 ## In AIPlaysAll
 
-Pick **Nintendo Wii U** as the console in the setup: it asks for the address of the Raspberry Pi and tests the connection (the same address is in the settings, as **Wii U, address of the Raspberry Pi**). The list **Nintendo Wii U** has two programs:
+Pick **Nintendo Wii U** as the console in the setup: it asks for the address of the Raspberry Pi and tests the connection (to change it later: **Settings**, **All settings**, *Open the setup*). The list **Nintendo Wii U** has two programs:
 
 - **Connect the GamePad**: pairs with the four symbols (only the first time), connects, saves a picture of the GamePad's screen and, if you like, presses HOME once.
 - **AI Plays**: an AI plays with the buttons, the sticks and the touchscreen of the GamePad, and sees the GamePad's screen.

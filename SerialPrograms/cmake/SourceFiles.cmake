@@ -2552,7 +2552,6 @@ file(GLOB LIBRARY_SOURCES
     Source/Pokemon/AutoStory/Pokemon_AutoStoryResources.h
     Source/Pokemon/AutoStory/Pokemon_AutoStoryResources_Tests.cpp
     Source/Pokemon/AutoStory/Pokemon_AutoStoryResources_Tests.h
-    Source/Pokemon/AutoStory/Pokemon_AutoStoryStats.h
     Source/Pokemon/AutoStory/Pokemon_CenterVisit.cpp
     Source/Pokemon/AutoStory/Pokemon_CenterVisit.h
     Source/Pokemon/AutoStory/Pokemon_CenterVisit_Tests.cpp
