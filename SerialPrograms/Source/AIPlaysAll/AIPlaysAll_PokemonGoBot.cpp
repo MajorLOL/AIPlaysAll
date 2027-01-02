@@ -642,49 +642,127 @@ void PhoneBot::reset_for_game(){
 }
 
 void PhoneBot::close_game_completely(){
-    //  gamebot.close_game_completely(): after a catch since the last look, first the shinies of the last day.
-    if (m_shiny_report && m_caught > 0 && m_caught != m_shiny_checked){
-        m_shiny_checked = m_caught;
+    //  gamebot.close_game_completely(): after a catch since the last look, first the shinies, the 100% Pokémon ... of the last day.
+    if (m_find_report && !m_find_kinds.empty() && m_caught > 0 && m_caught != m_finds_checked){
+        m_finds_checked = m_caught;
         try{
-            shiny_check();
+            check_finds();
         }catch (const Flow::Interrupted&){
             throw;
         }catch (const std::runtime_error& e){          //  (the look is extra: the game is closed all the same)
-            log(QString("shinies: the look at the storage failed (%1)").arg(QString::fromStdString(e.what())));
+            log(QString("finds: the look at the storage failed (%1)").arg(QString::fromStdString(e.what())));
         }
     }
     Bag::close_game_completely(*this);
 }
 
-std::vector<std::pair<QString, int>> PhoneBot::shiny_check(){
-    const Teams::StorageLook res = counted(Parts::SHINIES, PartCounts::Kind::NORMAL,
-        [&]{ return Teams::storage_look(*this, QString::fromUtf8(Nav::SHINY_SEARCH)); },
+namespace{
+
+struct FindKind{
+    const char* search;                                 //  the word in the search of the storage
+    const char* name;                                   //  in the log
+    const char* file;                                   //  of the picture; and gamebot_<file>.json: the ones that were told
+};
+const FindKind& find_kind(PhoneBot::Find find){
+    static const FindKind SHINY{"shiny", "shinies", "shinies"};
+    static const FindKind PERFECT{"4*", "100% Pokémon", "perfect"};
+    static const FindKind XXL{"xxl", "XXL Pokémon", "xxl"};
+    static const FindKind XXS{"xxs", "XXS Pokémon", "xxs"};
+    switch (find){
+    case PhoneBot::Find::PERFECT:
+        return PERFECT;
+    case PhoneBot::Find::XXL:
+        return XXL;
+    case PhoneBot::Find::XXS:
+        return XXS;
+    case PhoneBot::Find::SHINY:
+        break;
+    }
+    return SHINY;
+}
+
+}
+
+QString PhoneBot::find_search(const std::vector<Find>& kinds){
+    QStringList words;
+    for (Find find : kinds){
+        words << find_kind(find).search;
+    }
+    return words.join(',') + "&age0";
+}
+
+std::optional<Teams::StorageLook> PhoneBot::search_finds(const std::vector<Find>& kinds){
+    Teams::StorageLook res = counted(Parts::FINDS, PartCounts::Kind::NORMAL,
+        [&]{ return Teams::storage_look(*this, find_search(kinds)); },
         [](const Teams::StorageLook& look, const QStringList&){
             return look.ok && !look.shot.empty() ? Parts::Result{PartCounts::Outcome::WORKED, ""}
                 : Parts::Result{PartCounts::Outcome::FAILED, look.why.isEmpty() ? "the storage was not searched" : look.why.toStdString()};
         }
     );
     if (!res.ok || res.shot.empty()){
-        log("shinies: the storage was not searched (" + (res.why.isEmpty() ? QString("unknown") : res.why) + ")");
-        return {};
+        log("finds: the storage was not searched (" + (res.why.isEmpty() ? QString("unknown") : res.why) + ")");
+        return std::nullopt;
     }
-    const std::vector<std::pair<QString, int>> found = Nav::storage_tiles(res.lines, res.shot.cols, res.shot.rows);
-    QJsonObject memory = read_json("gamebot_shinies.json");
-    QJsonObject seen = memory.value(package()).toObject();
+    return res;
+}
+
+std::vector<std::pair<QString, int>> PhoneBot::new_finds(const std::vector<std::pair<QString, int>>& found, const QString& memory, bool keep){
+    QJsonObject apps = read_json(memory);
+    QJsonObject seen = apps.value(package()).toObject();
     const std::vector<std::pair<QString, int>> fresh = Teams::new_shinies(found, seen, wall());
-    memory[package()] = seen;
-    write_json("gamebot_shinies.json", memory);
+    if (keep){
+        apps[package()] = seen;
+        write_json(memory, apps);
+    }
+    return fresh;
+}
+
+void PhoneBot::check_finds(){
+    if (m_find_kinds.size() == 1){
+        tell_new(m_find_kinds.front());
+        return;
+    }
+    //  A look takes half a minute, and nearly always there is nothing new: so first one look for all of them.
+    const QString memory = "gamebot_finds.json";
+    const std::optional<Teams::StorageLook> res = search_finds(m_find_kinds);
+    if (!res.has_value()){
+        return;
+    }
+    const std::vector<std::pair<QString, int>> found = Nav::storage_tiles(res->lines, res->shot.cols, res->shot.rows);
+    const size_t fresh = new_finds(found, memory, false).size();
+    log(QString("finds: %1 special ones in the last day, %2 new").arg(found.size()).arg(fresh));
+    if (fresh == 0){
+        return;
+    }
+    //  (One Pokémon can be more than one of them.  What could not be looked at now is looked at after the next catch.)
+    bool all = true;
+    for (Find find : m_find_kinds){
+        all &= tell_new(find);
+    }
+    if (all){
+        new_finds(found, memory, true);
+    }
+}
+
+bool PhoneBot::tell_new(Find find){
+    const std::optional<Teams::StorageLook> res = search_finds({find});
+    if (!res.has_value()){
+        return false;
+    }
+    const FindKind& kind = find_kind(find);
+    const std::vector<std::pair<QString, int>> found = Nav::storage_tiles(res->lines, res->shot.cols, res->shot.rows);
+    const std::vector<std::pair<QString, int>> fresh = new_finds(found, QString("gamebot_") + kind.file + ".json", true);
     QStringList told;
     for (const std::pair<QString, int>& f : fresh){
         told << (f.first.isEmpty() ? QString("(name not read)") : f.first) + " CP " + QString::number(f.second);
     }
-    log(QString("shinies: %1 in the last day, %2 new").arg(found.size()).arg(fresh.size()) + (fresh.empty() ? QString() : ": " + told.join(", ")));
-    if (!fresh.empty() && m_shiny_report){
-        const QString name = "shiny-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".png";
-        m_phone.save_picture(name, res.shot);
-        m_shiny_report(package(), fresh, (int)found.size(), m_folder.isEmpty() ? QString() : m_folder + "/pictures/" + name);
+    log(QString::fromUtf8(kind.name) + QString(": %1 in the last day, %2 new").arg(found.size()).arg(fresh.size()) + (fresh.empty() ? QString() : ": " + told.join(", ")));
+    if (!fresh.empty() && m_find_report){
+        const QString name = QString(kind.file) + "-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".png";
+        m_phone.save_picture(name, res->shot);
+        m_find_report(find, package(), fresh, (int)found.size(), m_folder.isEmpty() ? QString() : m_folder + "/pictures/" + name);
     }
-    return fresh;
+    return true;
 }
 
 bool PhoneBot::reward_waits(){
