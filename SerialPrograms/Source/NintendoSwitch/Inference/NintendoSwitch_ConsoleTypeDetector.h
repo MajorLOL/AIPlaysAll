@@ -27,6 +27,8 @@ public:
     void make_overlays(VideoOverlaySet& items) const;
     ConsoleType detect_only(const ImageViewRGB32& screen);
     void commit_to_cache();
+    //  AIPlaysAll: forget what detect_only() read, so that commit_to_cache() keeps nothing.
+    void forget(){ m_last = ConsoleType::Unknown; }
 
 private:
     ConsoleHandle& m_console;
