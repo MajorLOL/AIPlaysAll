@@ -2186,7 +2186,8 @@ bool walk_run(
         }
         return tiles;
     };
-    auto look_at_place = [&](){
+    //  "reach": how many tiles around the run are looked at.
+    auto look_at_place = [&](int reach = AutoStoryPlace::DEFAULT_REACH){
         //  (On the water too since 30 December 2026: with a shore or a rock in
         //  view the map tells there as well. Surfing around Route 21 in the
         //  real game: 815 of 825 looks clear, none of them wrong. Open water
@@ -2207,14 +2208,14 @@ bool walk_run(
         if (!story_take_picture(rt, now)){
             return Looked::UNCLEAR;
         }
-        //  Anywhere on this run and up to 4 tiles around it, not only near the
+        //  Anywhere on this run and up to "reach" tiles around it, not only near the
         //  expected tile: when the computer missed a part of the run, the
         //  count is off by all of that. (Indigo Plateau, 27 December 2026: the
         //  player stood at the end of a run of 9 that was counted as 0. Up to
         //  4 tiles from its start nothing fitted better than 0.191; on that
         //  tile the map fits exactly.)
         const AutoStoryPlace::Place place = AutoStoryPlace::find_place_on_run(
-            now, rt.run_end_map, x, y, dx, dy, (int)count - remaining, remaining
+            now, rt.run_end_map, x, y, dx, dy, (int)count - remaining, remaining, reach
         );
         rt.console.log(
             "Place on the map: expected " + rt.run_end_map + " (" + std::to_string(x) + ", " + std::to_string(y) +
@@ -2867,7 +2868,13 @@ bool walk_run(
                 //  Before any guess: does the player stand where the route
                 //  expects? (Mt. Moon, 5 December 2026: a tile beside the
                 //  ladder, and "The player does not move".)
-                const Looked looked = look_at_place();
+                Looked looked = look_at_place();
+                if (looked == Looked::UNCLEAR && not_moving > 2){
+                    //  Not near there, and still not moving: further away.
+                    //  (Route 12, 2 January 2027: 5 tiles below the run, one
+                    //  more than were looked at.)
+                    looked = look_at_place(2 * AutoStoryPlace::DEFAULT_REACH);
+                }
                 if (looked == Looked::CORRECTED){
                     off = 0;
                     place_right = false;

@@ -82,7 +82,8 @@ Place find_place(
 //  The same for a player who may be anywhere on a straight run of the route:
 //  from "back" tiles before (x, y) to "ahead" tiles after it, going
 //  (dir_x, dir_y), one of (1,0) (-1,0) (0,1) (0,-1). The tiles within "reach"
-//  of that line are looked at too.
+//  of that line are looked at too. The name of a map the run went onto may
+//  still be on the screen.
 Place find_place_on_run(
     const AutoStoryScroll::Screen& screen,
     const std::string& map, int x, int y,
