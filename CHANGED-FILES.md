@@ -2376,3 +2376,12 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/CommonFramework/Main.cpp`, `GlobalSettingsPanel.h`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`
+
+## How long a program still takes (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TimeLeft.cpp`, `AIPlaysAll_TimeLeft.h`
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::TimeLeft::run_started()` and `run_ended()`)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_RunStats.cpp`, `AIPlaysAll_RunStats.h`, `AIPlaysAll_StoryProgress.cpp`, `AIPlaysAll_HuntPace.cpp`, `AIPlaysAll_PokemonGoDaily.cpp`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/time-left.json`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`

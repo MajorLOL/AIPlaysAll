@@ -171,6 +171,7 @@
 #include "AIPlaysAll_SwitchPiSetup.h"
 #include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_TimeLeft.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_Update.h"
@@ -12002,6 +12003,9 @@ protected:
         }else if (m_run != RunState::NONE){
             //  What the main window says of it ("Running Spin PokeStops 2:18").
             line = m_canvas->app_state_text().isEmpty() ? T("Running") : m_canvas->app_state_text();
+            if (m_run == RunState::RUNNING){
+                line += QString::fromUtf8(" \xc2\xb7 ") + TimeLeft::line(TimeLeft::now(), QDateTime::currentMSecsSinceEpoch());
+            }
         }
         draw_text_cy(painter, QFontMetricsF(hint).elidedText(line, Qt::ElideRight, room), x, 982, hint,
             idle_run ? white(0.6 * a) : with_alpha(ORANGE, 0.95 * a));
@@ -21221,10 +21225,16 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     }
     checker.check(frlg >= 0, "FireRed and LeafGreen is one of the games");
     if (frlg >= 0){
+        TimeLeft::Estimate left;
+        left.kind = TimeLeft::Kind::ENDS;
+        left.low_ms = left.high_ms = 45 * 60000;
+        left.runs = 5;
+        TimeLeft::show_sample(left);
         canvas.pick_program(frlg, "Auto Story");
         canvas.wait(1.5);
         checker.check(canvas.page_name() == "programs", "a game has its page, not " + canvas.page_name());
         shot(canvas, "-05-game");
+        checker.check(words.contains(TimeLeft::usual_line(left)), name + ": the page says how long the program takes: " + TimeLeft::usual_line(left));
         canvas.click("start");
         canvas.wait(1.0);
         checker.check(started == 1 && opened == "Auto Story", "Start starts the program that is picked (" + opened + ")");
@@ -21234,6 +21244,18 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         log.add(1, "[Program]: The way north is blocked: it takes the way around.", 40000);
         log.add(0, "[Program]: Current Stats: Loops: 41 - Errors: 1", 20000);
         log.add(0, "[Program]: Battle won against Lass Ali.", 5000);
+        canvas.wait(1.2);
+        shot(canvas, "-06-stage-time-left");
+        checker.check(words.contains("~" + TimeLeft::about(left.low_ms)), name + ": while it plays, the page says how long it still takes");
+        left = TimeLeft::Estimate();
+        TimeLeft::show_sample(left);
+        canvas.wait(0.6);
+        shot(canvas, "-06-stage-time-unknown");
+        checker.check(QString(words.join(" ")).remove(' ').contains(TimeLeft::line(left, 0).remove(' ')), name + ": or why it does not know that yet: " + words.join(", ").left(600));
+        left.kind = TimeLeft::Kind::STORY;
+        left.part_ms = 25 * 60000;
+        left.low_ms = left.high_ms = (qint64)31 * 3600000;
+        TimeLeft::show_sample(left);
         story_progress_start("Pokemon FireRed: Auto Story", {
             "Boulder Badge", "Cascade Badge", "Thunder Badge", "Rainbow Badge", "Soul Badge", "Marsh Badge", "Volcano Badge", "Earth Badge"
         });
@@ -21290,6 +21312,7 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         checker.check(words.contains(T("Next: %1").arg("Quaking Earth Titan")), name + ": of 18 badges the next one is named: " + words.join(", ").left(300));
         canvas.set_state(false, QString());
         story_progress_end();
+        TimeLeft::show_sample(std::nullopt);
         canvas.wait(0.6);
     }
     //  An AI plays: what it thinks and presses, and the field to tell it something.
