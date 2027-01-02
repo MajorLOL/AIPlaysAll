@@ -173,8 +173,18 @@ bool hint_bar(const ImageViewRGB32& frame){
     auto bright = [](const Shade& p){
         return p.least() >= 222;
     };
-    return share(frame, {0.020, 0.965, 0.560, 0.029}, bright) >= 0.70
-        && share(frame, {0.020, 0.920, 0.560, 0.020}, bright) < 0.45;
+    if (share(frame, {0.020, 0.965, 0.560, 0.029}, bright) < 0.70
+        || share(frame, {0.020, 0.920, 0.560, 0.020}, bright) >= 0.45
+    ){
+        return false;
+    }
+    //  The wall along the water of Vermilion City has a white strip at its foot,
+    //  which is not as high: the bar goes on to the bottom of the picture.
+    return share(frame, {0.020, 0.968, 0.560, 0.006}, bright) >= 0.80
+        && share(frame, {0.020, 0.988, 0.560, 0.008}, bright) >= 0.60
+        && share(frame, {0.020, 0.965, 0.560, 0.029}, [](const Shade& p){
+            return p.least() >= 235;
+        }) >= 0.15;
 }
 
 //  The bar of a battle, from the left edge.
@@ -251,8 +261,10 @@ bool targets(const ImageViewRGB32& frame){
             }
         }
     }
-    //  Not a red carpet: nothing of it above them.
-    return share(frame, {0.790, 0.690, 0.190, 0.025}, orange) < 0.30;
+    //  Not a red carpet: nothing of it above them. And not a strip of bricks:
+    //  nothing between them.
+    return share(frame, {0.790, 0.690, 0.190, 0.025}, orange) < 0.30
+        && share(frame, {0.8760, 0.765, 0.010, 0.060}, orange) < 0.50;
 }
 std::optional<size_t> target_cursor(const ImageViewRGB32& frame){
     std::optional<size_t> ret;
