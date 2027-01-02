@@ -2399,6 +2399,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_3DSChiruno.h
     Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp
     Source/AIPlaysAll/AIPlaysAll_3DSLink.h
+    Source/AIPlaysAll/AIPlaysAll_3DSLive.cpp
+    Source/AIPlaysAll/AIPlaysAll_3DSLive.h
     Source/AIPlaysAll/AIPlaysAll_3DSMemory.cpp
     Source/AIPlaysAll/AIPlaysAll_3DSMemory.h
     Source/AIPlaysAll/AIPlaysAll_3DSPokemon.cpp

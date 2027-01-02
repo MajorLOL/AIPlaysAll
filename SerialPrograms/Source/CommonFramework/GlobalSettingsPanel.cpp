@@ -151,6 +151,12 @@ GlobalSettings::GlobalSettings()
         LockMode::UNLOCK_WHILE_RUNNING,
         "", "192.168.1.70"
     )
+    , N3DS_LIVE_PICTURE(
+        "<b>Nintendo 3DS, always show its picture:</b><br>"
+        "On the page of its games, also when no program plays.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
     , SYSBOT_HOST(
         false,
         "<b>Modded Switch, address of sys-botbase:</b><br>"
@@ -454,6 +460,7 @@ GlobalSettings::GlobalSettings()
     PA_ADD_OPTION(WIIU_HOST);
     PA_ADD_OPTION(VITA_HOST);
     PA_ADD_OPTION(N3DS_HOST);
+    PA_ADD_OPTION(N3DS_LIVE_PICTURE);
     PA_ADD_OPTION(SYSBOT_HOST);
     PA_ADD_OPTION(OPEN_SETUP_BUTTON);
     PA_ADD_OPTION(ASK_LANGUAGE);
@@ -555,6 +562,7 @@ GlobalSettings::GlobalSettings()
     WIIU_HOST.set_visibility(ConfigOptionState::HIDDEN);
     VITA_HOST.set_visibility(ConfigOptionState::HIDDEN);
     N3DS_HOST.set_visibility(ConfigOptionState::HIDDEN);
+    N3DS_LIVE_PICTURE.set_visibility(ConfigOptionState::HIDDEN);
     SYSBOT_HOST.set_visibility(ConfigOptionState::HIDDEN);
 
     GlobalSettings::on_config_value_changed(this);

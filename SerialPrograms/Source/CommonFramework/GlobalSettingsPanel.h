@@ -157,6 +157,9 @@ public:
     //  A Nintendo 3DS with Luma3DS (InputRedirection) and NTR-HR (the console
     //  "3ds"): its address (see AIPlaysAll/AIPlaysAll_3DS.h).
     StringOption N3DS_HOST;
+    //  Its picture on the page of its games, also when no program asks for it (see
+    //  AIPlaysAll/AIPlaysAll_3DSLive.h). The button on that page sets it.
+    BooleanCheckBoxOption N3DS_LIVE_PICTURE;
     //  A Nintendo Switch with custom firmware and sys-botbase 3: its address as
     //  "IP:port" (the port 6000 when there is none), as Pokemon Automation's
     //  "TCP: sys-botbase" takes it (see AIPlaysAll/AIPlaysAll_NetConsoles.h).

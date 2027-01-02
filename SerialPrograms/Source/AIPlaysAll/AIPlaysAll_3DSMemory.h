@@ -11,11 +11,11 @@
  *  The protocol is that of the GDB manual ("Remote Serial Protocol"). Nothing else
  *  is needed for it: no NTR, no capture card, and it works on every 3DS and 2DS.
  *
- *  Not known yet is whether Luma3DS reads while the game runs. That is tried first;
- *  if it does not, the game is held for each reading, and the time that takes is left
- *  out of the clock.
+ *  Reading while the game runs is tried first (an older 2DS with Luma3DS 13.5 did it, 2
+ *  January 2027); if it does not go, the game is held for each reading, and the time
+ *  that takes is left out of the clock.
  *
- *  Experimental: not tried on a 3DS yet.
+ *  Experimental: tried on one 2DS.
  *
  */
 
@@ -56,6 +56,9 @@ QByteArray debugger_packet(const QByteArray& text);
 bool take_debugger_packet(QByteArray& received, QByteArray& text);
 //  The processes in the answer of Luma3DS (XML).
 std::vector<Process> processes_of(const QByteArray& xml);
+//  Why no port of the debugger let the program in. "anybody": something at that address
+//  said at least no. Else nothing there answers at all, which asks for something else.
+std::string no_way_in_text(const std::string& host, const std::string& reasons, bool anybody);
 
 
 class Debugger{
@@ -127,6 +130,13 @@ private:
     double m_held_since = 0;
     double m_asked_to_hold = 0;
 };
+
+
+//  Whether the debugger is turned on at "host", with one connection that is over at
+//  once. False as well while a Debugger of this program is connecting there.
+bool debugger_is_on(const QString& host, int msec, int first_port = DEBUGGER_PORT);
+//  How long ago a Debugger of this program read the memory of a game (-1: never).
+int64_t since_memory_read_ms();
 
 
 void add_tests_ThreeDSMemory(UnitTestDatabase& database);
