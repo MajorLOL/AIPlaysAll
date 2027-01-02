@@ -51,7 +51,7 @@ const std::vector<TrainingGoal>& training_goals(){
         {23, 17, 19, 17},       //  Cortondo's gym.
         {30, 27, 30, 25},       //  Bombirdier.
         {32, 30, 36, 31},       //  Team Star (Dark).
-        {35, 38, 38, 38},       //  Kofu's trainer, and the last evolution.
+        {37, 38, 38, 38},       //  Kofu's trainer, and the last evolution.
         {39, 48, 50, 48},       //  Great Tusk or Iron Treads, up to Levincia.
         {54, 48, 54, 50},       //  Orthworm, Team Star (Poison), Larry.
         {64, 64, 62, 62},       //  Dondozo.
@@ -120,6 +120,7 @@ StoryTeamKeeper::StoryTeamKeeper(
     , m_extra_levels(extra_levels)
     , m_catch_as_speedrunners(catch_as_speedrunners)
     , m_catcher(env, context, stats, notif_status_update, stats.m_team.language)
+    , m_trips(env, context, stats)
 {}
 
 void StoryTeamKeeper::prepare(size_t checkpoint){
@@ -144,6 +145,11 @@ void StoryTeamKeeper::prepare(size_t checkpoint){
             if (m_catcher.is_on_trip()){
                 //  The story does not need it, so this is no reason to stop. It gives up after two trips.
                 m_catcher.failed();
+                tries--;
+            }
+            if (m_trips.is_on_the_way()){
+                //  The same. It gives up after some tries.
+                m_trips.failed();
                 tries--;
             }
             if (m_setting_moves){
@@ -218,6 +224,8 @@ bool StoryTeamKeeper::train(size_t checkpoint, std::optional<int>& level){
     }
 
     const bool level_was_read = level.has_value();
+    const std::optional<MapPlace> story = level ? start_of_trips(checkpoint, goal) : std::nullopt;
+
     StoryTrainingSettings settings;
     settings.language = m_stats.m_team.language;
     settings.notif_status_update = &m_notif_status_update;
@@ -226,17 +234,57 @@ bool StoryTeamKeeper::train(size_t checkpoint, std::optional<int>& level){
     //  1,300 to 1,700.
     settings.no_level_limit = std::chrono::minutes(60);
     settings.time_limit = std::chrono::hours(48);
-    train_lead_to_level(
-        m_env, m_context, m_stats, goal,
-        [&]{ return lead_level(m_env.program_info(), m_env.console, m_context); },
-        *place, settings
-    );
-    level = lead_level(m_env.program_info(), m_env.console, m_context);
-    if (!level){
-        level = goal;
+
+    //  Somewhere else it goes back sooner: where the story is, it can train too.
+    StoryTrainingSettings settings_elsewhere = settings;
+    settings_elsewhere.can_go_elsewhere = true;
+    settings_elsewhere.no_level_limit = std::chrono::minutes(20);
+    settings_elsewhere.least_wins_per_hour = 25;
+    settings_elsewhere.reset_limit = 3;
+    settings_elsewhere.save_every = std::chrono::minutes(30);   //  Two flights each time.
+
+    while (!level || *level < goal){
+        //  Up to where another place gets better.
+        const TrainingTrip* trip = story ? m_trips.best(checkpoint, *level) : nullptr;
+        const int next = story ? m_trips.next_level(checkpoint, *level) : 0;
+        const int until = next == 0 ? goal : std::min(next, goal);
+
+        StoryTrainingPlace where = *place;
+        if (trip != nullptr){
+            m_trips.open(*trip, *story);
+            where = trip->place;
+            where.story_pokecenter = story;
+            m_env.log("Training at " + where.name + " up to level " + std::to_string(until) + ".", COLOR_BLUE);
+        }
+        const bool reached = train_lead_to_level(
+            m_env, m_context, m_stats, until,
+            [&]{ return lead_level(m_env.program_info(), m_env.console, m_context); },
+            where, trip != nullptr ? settings_elsewhere : settings
+        );
+        const std::optional<int> now = lead_level(m_env.program_info(), m_env.console, m_context);
+        if (reached){
+            level = std::max(now.value_or(until), until);
+        }else{
+            m_trips.give_up(*trip);
+            level = std::max(now.value_or(0), *level);
+        }
     }
     //  If the level was not read before, it can have been enough already: then nothing was healed.
     return level_was_read;
+}
+
+std::optional<MapPlace> StoryTeamKeeper::start_of_trips(size_t checkpoint, int level){
+    if (m_trips.best(checkpoint, level) == nullptr){
+        return std::nullopt;
+    }
+    for (size_t tries = 0; tries < 3; tries++){
+        const std::optional<MapPlace> here = locate_player(m_env.program_info(), m_env.console, m_context, {});
+        if (here){
+            return closest_pokecenter(*here);
+        }
+    }
+    m_env.log("The map does not show at which Pokemon Center this is. Training here only.", COLOR_ORANGE);
+    return std::nullopt;
 }
 
 void StoryTeamKeeper::set_moves(std::optional<int> level, bool remember_moves){

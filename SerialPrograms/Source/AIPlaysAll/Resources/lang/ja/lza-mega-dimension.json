@@ -1,0 +1,5 @@
+{
+ "Play the story of the expansion Mega Dimension from where it is: make donuts, go into the distortions, collect the points of each survey, and battle and catch what the missions ask for. Start it on the overworld with the main story done, a strong party, and berries and Poke Balls in the bag. Where it cannot go on it stops and says what to do there: do that part yourself and start it again.": "追加コンテンツ「M次元ラッシュ」のストーリーを、今いるところからプレイします。ドーナツを作ってゆがみに入り、調査ごとのポイントを集め、ミッションに必要なバトルや捕獲をします。本編のストーリーをクリアしたあとに、強い手持ちと、バッグにきのみとモンスターボールを用意して、フィールドで開始してください。先に進めないところでは止まり、そこで何をすればよいかを表示します。その部分は自分でプレイして、もう一度開始してください。",
+ "<b>Game Language:</b><br>For the names of the places to fly to and of the berries.": "<b>ゲームの言語：</b><br>きのみの名前と、空を飛んで移動する場所の名前に使います。",
+ "<b>Mission:</b><br>Where the story is, as the mission list of the game shows it. The program moves this on as it plays.": "<b>ミッション：</b><br>ストーリーが今どこまで進んでいるかです。ゲームのミッション一覧に表示されます。プレイが進むと、プログラムがこの設定も進めます。"
+}

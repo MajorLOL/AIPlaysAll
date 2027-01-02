@@ -16,11 +16,13 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+#include <QDateTime>
 #include <QJsonDocument>
 #include <QJsonParseError>
 #include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoDaily.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
+#include "AIPlaysAll_TimeLeft.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -332,12 +334,24 @@ double app_budget(Host& host, const QString& package, const QJsonObject& daily, 
     return ((0.0 > rest) ? 0.0 : rest) / shares;
 }
 
+//  How long the run still takes at most, for the page of the program (AIPlaysAll_TimeLeft.h): its run time, or until the end of the event.
+void tell_time_left(Host& host, const QJsonObject& daily, const Played& played, double now){
+    double left = daily_limit(host) * 60 - played.sum();
+    const QJsonValue event_end = daily.value("event_end");
+    if (event_end.isDouble()){
+        const double event_left = event_end.toDouble() - now;
+        left = truthy(daily.value("event_run")) ? event_left : std::max(left, event_left);
+    }
+    TimeLeft::tell_latest_end(QDateTime::currentMSecsSinceEpoch() + (qint64)(std::max(left, 0.0) * 1000));
+}
+
 //  What run_one_game() does while the watchdog is on: the game is started again, the battles, the teams, the steps.  Says whether the run carries on
 //  (false: it was switched off).
 //  `turn_end`: in a run of an event, when the turn of this app is over (the apps share the time of the event).
 bool play_game(Host& host, State& state, const QString& package, QJsonObject& daily, Played& played, double& last, const std::function<void()>& save,
     std::optional<double> turn_end, std::optional<double> budget
 ){
+    tell_time_left(host, daily, played, host.wall());
     host.restart_game();
     const bool event_run = turn_end.has_value();
 
@@ -423,6 +437,7 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
         const double now = host.wall();
         played.add(package, mono - last);               //  monotonic: a jump of the clock (NTP) does not count
         last = mono;
+        tell_time_left(host, daily, played, now);
         const QJsonValue slot = daily.value("slot");    //  a start time that passes during a run is used up by that run
         const double before = slot.isDouble() ? slot.toDouble() : 0.0;
         const double after = last_slot(host, now);
@@ -692,6 +707,7 @@ double daily_cycle(Host& host, State& state){
         }
         return 5;
     }
+    TimeLeft::tell_latest_end(0);                       //  (now it waits for the next run)
     const QJsonValue time_value = host.setting_value("daily_time");
     QJsonArray key;
     key.append(time_value.isUndefined() ? QJsonValue(QString("08:00")) : time_value);

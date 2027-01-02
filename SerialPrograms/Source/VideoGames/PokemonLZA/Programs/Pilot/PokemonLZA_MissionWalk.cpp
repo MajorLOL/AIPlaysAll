@@ -48,6 +48,7 @@ void MissionGoal::clear(){
     m_place.reset();
     m_exact = false;
     m_expected = false;
+    m_crossed = false;
     m_sightings.clear();
     m_strange_looks = 0;
 }
@@ -72,8 +73,9 @@ void MissionGoal::shift(const CityPoint& corner){
 }
 
 //  Where the lines of sight cross: the place with the least distance to all.
-CityPoint MissionGoal::guess(const CityPoint& player, double degrees) const{
+void MissionGoal::guess(const CityPoint& player, double degrees){
     double metres = FIRST_GUESS;
+    m_crossed = false;
     if (m_sightings.size() >= 3){
         double xx = 0, xy = 0, yy = 0, bx = 0, by = 0;
         for (const Sighting& sighting : m_sightings){
@@ -96,9 +98,10 @@ CityPoint MissionGoal::guess(const CityPoint& player, double degrees) const{
             const CityPoint cross{(yy * bx - xy * by) / determinant, (xx * by - xy * bx) / determinant};
             const CityPoint ahead = moved({0, 0}, degrees, 1);
             metres = (cross.east - player.east) * ahead.east + (cross.south - player.south) * ahead.south;
+            m_crossed = metres > 0 && metres < FARTHEST;
         }
     }
-    return moved(player, degrees, std::clamp(metres, RIM_METRES + 5, FARTHEST));
+    m_place = moved(player, degrees, std::clamp(metres, RIM_METRES + 5, FARTHEST));
 }
 
 bool MissionGoal::see(const CityPoint& player, const MinimapMission& mission){
@@ -121,6 +124,7 @@ bool MissionGoal::see(const CityPoint& player, const MinimapMission& mission){
         m_place = place;
         m_exact = true;
         m_expected = false;
+        m_crossed = false;
         return other;
     }
 
@@ -149,7 +153,7 @@ bool MissionGoal::see(const CityPoint& player, const MinimapMission& mission){
             m_sightings.erase(m_sightings.begin());
         }
     }
-    m_place = guess(player, degrees);
+    guess(player, degrees);
     m_expected = false;
     return first || !fits;
 }
@@ -371,6 +375,19 @@ std::optional<double> MissionWalk::camera(PlzaBackend& backend, const MinimapVie
     backend.wait(0ms);
     m_last_camera = view.player;
     return view.player;
+}
+
+void MissionWalk::see_mission(const CityPoint& player, const std::optional<MinimapMission>& mission){
+    constexpr size_t GONE = 3;
+    if (!mission){
+        if (++m_looks_without >= GONE){
+            m_seen.clear();
+        }
+        return;
+    }
+    m_looks_without = 0;
+    (void)m_seen.see(player, *mission);
+    m_seen.expect(player, m_expected);
 }
 
 bool MissionWalk::take_prompt(PlzaBackend& backend, const ScreenObservation& look){
@@ -637,10 +654,10 @@ WalkOutcome MissionWalk::walk(PlzaBackend& backend){
     if (m_errand){
         new_goal();     //  The place it went to is not the mission's.
     }
-    return go(backend, nullptr, /*talk=*/true);
+    return go(backend, nullptr, /*talk=*/true, /*reach=*/0);
 }
 
-WalkOutcome MissionWalk::walk_to(PlzaBackend& backend, const CityPoint& place, bool talk){
+WalkOutcome MissionWalk::walk_to(PlzaBackend& backend, const CityPoint& place, bool talk, double reach){
     if (!m_map.in_city()){
         constexpr Milliseconds LIMIT = 90s;
         const WalkOutcome outcome = roam(backend, MinimapGround::STREET, LIMIT, /*until_in_city=*/true);
@@ -658,7 +675,7 @@ WalkOutcome MissionWalk::walk_to(PlzaBackend& backend, const CityPoint& place, b
         m_errand = place;
     }
     m_goal.set(place);
-    return go(backend, &place, talk);
+    return go(backend, &place, talk, reach);
 }
 
 bool MissionWalk::mission_is_at(PlzaBackend& backend, const CityPoint& place){
@@ -692,7 +709,7 @@ bool MissionWalk::mission_is_at(PlzaBackend& backend, const CityPoint& place){
     return false;
 }
 
-WalkOutcome MissionWalk::go(PlzaBackend& backend, const CityPoint* errand, bool talk){
+WalkOutcome MissionWalk::go(PlzaBackend& backend, const CityPoint* errand, bool talk, double reach){
     //  This near to a place, and it goes no further: that will do.
     constexpr double NEARLY_THERE = 2.5;
     start_walk();
@@ -716,6 +733,7 @@ WalkOutcome MissionWalk::go(PlzaBackend& backend, const CityPoint* errand, bool 
         }
         if (errand){
             m_goal.set(*errand);
+            see_mission(m_map.player(), view->mission);
         }else if (view->mission){
             without_marker = 0;
             if (m_goal.see(m_map.player(), *view->mission)){
@@ -791,7 +809,13 @@ WalkOutcome MissionWalk::go(PlzaBackend& backend, const CityPoint* errand, bool 
 
         const CityRoute route = way_to(aim, /*anew=*/stopped);
         if (stopped){
-            if (take_gate(backend, look.screen, route) || take_prompt_in_the_way(backend, look.screen)){
+            if (take_gate(backend, look.screen, route)){
+                continue;
+            }
+            if (take_prompt_in_the_way(backend, look.screen)){
+                if (talk && distance(here, goal) < reach && PROMPT_TAKEN.matches(backend.observe())){
+                    return WalkEnd::TALKED;
+                }
                 continue;
             }
             if (route.through_walls > 0){

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <memory>
 #include <mutex>
+#include <tuple>
 #include <utility>
 #include <QApplication>
 #include <QClipboard>
@@ -34,6 +35,7 @@
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll_TimeLeft.h"
 #include "AIPlaysAll_RunStats.h"
 
 namespace PokemonAutomation{
@@ -133,6 +135,12 @@ QJsonObject to_json(const Run& run){
     if (!run.installation.empty()){
         json["installation"] = QString::fromStdString(run.installation);
     }
+    if (!run.id.empty()){
+        json["id"] = QString::fromStdString(run.id);
+    }
+    if (!run.settings.empty()){
+        json["settings"] = QString::fromStdString(run.settings);
+    }
     json["end"] = end_code(run.end);
     if (!run.reason.empty()){
         json["reason"] = QString::fromStdString(run.reason);
@@ -161,6 +169,8 @@ Run from_json(const QJsonObject& json){
     run.ran_ms = json.value("ran_ms").toInteger();
     run.program = program_name_now(json.value("program").toString().toStdString());
     run.installation = json.value("installation").toString().toStdString();
+    run.id = json.value("id").toString().toStdString();
+    run.settings = json.value("settings").toString().toStdString();
     run.end = end_of(json.value("end").toString());
     run.reason = json.value("reason").toString().toStdString();
     run.counters = json.value("counters").toString().toStdString();
@@ -258,6 +268,15 @@ QString totals_text(const Totals& totals){
     return text;
 }
 
+std::string installation_name(){
+    if (is_main_instance()){
+        return std::string();
+    }
+    const QString id = QString::fromStdString(current_instance());
+    const QString name = InstanceRegistry(shared_base_path()).read(id, QDateTime::currentMSecsSinceEpoch(), false).name;
+    return (name.isEmpty() ? "Installation " + id : name).toStdString();
+}
+
 QString runs_path(){
     return QDir(QString::fromStdString(shared_base_path())).filePath("UserSettings/AIPlaysAll-Runs.jsonl");
 }
@@ -333,14 +352,8 @@ void record_program_end(
     run.reason = reason.size() > 300 ? reason.substr(0, 300) + "..." : reason;
     run.counters = stats;
     run.shinies = shinies_of(parse_counters(stats));
-    if (!is_main_instance()){
-        const QString id = QString::fromStdString(current_instance());
-        QString name = InstanceRegistry(shared_base_path()).read(id, run.ended, false).name;
-        if (name.isEmpty()){
-            name = "Installation " + id;
-        }
-        run.installation = name.toStdString();
-    }
+    run.installation = installation_name();
+    std::tie(run.id, run.settings) = TimeLeft::run_key();
     //  The resets of this program, when it counts them.
     const RunResets resets = run_resets();
     if (resets.known && !resets.program.empty() && title.size() >= resets.program.size() &&
@@ -751,6 +764,7 @@ QWidget* make_runs_panel(QWidget* parent){
                     std::lock_guard<std::mutex> lg(file_lock());
                     QFile::remove(runs_path());
                 }
+                TimeLeft::forget_story_times();
                 if (alive != nullptr){
                     reload(true);
                 }

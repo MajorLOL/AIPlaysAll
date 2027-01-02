@@ -1,0 +1,5 @@
+{
+ "Play the story of the expansion Mega Dimension from where it is: make donuts, go into the distortions, collect the points of each survey, and battle and catch what the missions ask for. Start it on the overworld with the main story done, a strong party, and berries and Poke Balls in the bag. Where it cannot go on it stops and says what to do there: do that part yourself and start it again.": "从当前进度继续推进追加内容 Mega Dimension 的剧情：制作甜甜圈，进入扭曲空间，收集每次调查所需的点数，并完成任务要求的对战和捕捉。请在通关主线剧情之后，带上强力的队伍，并在包包里备好树果和精灵球，在地图画面启动。无法继续时，程序会停下并说明那里要做什么：请自己完成那一部分，然后重新启动。",
+ "<b>Game Language:</b><br>For the names of the places to fly to and of the berries.": "<b>游戏语言：</b><br>用于识别树果的名称和飞行目的地的地名。",
+ "<b>Mission:</b><br>Where the story is, as the mission list of the game shows it. The program moves this on as it plays.": "<b>任务：</b><br>剧情目前所在的任务，以游戏的任务列表显示的为准。程序会随着剧情推进自动更新此项。"
+}

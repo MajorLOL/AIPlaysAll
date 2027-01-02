@@ -58,6 +58,23 @@ constexpr std::pair<const char*, Step::Kind> STEPS[] = {
     {LADDER, Step::Kind::CLIMB},
 };
 
+constexpr std::pair<const char*, Part::Kind> KINDS[] = {
+    {"talk", Part::Kind::TALK},
+    {"points", Part::Kind::POINTS},
+    {"catch", Part::Kind::CATCH},
+    {"beat", Part::Kind::BEAT},
+    {"donuts", Part::Kind::DONUTS},
+    {"survey", Part::Kind::SURVEY},
+    {"arena", Part::Kind::ARENA},
+};
+
+//  As the program knows them.
+constexpr const char* SPECIAL_DONUTS[] = {"bad-dreams", "omega", "alpha", "delta"};
+
+std::string main_mission(int number){
+    return "Main Mission " + std::to_string(number);
+}
+
 constexpr const char* DIRECTIONS[] = {
     "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west",
 };
@@ -221,29 +238,72 @@ Step read_step(const Json& json, const std::string& what, const Reader& reader){
     return step;
 }
 
+std::optional<Donuts> read_donuts(const Json& json, const Reader& reader){
+    const Json* const found = json.get("donuts");
+    if (found == nullptr || !reader.is_object(*found, "\"donuts\"", {"count", "stars", "berries", "special"})){
+        return std::nullopt;
+    }
+    constexpr int MOST_DONUTS = 20;
+    constexpr int MOST_STARS = 5;
+    constexpr int LEAST_BERRIES = 3;
+    constexpr int MOST_BERRIES = 8;
+    Donuts donuts;
+    donuts.count = reader.number(found->get("count"), "\"count\" of the donuts", MOST_DONUTS);
+    donuts.stars = reader.number(found->get("stars"), "\"stars\" of the donuts", MOST_STARS);
+    donuts.berries = reader.number(found->get("berries"), "\"berries\" of the donuts", MOST_BERRIES);
+    donuts.special = reader.text_of(*found, "special");
+    if (donuts.berries < LEAST_BERRIES){
+        reader.mistake("\"berries\" of the donuts has to be 3 to 8");
+    }
+    if (donuts.special.empty()){
+        if (donuts.count == 0){
+            reader.mistake("\"count\" of the donuts is missing");
+        }
+    }else{
+        donuts.count = 1;
+        if (std::find(std::begin(SPECIAL_DONUTS), std::end(SPECIAL_DONUTS), donuts.special) == std::end(SPECIAL_DONUTS)){
+            reader.mistake("unknown \"special\" donut \"" + donuts.special + "\"");
+        }
+    }
+    return donuts;
+}
+
 Part read_part(const Json& json, const std::string& file, int mission, const std::string& which, Mistakes& mistakes){
     Part part;
     const Json* const name = json.get("name");
     part.name = name != nullptr && name->is_string() && !name->as_string().empty() ? name->as_string() : which;
     const Reader reader(file, mission, part.name, mistakes);
-    if (!reader.is_object(json, "the part", {"name", "at", "kind", "marker", "side", "wild", "after", "ways", "rows", "by_hand", "guide", "sure"})){
+    if (!reader.is_object(json, "the part", {
+        "name", "at", "kind", "marker", "side", "wild", "after", "ways", "rows", "donuts", "points", "by_hand", "guide", "sure"
+    })){
         return part;
     }
     static_cast<void>(reader.needed_text(json, "name"));
 
-    if (const std::string kind = reader.text_of(json, "kind"); kind == "points"){
-        part.kind = Part::Kind::POINTS;
-    }else if (kind == "catch"){
-        part.kind = Part::Kind::CATCH;
-    }else if (kind == "beat"){
-        part.kind = Part::Kind::BEAT;
-    }else if (!kind.empty() && kind != "talk"){
-        reader.mistake("unknown kind \"" + kind + "\": it is talk, points, catch or beat");
+    if (const std::string kind = reader.text_of(json, "kind"); !kind.empty()){
+        const auto found = std::find_if(std::begin(KINDS), std::end(KINDS), [&](const auto& known){
+            return kind == known.first;
+        });
+        if (found != std::end(KINDS)){
+            part.kind = found->second;
+        }else{
+            reader.mistake("unknown kind \"" + kind + "\": it is talk, points, catch, beat, donuts, survey or arena");
+        }
+    }
+    const bool survey = part.kind == Part::Kind::SURVEY;
+    part.donuts = read_donuts(json, reader);
+    const bool needs_donuts = survey || part.kind == Part::Kind::DONUTS || part.kind == Part::Kind::ARENA;
+    if (needs_donuts != part.donuts.has_value()){
+        reader.mistake(needs_donuts ? "\"donuts\" is missing" : "\"donuts\" is only for donuts, a survey and an arena");
+    }
+    part.points = reader.number(json.get("points"), "\"points\"", 1000000);
+    if (survey != (part.points > 0)){
+        reader.mistake(survey ? "\"points\" is missing" : "\"points\" is only for a survey");
     }
 
     const Json* const at = json.get("at");
     if (at == nullptr){
-        if (part.kind != Part::Kind::POINTS){
+        if (part.kind != Part::Kind::POINTS && !survey){
             reader.mistake("\"at\" is missing");
         }else if (json.get("ways") != nullptr){
             reader.mistake("a part with ways needs \"at\" too");
@@ -252,9 +312,15 @@ Part read_part(const Json& json, const std::string& file, int mission, const std
         reader.mistake("\"at\" has to be [east, south]");
     }else{
         part.at = Place{at->items()[0].as_double(), at->items()[1].as_double()};
+        if (survey){
+            reader.mistake("a survey is at no place of its own: \"at\" has to go");
+        }
     }
 
     part.marker = reader.yes_or_no(json, "marker", true);
+    if (survey && part.marker){
+        reader.mistake("no marker leads to a survey: \"marker\" has to be false");
+    }
     part.side = reader.yes_or_no(json, "side", false);
     part.wild = reader.yes_or_no(json, "wild", false);
     if (part.wild && part.kind != Part::Kind::CATCH){
@@ -309,8 +375,12 @@ Mission read_mission(const Json& json, const std::string& file, Mistakes& mistak
     const Json* const number = json.get("mission");
     mission.number = Reader(file, 0, no_part, mistakes).number(number, "\"mission\"", MOST_MISSIONS);
     const Reader reader(file, mission.number, no_part, mistakes);
-    if (!reader.is_object(json, "the mission", {"mission", "title", "level", "before", "parts"})){
+    if (!reader.is_object(json, "the mission", {"mission", "name", "title", "level", "before", "parts"})){
         return mission;
+    }
+    mission.name = reader.text_of(json, "name");
+    if (mission.name.empty()){
+        mission.name = main_mission(mission.number);
     }
     mission.title = reader.needed_text(json, "title");
     if (number == nullptr){
@@ -447,6 +517,15 @@ void check_order(const std::vector<Mission>& missions, Mistakes& mistakes){
 
 namespace{
 
+const char* name_of(Part::Kind kind){
+    for (const auto& known : KINDS){
+        if (known.second == kind){
+            return known.first;
+        }
+    }
+    return "";
+}
+
 Json place_json(const Place& place){
     return Json{rounded(place.east), rounded(place.south)};
 }
@@ -470,7 +549,20 @@ Json part_json(const Part& part){
         json["at"] = place_json(*part.at);
     }
     if (part.kind != Part::Kind::TALK){
-        json["kind"] = part.kind == Part::Kind::POINTS ? "points" : part.kind == Part::Kind::CATCH ? "catch" : "beat";
+        json["kind"] = name_of(part.kind);
+    }
+    if (part.points > 0){
+        json["points"] = part.points;
+    }
+    if (part.donuts){
+        Json donuts = FRLGStoryGen::obj({{"count", part.donuts->count}, {"berries", part.donuts->berries}});
+        if (part.donuts->stars > 0){
+            donuts["stars"] = part.donuts->stars;
+        }
+        if (!part.donuts->special.empty()){
+            donuts["special"] = part.donuts->special;
+        }
+        json["donuts"] = donuts;
     }
     if (!part.marker){
         json["marker"] = false;
@@ -526,7 +618,11 @@ std::string plan_text(const std::vector<Mission>& missions, const std::string& p
     std::string text = "{\n \"about\": " + about.dump_ordered() + ",\n \"missions\": [\n";
     for (size_t c = 0; c < missions.size(); c++){
         const Mission& mission = missions[c];
-        Json head = FRLGStoryGen::obj({{"mission", mission.number}, {"title", mission.title}});
+        Json head = FRLGStoryGen::obj({{"mission", mission.number}});
+        if (mission.name != main_mission(mission.number)){
+            head["name"] = mission.name;
+        }
+        head["title"] = mission.title;
         if (mission.level > 0){
             head["level"] = mission.level;
         }
@@ -574,7 +670,42 @@ std::string as_sentence(std::string text){
     return text;
 }
 
-std::string what_happens(const Part& part){
+std::string with_commas(int number){
+    std::string text = std::to_string(number);
+    for (size_t place = text.size(); place > 3;){
+        place -= 3;
+        text.insert(place, ",");
+    }
+    return text;
+}
+
+//  "2 donuts of 3 stars or more, with at most 6 berries each"
+std::string in_words(const Donuts& donuts){
+    if (!donuts.special.empty()){
+        return "the special donut";
+    }
+    std::string text = donuts.count == 1 ? "a donut" : std::to_string(donuts.count) + " donuts";
+    if (donuts.stars > 0){
+        text += " of " + std::to_string(donuts.stars) + (donuts.stars == 1 ? " star or more" : " stars or more");
+    }
+    return text + ", with at most " + std::to_string(donuts.berries) + " berries" + (donuts.count == 1 ? "" : " each");
+}
+
+//  "Main Missions 4, 5 and 6"
+std::string in_words(const std::vector<std::string>& missions){
+    //  They are all of one kind, and end with their numbers.
+    const auto space = [](const std::string& name){
+        return std::min(name.rfind(' '), name.size());
+    };
+    std::string text = missions[0].substr(0, space(missions[0])) + (missions.size() > 1 ? "s" : "");
+    for (size_t c = 0; c < missions.size(); c++){
+        text += c == 0 ? "" : c + 1 < missions.size() ? "," : " and";
+        text += missions[c].substr(space(missions[c]));
+    }
+    return text;
+}
+
+std::string what_happens(const Part& part, const std::vector<Mission>& missions){
     std::string text = "**" + as_sentence(part.name) + "**";
     if (!part.guide.empty()){
         text += " " + as_sentence(part.guide);
@@ -583,12 +714,17 @@ std::string what_happens(const Part& part){
         text += " *A Pokémon to catch.*";
     }else if (part.kind == Part::Kind::BEAT){
         text += " *A wild Pokémon to beat.*";
-    }
-    for (size_t c = 0; c < part.after.size(); c++){
-        text += c == 0 ? " *After Main Mission" + std::string(part.after.size() > 1 ? "s " : " ") : c + 1 < part.after.size() ? ", " : " and ";
-        text += std::to_string(part.after[c]);
+    }else if (part.kind == Part::Kind::ARENA){
+        text += " *A Rogue Mega Pokémon to beat and catch.*";
     }
     if (!part.after.empty()){
+        std::vector<std::string> names;
+        for (const int number : part.after){
+            names.push_back(std::find_if(missions.begin(), missions.end(), [&](const Mission& mission){
+                return mission.number == number;
+            })->name);
+        }
+        text += " *After " + in_words(names);
         text += part.after.size() > 1 ? ", in any order.*" : ".*";
     }
     if (part.side){
@@ -629,6 +765,11 @@ std::string how_it_gets_there(const Part& part){
     std::string text;
     if (part.kind == Part::Kind::POINTS){
         text = "battles in the Z-A Royale at night until the story goes on";
+    }else if (part.kind == Part::Kind::SURVEY){
+        text = "makes " + in_words(*part.donuts) + ", goes to the distortions that the map shows, and does the tasks in Hyperspace until the survey has " +
+            with_commas(part.points) + " points";
+    }else if (part.kind == Part::Kind::DONUTS){
+        text = "flies to Hotel Z and has Ansha make " + in_words(*part.donuts);
     }else if (part.ways.empty()){
         text = "through the streets";
     }else{
@@ -647,11 +788,11 @@ std::string how_it_gets_there(const Part& part){
     return text;
 }
 
-std::vector<std::string> chapters(const std::vector<Mission>& missions, const std::string& prefix){
+std::vector<std::string> chapters(const std::vector<Mission>& missions){
     std::vector<std::string> lines;
     for (const Mission& mission : missions){
         lines.push_back("");
-        lines.push_back((prefix == "main" ? "### Main Mission " : "### Mission ") + std::to_string(mission.number) + ": " + mission.title);
+        lines.push_back("### " + mission.name + ": " + mission.title);
         lines.push_back("");
         if (!mission.before.empty()){
             lines.push_back("Before it:");
@@ -666,7 +807,7 @@ std::vector<std::string> chapters(const std::vector<Mission>& missions, const st
         for (size_t c = 0; c < mission.parts.size(); c++){
             const Part& part = mission.parts[c];
             lines.push_back(
-                "| " + std::to_string(c + 1) + " | " + in_cell(what_happens(part)) + " | " + in_cell(how_it_gets_there(part)) +
+                "| " + std::to_string(c + 1) + " | " + in_cell(what_happens(part, missions)) + " | " + in_cell(how_it_gets_there(part)) +
                 (part.not_sure ? " | not sure |" : " | |")
             );
         }
@@ -698,7 +839,7 @@ size_t line_with(const std::string& text, const std::string& mark){
 } // namespace
 
 
-std::string with_chapters(const std::string& guide, const std::vector<Mission>& missions, const std::string& prefix){
+std::string with_chapters(const std::string& guide, const std::vector<Mission>& missions){
     const size_t begin = line_with(guide, BEGIN_MARK);
     const size_t end = line_with(guide, END_MARK);
     if (end < begin){
@@ -707,7 +848,7 @@ std::string with_chapters(const std::string& guide, const std::vector<Mission>& 
     const size_t after_begin = guide.find('\n', begin) + 1;
     const std::string line_end = guide[after_begin - 2] == '\r' ? "\r\n" : "\n";
     std::string text = guide.substr(0, after_begin);
-    for (const std::string& line : chapters(missions, prefix)){
+    for (const std::string& line : chapters(missions)){
         text += line + line_end;
     }
     return text + guide.substr(end);

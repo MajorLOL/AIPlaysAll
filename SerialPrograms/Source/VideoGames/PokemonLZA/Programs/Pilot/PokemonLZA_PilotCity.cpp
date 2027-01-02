@@ -520,6 +520,7 @@ void PilotCityGame::press(Button button, Milliseconds hold, Milliseconds release
                 next_scene();
             }
             break;
+        case PilotScene::LIST:
         case PilotScene::FADE:
         case PilotScene::BATTLE:
         case PilotScene::LOSE_GUIDE:
@@ -624,6 +625,7 @@ ScreenObservation PilotCityGame::observe(){
         look.events.set(ScreenEvent::SCREEN_STILL, m_still && !m_options.desk);
         break;
     case PilotScene::FILM:
+    case PilotScene::LIST:
     case PilotScene::SHOP:
     case PilotScene::LOSE_GUIDE:
     case PilotScene::TICKET:

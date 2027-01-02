@@ -86,6 +86,11 @@ protected:
 };
 
 
+//  AIPlaysAll: MapDestinationMenuDetector sees white, and snow on the map is white too. Both menus have
+//  an arrow next to their first line, when they have just opened.
+bool is_map_menu_open(const ImageViewRGB32& screen);
+
+
 void add_tests_MapMenuDetector(UnitTestDatabase& database);
 }
 }

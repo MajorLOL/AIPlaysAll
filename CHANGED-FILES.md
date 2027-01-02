@@ -1122,6 +1122,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Tests.cpp`, `Programs/AutoStory/PokemonLZA_AutoStory.cpp`, `Programs/AutoStory/Actions/PokemonLZA_AutoStoryCatches.*`, `Programs/PokemonLZA_CatchFight.*`, `Programs/PokemonLZA_Programs_Tests.cpp`, `Programs/NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Programs/Pilot/PokemonLZA_CityMap.*`, `PokemonLZA_FollowStory.*`, `PokemonLZA_MenuMemory.*`, `PokemonLZA_MissionWalk.*`, `PokemonLZA_PilotConsole.*`, `PokemonLZA_StoryPilot.*`
 - M `SerialPrograms/CMakeLists.txt` (the two data files), `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Auto Story: Mega Dimension of Legends: Z-A (experimental, 1 January 2027)
+
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_MegaDimension.*`, `PokemonLZA_PortalConsole.*`, `PokemonLZA_SurveyTrip.*`, `PokemonLZA_StoryPilotPortals.cpp`, `PokemonLZA_PilotLumiosePortals.cpp`, `PokemonLZA_HyperspaceSurvey.*`, `PokemonLZA_HyperspaceSurvey_Tests.*`, `PokemonLZA_HyperspaceConsole.*`, `StoryPlan/mega-dimension.json`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_DonutMaking.*`, `PokemonLZA_DonutMaking_Tests.*`, `Inference/PokemonLZA_SurveyReader.*`, `PokemonLZA_SurveyReader_Tests.*`, `Inference/Map/PokemonLZA_DistortionReader.*`, `PokemonLZA_DistortionReader_Tests.*`, `docs/LZA-MEGA-DIMENSION.md`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_DonutMaker.*` (upstream's: its steps in the hotel are in `PokemonLZA_DonutMaking` now), `PokemonLZA_DonutBerrySession.cpp` (upstream's: it stops looking for a berry after 60 pages; a list shorter than a page kept it going for ever), `PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, the files of *Follow the Story* in `Programs/Pilot/`
+- M `SerialPrograms/Tools/LZAStoryGen/`, `.github/workflows/lza-storygen.yml`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
 
 - M `SerialPrograms/Source/Controllers/Controller.cpp`
@@ -1997,6 +2004,15 @@ AIPlaysAll's own:
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryRide.cpp` (with a test), `PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_AutoStory_Segment_16.cpp` (since 2 January without the old way)
 
+## Better places to train, in the Auto Story of Scarlet and Violet (2 January 2027)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTrainingTrip.cpp`, `PokemonSV_StoryTrainingTrip.h` (with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryRide.cpp`, `PokemonSV_StoryRide.h`, `PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_AutoStory.cpp` (one text)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_{25,27,28,29,30}.cpp`, `PokemonSV_AutoStory_Segment_30.h` (a flight when the player has been there already)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Map/PokemonSV_MapMenuDetector.cpp`, `PokemonSV_MapMenuDetector.h` (snow on the map is not a menu, with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-story-starter.json`
+
 ## Around a rock on the way to a marker, in the Auto Story of Scarlet and Violet (1 January 2027)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp`, `PokemonSV_StoryRide.cpp`, `PokemonSV_StoryRide.h` (with a test)
@@ -2374,5 +2390,14 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/save-backup.json`
 - M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp` (`close_game_from_home()` waits for the copy of a modded Switch)
 - M `SerialPrograms/Source/CommonFramework/Main.cpp`, `GlobalSettingsPanel.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`
+
+## How long a program still takes (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TimeLeft.cpp`, `AIPlaysAll_TimeLeft.h`
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::TimeLeft::run_started()` and `run_ended()`)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_RunStats.cpp`, `AIPlaysAll_RunStats.h`, `AIPlaysAll_StoryProgress.cpp`, `AIPlaysAll_HuntPace.cpp`, `AIPlaysAll_PokemonGoDaily.cpp`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/time-left.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`

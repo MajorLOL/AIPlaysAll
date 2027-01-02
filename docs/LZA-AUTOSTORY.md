@@ -70,7 +70,7 @@ It is made the way the [Auto Story of FireRed and LeafGreen](FRLG-AUTOSTORY.md) 
 - what stands under *Before it* in a chapter, such as giving a Pokémon its Mega Stone: the program does not do that;
 - a Rogue Mega Evolution that it keeps losing.
 
-**Mega Dimension** is not in it yet: the surveys of Hyperspace Lumiose, where you catch and collect for points, are to come. The program follows the marker of its missions as it is on the large map, because no picture of one on the small map was at hand, and it has never been tried there.
+**Mega Dimension,** the expansion, has a program of its own on the same tile: [Auto Story: Mega Dimension](LZA-MEGA-DIMENSION.md).
 
 ## Main Missions 4 to 42, chapter by chapter
 

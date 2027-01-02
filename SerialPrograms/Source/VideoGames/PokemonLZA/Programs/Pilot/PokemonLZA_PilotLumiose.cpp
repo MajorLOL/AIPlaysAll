@@ -49,6 +49,9 @@ PilotLumioseGame::PilotLumioseGame(
     , m_plan(plan)
     , m_options(options)
     , m_dice(options.seed)
+    , m_berries(options.berries)
+    , m_donuts(options.other_donuts, "one that opens no portal")
+    , m_goal_misread(options.goal_misread)
 {
     for (const size_t part : plan.order()){
         const PlanPart& there = plan.parts()[part];
@@ -106,6 +109,8 @@ void PilotLumioseGame::read_part(){
     m_part_on_roof = false;
     m_inside = false;
     m_part_since = m_time;
+    m_donut_talk = false;
+    m_points = 0;
     m_without_prompt = false;
     m_reach = 2.5;
     if (m_turn >= m_order.size()){
@@ -172,13 +177,20 @@ void PilotLumioseGame::read_part(){
             from = step.kind == Kind::CLIMB ? moved(step.place, step.degrees, 3) : step.place;
         }
     }
+    m_place = part.place;
     if (!part.place){
         return;
+    }
+    //  Not behind the door of the part before it.
+    const size_t number = (size_t)(&part - m_plan.parts().data());
+    const bool in_street = part.kind == PlanPart::Kind::ARENA && number > 0 && m_plan.parts()[number - 1].place != part.place;
+    if (in_street && part.ways.empty() && m_options.arenas_off > 0){
+        m_place = street_near(*part.place, m_options.arenas_off);
     }
     if (const PlanPart* const shown = part_of_marker()){
         const int degrees = m_dice.roll(0, 359);
         const double metres = m_options.marker_off * m_dice.roll(0, 100) / 100;
-        m_marker = moved(*shown->place, degrees, metres);
+        m_marker = moved(shown == &part ? *m_place : *shown->place, degrees, metres);
         if (shown != &part){
             //  Nothing works there yet.
             for (const PlanWay& way : shown->ways){
@@ -190,14 +202,14 @@ void PilotLumioseGame::read_part(){
             }
         }
     }
-    if (!m_part_on_roof && solid(*part.place)){
+    if (!m_part_on_roof && solid(*m_place)){
         //  Whoever is inside: the door is where the street comes nearest.
         double nearest = 60;
         for (int down = -40; down <= 40; down++){
             for (int right = -40; right <= 40; right++){
-                const CityPoint beside{part.place->east + right, part.place->south + down};
+                const CityPoint beside{m_place->east + right, m_place->south + down};
                 if (!solid(beside)){
-                    nearest = std::min(nearest, distance(beside, *part.place));
+                    nearest = std::min(nearest, distance(beside, *m_place));
                 }
             }
         }
@@ -399,8 +411,10 @@ bool PilotLumioseGame::at_part() const{
         return false;
     }
     const PlanPart& part = part_now();
-    const bool there = part.kind == PlanPart::Kind::TALK || (part.kind == PlanPart::Kind::CATCH && (!part.wild || (part.marker && !m_inside)));
-    return there && part.place && m_on_roof == m_part_on_roof && distance(m_player, *part.place) < m_reach;
+    const bool there = part.kind == PlanPart::Kind::TALK || part.kind == PlanPart::Kind::ARENA ||
+        (part.kind == PlanPart::Kind::DONUTS && m_donut_talk) ||
+        (part.kind == PlanPart::Kind::CATCH && (!part.wild || (part.marker && !m_inside)));
+    return there && m_place && m_on_roof == m_part_on_roof && distance(m_player, *m_place) < m_reach;
 }
 
 
@@ -447,6 +461,23 @@ void PilotLumioseGame::press(Button button, Milliseconds hold, Milliseconds rele
         case PilotScene::COMPLETE:
             next = button == BUTTON_A && --scene.count <= 0;
             break;
+        case PilotScene::LIST:{
+            //  The donut, and then yes: DOWN goes to "no".
+            constexpr int CHOOSE_AND_YES = 2;
+            const bool fits = m_donuts[(size_t)m_row] == donut_wanted();
+            if (button == BUTTON_B || (button == BUTTON_A && !fits && m_options.list_closes)){
+                m_scenes.clear();
+                m_hyperspace = false;
+                m_row = 0;
+            }else if (button == BUTTON_A && fits){
+                next = --scene.count <= 0;
+            }else if (button == BUTTON_DOWN && scene.count < CHOOSE_AND_YES){
+                scene.count = CHOOSE_AND_YES;
+            }else if (button == BUTTON_DOWN){
+                m_row = (m_row + 1) % (int)m_donuts.size();
+            }
+            break;
+        }
         case PilotScene::MENU:
             if (button == BUTTON_DOWN || button == BUTTON_UP){
                 m_row = (m_row + (button == BUTTON_DOWN ? 1 : scene.count - 1)) % scene.count;
@@ -466,7 +497,7 @@ void PilotLumioseGame::press(Button button, Milliseconds hold, Milliseconds rele
             m_scene_start = m_time;
             m_row = 0;
         }
-    }else if (button == BUTTON_A && !m_climb && !m_lift_until && !over()){
+    }else if (button == BUTTON_A && !m_climb && !m_lift_until && !m_hyperspace && !over()){
         if (at_part() && part_now().wild){
             m_inside = true;
             m_scenes.push_back({PilotScene::TEXT, 1});
@@ -474,8 +505,12 @@ void PilotLumioseGame::press(Button button, Milliseconds hold, Milliseconds rele
             m_with_legend = true;
             m_scenes.push_back({PilotScene::TEXT, 1});
             m_scenes.push_back({PilotScene::BATTLE, 5});
+        }else if (at_part() && part_now().kind == PlanPart::Kind::ARENA){
+            into_portal();
         }else if (at_part()){
             part_done();
+        }else if (distortion_here() != nullptr){
+            into_portal();
         }else if (const Ladder* const ladder = ladder_here()){
             m_climb = Climb{.ladder = *ladder};
             m_player = ladder->foot;
@@ -524,7 +559,7 @@ void PilotLumioseGame::stick(double degrees, Milliseconds duration, Milliseconds
         if (m_dice.chance(0.05)){
             m_scenes.push_back({PilotScene::BATTLE, 3});
         }
-    }else if (m_scenes.empty() && !m_lift_until){
+    }else if (m_scenes.empty() && !m_lift_until && !m_hyperspace){
         m_facing = std::fmod(m_camera + degrees + 720, 360);
         double metres = seconds * RUN_SPEED / (running ? 1 : RUN_SPEEDUP);
         if (m_platform){
@@ -663,7 +698,9 @@ ScreenObservation PilotLumioseGame::observe(){
             look.events.set(ScreenEvent::SWITCH_HOME_MENU, true);
         }else if (!m_lift_until){
             look.events.set(ScreenEvent::PLAYER_CAN_MOVE, true);
-            look.events.set(ScreenEvent::INTERACT_PROMPT, !m_climb && ((at_part() && !m_without_prompt) || ladder_here() || lift_here()));
+            look.events.set(ScreenEvent::INTERACT_PROMPT, !m_climb && !m_hyperspace && (
+                (at_part() && !m_without_prompt) || ladder_here() || lift_here() || distortion_here()
+            ));
         }
         return look;
     }
@@ -695,10 +732,11 @@ ScreenObservation PilotLumioseGame::observe(){
 }
 
 std::optional<MinimapView> PilotLumioseGame::minimap(){
-    if ((!m_scenes.empty() && m_scenes.front().kind != PilotScene::BATTLE) || m_lift_until || m_inside || over()){
+    if ((!m_scenes.empty() && m_scenes.front().kind != PilotScene::BATTLE) || m_lift_until || m_inside || m_hyperspace || over()){
         return std::nullopt;
     }
     std::optional<MinimapView> view(std::in_place);
+    view->night = night();
     const int east = (int)std::lround(m_player.east);
     const int south = (int)std::lround(m_player.south);
     for (int down = -MinimapView::RADIUS; down <= MinimapView::RADIUS; down++){
