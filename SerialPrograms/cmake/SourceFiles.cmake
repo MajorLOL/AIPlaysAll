@@ -3304,6 +3304,10 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Programs/Underground/PokemonBDSP_UndergroundRoute.h
     Source/PokemonBDSP/Programs/Underground/PokemonBDSP_UndergroundWallLock.cpp
     Source/PokemonBDSP/Programs/Underground/PokemonBDSP_UndergroundWallLock.h
+    Source/PokemonBDSP/Programs/Underground/PokemonBDSP_WallForecast.cpp
+    Source/PokemonBDSP/Programs/Underground/PokemonBDSP_WallForecast.h
+    Source/PokemonBDSP/Programs/Underground/PokemonBDSP_WallPredictor.cpp
+    Source/PokemonBDSP/Programs/Underground/PokemonBDSP_WallPredictor.h
     Source/PokemonBDSP/Resources/PokemonBDSP_NameDatabase.cpp
     Source/PokemonBDSP/Resources/PokemonBDSP_NameDatabase.h
     Source/PokemonBDSP/Rng/PokemonBDSP_AdvanceClock.cpp
