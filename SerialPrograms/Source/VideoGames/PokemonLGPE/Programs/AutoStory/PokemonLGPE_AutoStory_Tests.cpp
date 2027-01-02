@@ -165,7 +165,9 @@ UnitTestResult check_between_places(CancellableScope&){
             }
         }
     }
-    if (tried < 100 || lost * 7 > tried){
+    //  Twice as far apart as they are in play. The bare floors of Victory Road and the
+    //  tall grass have the least to go by.
+    if (tried < 100 || lost * 6 > tried){
         return std::format("{} of {} places lost", lost, tried);
     }
     return true;
@@ -295,7 +297,7 @@ Played play(MadeUpLetsGo& game, const std::string& from, const std::string& to, 
             return std::nullopt;
         }
         player.loaded();
-        const std::string next = checkpoint_after_load(game.checkpoint(), player.needs_training());
+        const std::string next = checkpoint_after_load(game.checkpoint(), player.needs_training(), player.needs_kinds());
         if (next != game.checkpoint()){
             //  The same place, and another way from there.
             game.start_at(next);
@@ -359,7 +361,16 @@ constexpr Part PARTS[] = {
     {"Sabrina",                     "14.03", "14.03", "15.01", 36},
     {"over the sea",                "15.01", "15.01", "15.02", 37},
     {"the Secret Key",              "15.02", "15.02", "15.03", 38},
-    {"Blaine",                      "15.04", "15.04", "",      40},
+    {"Blaine",                      "15.04", "15.04", "16.01", 40},
+    {"kinds in the Pokemon Tower",  "16.02", "16.02", "16.03", 39},
+    {"kinds on the sea",            "16.06", "16.06", "16.07", 41},
+    {"Koga",                        "16.08", "16.09", "17.01", 42},
+    {"the Mega Stones",             "17.01", "17.01", "17.02", 43},
+    {"Giovanni in Viridian City",   "17.03", "17.03", "18.01", 44},
+    {"to Victory Road",             "18.01", "18.02", "18.03", 45},
+    {"the blocks of Victory Road",  "18.03", "18.05", "18.06", 46},
+    {"to Indigo Plateau",           "18.06", "18.07", "19.01", 47},
+    {"the Pokemon League",          "19.01", "19.02", "19.02", 48},
 };
 UnitTestResult check_part(const Part& part, CancellableScope& scope){
     MadeUpLetsGo::Settings settings;
@@ -368,8 +379,16 @@ UnitTestResult check_part(const Part& part, CancellableScope& scope){
     settings.speed = 3.2 + 0.3 * (part.seed % 7);
     settings.eevee = part.seed % 2 == 0;
     settings.starts_on_back = part.seed % 4 == 0;
-    MadeUpLetsGo game(scope, settings);
     const std::string from = part.from;
+    //  A fast and a slow computer: all of them fast takes GitHub minutes more. The
+    //  arrows on a floor need a fast one.
+    const bool arrows = from == "09.01" || from == "09.03" || from == "17.03";
+    settings.picture_ms = arrows || part.seed % 4 == 1 ? 80 : 150;
+    if (from > "16.07"){
+        //  The gym of Koga asks for them.
+        settings.kinds = 50;
+    }
+    MadeUpLetsGo game(scope, settings);
     if (from != "00.01"){
         game.start_at(from);
     }
@@ -397,7 +416,8 @@ UnitTestResult check_part(const Part& part, CancellableScope& scope){
     for (const SegmentData& segment : AutoStoryData::SEGMENTS){
         for (size_t c = 0; c < segment.count && from <= segment.id && std::string(part.to) >= segment.id; c++){
             const StepData& step = segment.steps[c];
-            nurses += step.type == StepType::HEAL ? 1 : 0;
+            nurses += step.type == StepType::HEAL
+                || (step.type == StepType::SCENE && std::string(step.label).find("heals the party") != std::string::npos) ? 1 : 0;
             if (step.type == StepType::LESSON){
                 (std::string(step.text) == "grass" ? second_lesson : lesson) = true;
             }
@@ -429,6 +449,12 @@ UnitTestResult check_part(const Part& part, CancellableScope& scope){
     }
     if (game.wrong_tiles() > 0 || game.wrong_floors() > 0){
         return std::format("{} times beside the arrows on the floor, {} times to another floor", game.wrong_tiles(), game.wrong_floors());
+    }
+    if (game.wrong_pushes() > 0){
+        return std::format("pushed a block {} times too far", game.wrong_pushes());
+    }
+    if (game.ended() != (std::string(part.next) == part.to)){
+        return game.ended() ? "the credits came too early" : "the credits did not come";
     }
     return true;
 }
@@ -1045,7 +1071,7 @@ UnitTestResult check_lost(CancellableScope& scope){
         }
     }
     for (const auto& [failed, next] : {
-        std::pair<const char*, const char*>{"06.02", "06.01"}, {"06.01", "06.01"}, {"10.02", "10.01"}, {"11.03", "11.02"}, {"12.03", "12.02"}, {"12.05", "12.04"}, {"03.02", "03.02"}, {"00.01", "00.01"},
+        std::pair<const char*, const char*>{"06.02", "06.01"}, {"06.01", "06.01"}, {"10.02", "10.01"}, {"11.03", "11.02"}, {"12.03", "12.02"}, {"12.05", "12.04"}, {"16.08", "16.07"}, {"19.02", "19.01"}, {"03.02", "03.02"}, {"00.01", "00.01"},
     }){
         if (checkpoint_after_load(failed, true) != next || checkpoint_after_load(failed, false) != failed){
             return std::format("after {}: {}", failed, checkpoint_after_load(failed, true));
@@ -1055,31 +1081,43 @@ UnitTestResult check_lost(CancellableScope& scope){
 }
 
 //  Somebody with too few kinds of Pokemon gets no further than the aide of
-//  Professor Oak, and catches more of them first.
+//  Professor Oak or the entrance of Koga's gym, and catches more of them first.
 UnitTestResult check_kinds(CancellableScope& scope){
-    for (size_t kinds : {9, 10}){
+    struct Gate{
+        const char* id;
+        size_t scene;       //  Which scene of the checkpoint needs them.
+        size_t kinds;
+        bool enough;
+        const char* next;
+    };
+    for (const Gate& gate : {
+        Gate{"07.02", 2, 9, false, "07.01"},
+        Gate{"07.02", 2, 10, true, "07.02"},
+        Gate{"16.08", 1, 49, false, "16.01"},
+        Gate{"16.08", 1, 50, true, "16.08"},
+    }){
         MadeUpLetsGo::Settings settings;
         settings.picture_ms = 150;
-        settings.kinds = kinds;
+        settings.kinds = gate.kinds;
         MadeUpLetsGo game(scope, settings);
         StoryPlayer player(game);
         LgpeStoryHooks hooks;
         hooks.player = &player;
         std::vector<Pokemon::StoryCheckpoint> story = load_lgpe_story(hooks);
-        const auto light = std::find_if(story.begin(), story.end(), [](const auto& c){ return c.id == "07.02"; });
-        //  The last step is what comes for somebody with enough of them.
+        const auto checkpoint = std::find_if(story.begin(), story.end(), [&](const auto& c){ return c.id == gate.id; });
         size_t scenes = 0;
-        for (const Pokemon::StoryStep& step : light->steps){
-            scenes += step.action == "scene" ? 1 : 0;
-        }
-        game.start_at_step(light->id, StepType::SCENE, scenes - 1);
+        const auto step = std::find_if(checkpoint->steps.begin(), checkpoint->steps.end(), [&](const Pokemon::StoryStep& s){
+            return s.action == "scene" && scenes++ == gate.scene;
+        });
+        game.start_at_step(gate.id, StepType::SCENE, gate.scene);
         Pokemon::RunState state;
-        const std::optional<Pokemon::StoryFailure> failure = light->steps.back().run(game, state);
-        if (kinds < 10 ? !failure || failure->code != "too_few_kinds" : failure.has_value()){
-            return std::format("{} kinds: {}", kinds, failure ? failure->code : "it went on");
+        const std::optional<Pokemon::StoryFailure> failure = step->run(game, state);
+        if (gate.enough ? failure.has_value() : !failure || failure->code != "too_few_kinds"){
+            return std::format("{}, {} kinds: {}", gate.id, gate.kinds, failure ? failure->code : "it went on");
         }
-        if (checkpoint_after_load(light->id, player.needs_training()) != (kinds < 10 ? "07.01" : "07.02")){
-            return std::format("{} kinds: goes on at {}", kinds, checkpoint_after_load(light->id, player.needs_training()));
+        const std::string next = checkpoint_after_load(gate.id, player.needs_training(), player.needs_kinds());
+        if (next != gate.next){
+            return std::format("{}, {} kinds: goes on at {}", gate.id, gate.kinds, next);
         }
     }
 
@@ -1118,6 +1156,13 @@ UnitTestResult check_kinds(CancellableScope& scope){
     if (game.caught() - caught_before != game.kinds() - kinds_before){
         return std::format("a new start: {} catches for {} new kinds", game.caught() - caught_before, game.kinds() - kinds_before);
     }
+    //  There are eleven kinds here, and it does not wait for a twelfth.
+    if (const StoryResult failure = fresh.catch_kinds(route_of(AutoStoryData::Route6_Grass), 30, true)){
+        return std::format("for a while: {}: {}", failure->code, failure->detail);
+    }
+    if (game.kinds() < 7 || game.kinds() > 11){
+        return std::format("for a while: {} kinds", game.kinds());
+    }
     //  What was caught after the last save is gone.
     const size_t caught = game.caught();
     game.forget_kinds();
@@ -1138,6 +1183,7 @@ UnitTestResult check_shop(CancellableScope& scope){
         bool no_shop;
         size_t row;
         Bought bought;
+        const char* checkpoint = "14.01";
     };
     for (const Case& c : {
         Case{"Great Balls", 30000, false, 1, Bought{{1, 51}}},
@@ -1145,14 +1191,17 @@ UnitTestResult check_shop(CancellableScope& scope){
         Case{"too little money for all", 5000, false, 1, Bought{{1, 16}}},
         Case{"too little money for one", 200, false, 1, Bought{}},
         Case{"nobody sells anything", 30000, true, 1, Bought{}},
+        //  Further down than the list shows at first.
+        Case{"Full Restores", 30000, false, 7, Bought{{7, 10}}, "19.02"},
+        Case{"Full Restores, with money for more", 99000, false, 7, Bought{{7, 11}}, "19.02"},
     }){
         MadeUpLetsGo::Settings settings;
         settings.money = c.money;
         settings.no_shop = c.no_shop;
         MadeUpLetsGo game(scope, settings);
-        game.start_at_step("14.01", StepType::SHOP);
+        game.start_at_step(c.checkpoint, StepType::SHOP);
         StoryPlayer player(game);
-        if (const StoryResult failure = player.shop(0, c.row, 5)){
+        if (const StoryResult failure = player.shop(0, c.row, c.row == 7 ? 1 : 5)){
             return std::format("{}: {}: {}", c.name, failure->code, failure->detail);
         }
         if (game.bought() != c.bought){
@@ -1162,6 +1211,125 @@ UnitTestResult check_shop(CancellableScope& scope){
         }
         if (game.look().screen.shows != StoryShows::OTHER){
             return std::format("{}: the clerk still talks", c.name);
+        }
+    }
+    return true;
+}
+
+//  Blocks that only move after a question, and wild Pokemon that come while the
+//  player leans against one.
+UnitTestResult check_blocks(CancellableScope& scope){
+    for (bool asks : {false, true}){
+        MadeUpLetsGo::Settings settings;
+        settings.seed = asks ? 51 : 50;
+        settings.block_asks = asks;
+        settings.wild_at_block = 0.35;
+        MadeUpLetsGo game(scope, settings);
+        game.start_at("18.04");
+        const Played played = play(game, "18.04", "18.04");
+        const char* name = asks ? "with a question" : "without a question";
+        if (played.failure){
+            return std::string(name) + ": " + text_of(*played.failure);
+        }
+        if (game.wrong_pushes() > 0 || played.reloads > 0){
+            return std::format("{}: {} pushes too far, {} reloads", name, game.wrong_pushes(), played.reloads);
+        }
+    }
+    for (double beside : {0.9, -0.7}){
+        MadeUpLetsGo::Settings settings;
+        settings.seed = 52;
+        settings.picture_ms = 150;
+        settings.beside_block = beside;
+        MadeUpLetsGo game(scope, settings);
+        game.start_at("18.05");
+        const Played played = play(game, "18.05", "18.05");
+        if (played.failure){
+            return std::format("{} beside it: ", beside) + text_of(*played.failure);
+        }
+        if (game.wrong_pushes() > 0 || played.reloads > 0){
+            return std::format("{} beside it: {} pushes too far, {} reloads", beside, game.wrong_pushes(), played.reloads);
+        }
+    }
+    return true;
+}
+
+//  The bag between two battles of the Pokemon League.
+UnitTestResult check_medicine(CancellableScope& scope){
+    using Party = std::array<double, 6>;
+    struct Case{
+        const char* name;
+        //  What lies in the pocket before the Full Restores, and if they are there.
+        size_t others;
+        bool has_them;
+        bool goes_round;
+        Party before;
+        Party after;
+        size_t wasted;
+    };
+    for (const Case& c : {
+        Case{"two are hurt", 4, true, false, Party{0.3, 1, 0.6, 0, 1, 1}, Party{1, 1, 1, 0, 1, 1}, 0},
+        Case{"more than it shows at a time", 11, true, false, Party{0.2, 1, 1, 1, 1, 1}, Party{1, 1, 1, 1, 1, 1}, 0},
+        Case{"from the first one to the last one", 11, true, true, Party{1, 0.5, 1, 1, 1, 1}, Party{1, 1, 1, 1, 1, 1}, 0},
+        Case{"nobody is hurt", 4, true, false, Party{1, 0.9, 0, 0.8, 1, 1}, Party{1, 0.9, 0, 0.8, 1, 1}, 0},
+        Case{"nothing that helps", 7, false, false, Party{1, 1, 0.4, 1, 1, 1}, Party{1, 1, 0.4, 1, 1, 1}, 4},
+        Case{"nothing at all", 0, false, false, Party{1, 1, 0.4, 1, 1, 1}, Party{1, 1, 0.4, 1, 1, 1}, 0},
+    }){
+        MadeUpLetsGo::Settings settings;
+        settings.medicines = c.others;
+        settings.pocket_goes_round = c.goes_round;
+        settings.money = c.has_them ? 30000 : 0;
+        MadeUpLetsGo game(scope, settings);
+        StoryPlayer player(game);
+        game.start_at_step("19.02", StepType::SHOP);
+        if (const StoryResult failure = player.shop(0, 7, 1)){
+            return std::format("{}: {}: {}", c.name, failure->code, failure->detail);
+        }
+        game.start_at_step("19.02", StepType::ITEMS);
+        game.hurt_party(c.before);
+        if (const StoryResult failure = player.use_medicine()){
+            return std::format("{}: {}: {}", c.name, failure->code, failure->detail);
+        }
+        if (game.party() != c.after){
+            return std::format("{}: the party has {:.2f}, {:.2f} and {:.2f}", c.name, game.party()[0], game.party()[1], game.party()[2]);
+        }
+        if (game.medicine_wasted() != c.wasted){
+            return std::format("{}: {} things did not help, not {}", c.name, game.medicine_wasted(), c.wasted);
+        }
+        if (game.look().screen.shows != StoryShows::OTHER){
+            return std::format("{}: the bag is still open", c.name);
+        }
+    }
+    return true;
+}
+
+//  The last battles: after a lost one the story goes back to the training, and only
+//  after the last one it is over.
+UnitTestResult check_league(CancellableScope& scope){
+    //  After the nurse and Lorelei.
+    constexpr size_t BRUNO = 2;
+    for (bool wins : {false, true}){
+        MadeUpLetsGo::Settings settings;
+        settings.picture_ms = 150;
+        settings.loses = wins ? 0 : 1;
+        MadeUpLetsGo bruno(scope, settings);
+        StoryPlayer player(bruno);
+        bruno.start_at_step("19.02", StepType::SCENE, BRUNO);
+        StoryResult failure = player.scene(route_of(AutoStoryData::Bruno_ToDoor));
+        if (wins ? failure.has_value() : !failure || failure->code != "battle_lost"){
+            return std::format("Bruno, {}: {}", wins ? "won" : "lost", failure ? failure->code : "it went on");
+        }
+        if (player.needs_training() == wins){
+            return std::format("Bruno, {}: it {}", wins ? "won" : "lost", wins ? "wants to train" : "does not want to train");
+        }
+        MadeUpLetsGo champion(scope, settings);
+        StoryPlayer last(champion);
+        champion.start_at_step("19.02", StepType::THE_END);
+        failure = last.the_end();
+        if (wins ? failure.has_value() : !failure || failure->code != "battle_lost"){
+            return std::format("the Champion, {}: {}", wins ? "won" : "lost", failure ? failure->code : "it went on");
+        }
+        if (champion.ended() != wins || last.needs_training() == wins){
+            return std::format("the Champion, {}: it takes it for {}", wins ? "won" : "lost", last.needs_training() ? "lost" : "won");
         }
     }
     return true;
@@ -1250,6 +1418,9 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("made-up game: too few kinds", check_kinds);
     database.add<Test>("made-up game: a Poke Mart", check_shop);
     database.add<Test>("made-up game: too weak for a gym", check_too_weak);
+    database.add<Test>("made-up game: blocks of stone", check_blocks);
+    database.add<Test>("made-up game: the medicine pocket", check_medicine);
+    database.add<Test>("made-up game: the last battles", check_league);
 }
 
 

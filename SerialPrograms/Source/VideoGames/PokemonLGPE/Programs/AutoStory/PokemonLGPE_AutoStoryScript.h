@@ -71,7 +71,8 @@ enum class StepType{
     //  them, for the experience. Fewer are fine too: it does not fail.
     TRAIN,
     //  The same, but only the kinds that are not caught yet, until "count" kinds
-    //  are (the partner is one of them).
+    //  are (the partner is one of them). "text": "a while" where it goes on with
+    //  the next step once nothing new shows up any more.
     KINDS,
     //  The player stands next to somebody who teaches the partner a move of the
     //  type Electric, or the one of "text". "degrees": where that is. "walk": the
@@ -86,14 +87,26 @@ enum class StepType{
     //  With the partner's Sky Dash, from anywhere outdoors, to the town "text".
     //  "walk": the one that starts where it lands.
     FLY,
-    //  The player stands before the clerk of a Poke Mart, who sells the ball
-    //  "text". "count": how many times ten of them it buys, and one more, or as
-    //  many as there is money for. "degrees": where the clerk is. "walk": the one
+    //  The player stands before the clerk of a Poke Mart, who sells "text": a ball,
+    //  or Full Restores. "count": how many times ten of them it buys, and one more,
+    //  or as many as there is money for. "degrees": where the clerk is. "walk": the one
     //  that comes next. It goes on without them when nobody sells any.
     SHOP,
     //  The player has just come into a Pokemon Center: to the nurse, who heals
     //  the party, and out again. "walk": the one that starts at its door.
     HEAL,
+    //  The player stands next to a big block of stone, which is at "degrees":
+    //  pushes it "count" tiles that way, one after the other. "text": "switch"
+    //  where it goes on until the block lies on a switch and something comes of it.
+    //  "walk": the one that starts where the player stands after it.
+    PUSH,
+    //  In the world: uses medicine out of the bag on who needs it, the last kind in
+    //  the bag first. That is what was bought last. It goes on without it when
+    //  nothing in there helps.
+    ITEMS,
+    //  The last battle, and everything after it until the credits. The game saves by
+    //  itself there.
+    THE_END,
 };
 
 struct StepData{
@@ -108,8 +121,9 @@ struct StepData{
     //  that is one of the type Flying or Psychic. LESSON: "grass" for such a move.
     //  SCENE: "kinds" where the story only goes on for who has caught enough kinds,
     //  "show" where somebody wants to see a Pokemon, and "quiz" for the questions of
-    //  Blaine. SCENE and the WALK after it: "level" where that has to be a strong one. FLY: the town. LIFT: "end"
-    //  where its list is longer than the screen. SHOP: the ball.
+    //  Blaine. SCENE and the WALK after it: "level" where that has to be a strong one.
+    //  KINDS: "a while", see there. FLY: the town. LIFT: "end" where its list is
+    //  longer than the screen. SHOP: what to buy. PUSH: "switch", see there.
     const char* text;
     uint8_t count;
 };

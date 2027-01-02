@@ -267,9 +267,102 @@ const std::vector<WalkSource> WALK_SOURCES = {
     {"MansionB1F_ToLadder", {{6830.4, 6822.7}, {6809.3, 6806.6}}},
     {"Mansion1F_Out", {{154512.3, 154519.7}}},
     {"Cinnabar_GymToCenter", {{155168.0, 155175.4}}},
+    {"Viridian_LandingToForest", {{8719.7, 8722.0}, {580.4, 594.4}}},
+    {"ViridianForest_In", {{600.8, 603.6}, {637.0, 638.5}}},
+    {"ViridianForest_Wild", {{638.5, 663.1}, {691.0, 703.3}}},
+    {"ViridianForest_On", {{638.5, 663.1}, {691.0, 703.3}, {711.1, 713.9}, {828.0, 831.5}, {866.2, 869.8}}},
+    {"Lavender_LandingToTower", {{126063.2, 126067.4}, {119828.8, 119829.4}, {126100.0, 126101.4}}},
+    {"PokemonTower3F_In", {{5581.2, 5586.0}}},
+    {"PokemonTower3F_Wild", {{5586.0, 5582.0}}},
+    {"PokemonTower3F_Back", {{5586.0, 5581.2}}},
+    {"PokemonTower2F_Down", {{5566.3, 5561.0}}},
+    {"RockTunnel1F_In", {{116504.0, 116507.8}, {116816.4, 116822.0}}},
+    {"RockTunnel1F_Wild", {{116822.0, 116816.4}, {116507.8, 116505.2}}},
+    {"RockTunnel1F_Back", {{116822.0, 116816.4}, {116507.8, 116504.0}}},
+    {"DiglettCave_In", {{114615.2, 114617.2}}},
+    {"DiglettCave_Wild", {{114617.2, 114631.8}, {114694.4, 114711.0}}},
+    {"DiglettCave_On", {{114617.2, 114631.8}, {114694.4, 114712.8}}},
+    {"Mansion1F_In", {{6709.4, 6712.8}}},
+    {"Mansion1F_Wild", {{6712.8, 6710.2}}},
+    {"Mansion1F_Back", {{6712.8, 6709.4}}},
+    {"Route21_Wild", {{6508.5, 6517.4}}},
+    {"Route21_In", {{6507.3, 6508.5}}},
+    {"Route21_On", {{6508.5, 6517.4}, {6558.5, 6561.6, 1.1, 0.0}, {6563.2, 6567.1}, {6570.2, 6571.7}}},
+    {"Cerulean_HoleToTree", {{2747.0, 2749.4}, {114835.2, 114838.2, 2.96, -0.03}}},
+    {"Route9_ToCenter", {{3375.0, 3378.6}, {3396.2, 3398.8}, {3458.6, 3472.6}, {3523.6, 3540.4}, {3852.8, 3862.0}, {116074.6, 116078.4}}},
+    {"Fuchsia_LandingToTrace", {{8405.8, 8408.7}}},
+    {"Fuchsia_TraceToGym", {{8433.9, 8436.8}}},
+    {"FuchsiaGym_ToTrainer", {{8464.6, 8471.1}}},
+    {"FuchsiaGym_ToKoga", {{8523.9, 8535.1}}},
+    {"FuchsiaGym_Out", {{8663.6, 8666.7}}},
+    {"Fuchsia_GymToWarden", {{8668.8, 8673.1}}},
+    {"Warden_ToHim", {{8675.2, 8676.1}}},
+    {"Warden_ToDoor", {{8702.5, 8703.2}}},
+    {"Fuchsia_LandingToCenter", {{8405.6, 8405.8}, {0, 0, 0, 1.5}}},
+    {"ViridianGym_ToTamer", {{8819.8, 8824.0}}, {{8820.8, 8823.35}}},
+    {"ViridianGym_ToAceTrainer", {{8867.2, 8875.3}}, {{8867.5, 8872.05}, {8872.35, 8874.1}}},
+    {"ViridianGym_ToBlackBelt", {{8904.6, 8913.1}}, {{8905.1, 8908.9}, {8910.05, 8912.25}}},
+    {"ViridianGym_ToGiovanni", {{8942.0, 8948.4}}, {{8942.85, 8943.55}}},
+    {"ViridianGym_Out", {{9079.2, 9092.1}}, {{9083.15, 9088.75}, {9089.3, 9090.75}}},
+    {"Viridian_LandingToTrace", {{8719.7, 8724.9}}},
+    {"Lab_MegaToDoor", {{8773.5, 8774.9}}},
+    {"Pallet_AfterLab", {{8802.2, 8803.8}}},
+    {"Viridian_LandingToGym", {{8719.7, 8722.4}, {8814.6, 8817.2}}},
+    {"Viridian_LandingToCenter", {{8719.7, 8719.9}, {0, 0, 0, 1.5}}},
+    {"Viridian_AfterGym", {{9104.2, 9106.0}}},
+    {"Viridian_CenterToRoute22", {{8719.7, 8722.0}, {9107.4, 9111.5}, {9112.7, 9116.4}}},
+    {"Route22_ToGate", {{9226.0, 9237.0}}},
+    {"LeagueGate_Through", {{9238.8, 9241.9}, {9244.2, 9245.1}}},
+    {"Route23_ToWater", {{9246.9, 9263.2}}},
+    {"Route23_OverWater", {{9266.8, 9268.5}, {9271.2, 9276.0}, {9279.2, 9282.9}}},
+    {"Route23_ToCave", {{9283.0, 9286.9}, {9290.1, 9294.2}, {9296.9, 9298.1}}},
+    {"VictoryRoad1F_ToBlock", {{9299.7, 9303.0}}},
+    {"VictoryRoad1F_ToTrainer", {{9317.3, 9325.0}}},
+    {"VictoryRoad1F_ToLadder", {{9375.4, 9379.1}, {9380.6, 9383.7}}},
+    {"VictoryRoad2F_ToBlock", {{9385.4, 9388.3}}},
+    {"VictoryRoad2F_AboveBlock", {{9389.8, 9390.8}}},
+    {"VictoryRoad2F_BesideBlock", {{9391.8, 9392.8}}},
+    {"VictoryRoad2F_ToTrainer", {{9402.9, 9405.3}}},
+    {"VictoryRoad2F_ToLadder", {{9465.6, 9476.3}}},
+    {"VictoryRoad3F_ToBlock", {{9478.0, 9482.7}}},
+    {"VictoryRoad3F_ToHealer", {{9483.5, 9484.9}}},
+    {"VictoryRoad3F_BesideBlock1", {{9488.2, 9489.1}}},
+    {"VictoryRoad3F_AboveBlock1", {{9492.1, 9493.3}}},
+    {"VictoryRoad3F_BesideBlock2", {{9494.4, 9495.2}}},
+    {"VictoryRoad3F_AboveBlock2", {{9501.9, 9502.8}}},
+    {"VictoryRoad3F_LeftOfBlock", {{9507.5, 9508.5}}},
+    {"VictoryRoad3F_ToTrainer", {{9517.0, 9532.4}}},
+    {"VictoryRoad3F_ToBlock2", {{9601.4, 9604.3}, {9605.6, 9606.9}}},
+    {"VictoryRoad3F_IntoHole", {{9609.7, 9611.2}}},
+    {"VictoryRoad2F_FromHole", {{9612.3, 9613.6}}},
+    {"VictoryRoad2F_ToTrainer2", {{9657.2, 9661.7}}},
+    {"VictoryRoad2F_ToLadder2", {{9721.4, 9723.0}}},
+    {"VictoryRoad1F_ToLadder2", {{9724.4, 9726.8}, {9730.0, 9731.6}}},
+    {"VictoryRoad_Out", {{9733.3, 9736.5}}},
+    {"Plateau_ToScene", {{9737.9, 9742.7}}},
+    {"Plateau_ToLeague", {{9770.8, 9774.8}}},
+    {"Plateau_ToCave", {{9770.8, 9770.8}, {9742.9, 9737.9, 2.0, -3.75}}},
+    {"VictoryRoad_In", {{9736.5, 9733.6}}},
+    {"VictoryRoad_Wild", {{9733.6, 9735.2}}},
+    {"VictoryRoad_Back", {{9733.6, 9736.5}}},
+    {"VictoryRoad1F_AtBlock", {{9308.4, 9307.7}, {9303.0, 9301.5}}},
+    {"Lorelei_ToHer", {{9794.5, 9797.0}}},
+    {"Lorelei_ToDoor", {{9901.0, 9903.3}}},
+    {"Bruno_ToHim", {{9905.2, 9908.0}}},
+    {"Agatha_ToHer", {{10020.6, 10023.0}}},
+    {"Agatha_ToDoor", {{10145.6, 10147.5}}},
+    {"Lance_ToHim", {{10149.5, 10149.9}, {10160.4, 10162.6}}},
+    {"Lance_ToDoor", {{10304.3, 10305.0}, {10316.6, 10317.5}}},
+    {"Champion_ToHim", {{10319.4, 10322.2}}},
+    {"League_ToNurse", {{162639.9, 162640.5}, {162641.3, 162643.0}}},
+    {"League_NurseToShop", {{162661.2, 162662.0}, {162663.2, 162667.2}}},
+    {"League_ShopToDoor", {{162667.2, 162665.35}, {162703.8, 162705.1}, {162707.9, 162708.3}, {162715.3, 162717.1}}},
+    {"Bruno_ToDoor", {{10009.6, 10011.2}, {10017.6, 10018.6}}},
+    {"Plateau_FromCave", {{9737.9, 9742.9}, {9770.8, 9770.8, -2.0, 3.75}}},
 };
 const std::vector<std::string> WALKS_ON_WATER = {
     "Route21_ToIsland", "Route21_ToCinnabar",
+    "Route21_In", "Route21_Wild", "Route21_On", "Route23_OverWater",
 };
 
 namespace{
@@ -303,6 +396,12 @@ Step train(const std::string& place, const std::string& label, int count){
 Step kinds(const std::string& place, const std::string& label, int count){
     return {.type = "KINDS", .label = label, .walk = place, .count = count};
 }
+//  The same, but it goes on with the next step once nothing new shows up.
+Step kinds_for_a_while(const std::string& place, const std::string& label, int count){
+    Step step = kinds(place, label, count);
+    step.text = "a while";
+    return step;
+}
 //  "next": the walk on the floor of row "row" of the list. "degrees": the way to
 //  the doors.
 Step lift(const std::string& next, const std::string& label, int degrees, int row){
@@ -329,9 +428,28 @@ Step lesson_for_grass(const std::string& next, const std::string& label, int deg
     step.text = "grass";
     return step;
 }
-//  Before the clerk of a Poke Mart: buys one and "tens" times ten of this ball.
-Step shop(const std::string& next, const std::string& label, int degrees, const std::string& ball, int tens){
-    return {.type = "SHOP", .label = label, .walk = next, .degrees = degrees, .text = ball, .count = tens};
+//  Before the clerk of a Poke Mart: buys one and "tens" times ten of this. row_of_ware()
+//  in PokemonLGPE_AutoStoryPlan.cpp has to know it.
+Step shop(const std::string& next, const std::string& label, int degrees, const std::string& ware, int tens){
+    return {.type = "SHOP", .label = label, .walk = next, .degrees = degrees, .text = ware, .count = tens};
+}
+//  Uses what was bought last on who needs it. "next": the walk that comes next.
+Step medicine(const std::string& next, const std::string& label){
+    return {.type = "ITEMS", .label = label, .walk = next};
+}
+//  The last battle, until the credits.
+Step the_end(const std::string& label){
+    return {.type = "THE_END", .label = label, .walk = ""};
+}
+//  "next": the walk that starts where the player stands after it. "tiles": how far
+//  the block goes.
+Step push(const std::string& next, const std::string& label, int degrees, int tiles){
+    return {.type = "PUSH", .label = label, .walk = next, .degrees = degrees, .count = tiles};
+}
+Step push_onto_switch(const std::string& next, const std::string& label, int degrees, int tiles){
+    Step step = push(next, label, degrees, tiles);
+    step.text = "switch";
+    return step;
 }
 //  Against opponents that Double Kick works best on.
 Step kicks(Step step){
@@ -976,6 +1094,243 @@ const std::vector<Chapter> STORY = {
             walk("Cinnabar_GymToCenter", "DOOR", "Back to the Pokemon Center", 0),
             heal("Cinnabar_CenterToGym", "The nurse heals the party"),
         }, "Volcano"},
+    }},
+    {"Fifty kinds and Koga", {
+        {"16.01", "More Great Balls", "Cinnabar Island, before the Pokemon Center", {
+            fly("Saffron_LandingToMart", "With Sky Dash to Saffron City", "Saffron City"),
+            walk("Saffron_LandingToMart", "DOOR", "To the Poke Mart", 0),
+            walk("SaffronMart_ToClerk", "STAND", "To the clerk"),
+            shop("SaffronMart_Out", "Buys 51 Great Balls, or as many as there is money for", 0, "Great Ball", 5),
+            walk("SaffronMart_Out", "DOOR", "Out of the Poke Mart", 180),
+        }, "", true},
+        {"16.02", "Kinds in the Pokemon Tower", "Saffron City, before the Poke Mart", {
+            fly("Lavender_LandingToTower", "With Sky Dash to Lavender Town", "Lavender Town"),
+            walk("Lavender_LandingToTower", "DOOR", "Into the Pokemon Tower", 0),
+            walk("PokemonTower1F_ToStairs", "DOOR", "To the stairs"),
+            walk("PokemonTower2F", "DOOR", "To the stairs to the third floor"),
+            walk("PokemonTower3F_In", "STAND", "Away from the stairs"),
+            kinds_for_a_while("PokemonTower3F_Wild", "Catches kinds that it has not caught yet, for as long as new ones show up", 50),
+            walk("PokemonTower3F_Back", "DOOR", "Back to the stairs"),
+            walk("PokemonTower2F_Down", "DOOR", "Down the stairs"),
+            walk("PokemonTower1F_ToDoor", "DOOR", "Out of the tower", 180),
+        }, "", true},
+        {"16.03", "Kinds in Viridian Forest", "Lavender Town, before the Pokemon Tower", {
+            fly("Viridian_LandingToForest", "With Sky Dash to Viridian City", "Viridian City"),
+            walk("Viridian_LandingToForest", "DOOR", "Over Route 2 to the gate of the forest", 0),
+            walk("ForestGateSouth", "DOOR", "Through the gate", 0),
+            walk("ViridianForest_In", "STAND", "Into the forest"),
+            kinds_for_a_while("ViridianForest_Wild", "Catches kinds that it has not caught yet, for as long as new ones show up", 50),
+            walk("ViridianForest_On", "DOOR", "Through the forest", 0),
+            walk("ForestGateNorth", "DOOR", "Through the gate", 0),
+        }, "", true},
+        {"16.04", "Kinds in Diglett's Cave", "Route 2, north of the forest", {
+            fly("Vermilion_CenterToCave", "With Sky Dash to Vermilion City", "Vermilion City"),
+            walk("Vermilion_CenterToCave", "DOOR", "Over Route 11 to Diglett's Cave", 0),
+            walk("DiglettSouth_ToLadder", "DOOR", "To the ladder"),
+            walk("DiglettCave_In", "STAND", "Into the cave"),
+            kinds_for_a_while("DiglettCave_Wild", "Catches kinds that it has not caught yet, for as long as new ones show up", 50),
+            walk("DiglettCave_On", "DOOR", "Through the cave"),
+            walk("DiglettNorth_ToDoor", "DOOR", "Out of the cave", 180),
+        }, "", true},
+        {"16.05", "Kinds in Rock Tunnel", "Route 2, before Diglett's Cave", {
+            fly("Cerulean_CenterToHouse", "With Sky Dash to Cerulean City", "Cerulean City"),
+            walk("Cerulean_CenterToHouse", "DOOR", "To the house where Team Rocket broke in", 0),
+            walk("CeruleanHouse_ToHole", "DOOR", "Out through the hole in the wall", 75),
+            walk("Cerulean_HoleToTree", "TALK", "To the tree at the east end of the city"),
+            scene("Route9_ToCenter", "The partner chops it down"),
+            walk("Route9_ToCenter", "DOOR", "Over Route 9 to the Pokemon Center of Route 10", 0),
+            heal("Route10_ToTree", "The nurse heals the party"),
+            walk("Route10_ToTree", "TALK", "To the tree next to it", 270),
+            scene("Route10_ToTunnel", "The partner chops it down"),
+            walk("Route10_ToTunnel", "DOOR", "Into Rock Tunnel", 0),
+            walk("RockTunnel1F_In", "STAND", "Away from the door; the partner lights the cave up when it is dark"),
+            kinds_for_a_while("RockTunnel1F_Wild", "Catches kinds that it has not caught yet, for as long as new ones show up", 50),
+            walk("RockTunnel1F_Back", "DOOR", "Back out", 180),
+        }, "", true},
+        {"16.06", "Kinds on the sea", "Route 10, before Rock Tunnel", {
+            fly("Pallet_LandingToWater", "With Sky Dash to Pallet Town", "Pallet Town"),
+            walk("Pallet_LandingToWater", "TALK", "To the water south of Pallet Town", 180),
+            scene("Route21_In", "The partner takes the player onto the sea with Sea Skim"),
+            walk("Route21_In", "STAND", "Away from the shore"),
+            kinds_for_a_while("Route21_Wild", "Catches kinds that it has not caught yet, for as long as new ones show up", 50),
+            walk("Route21_On", "TALK", "On over the sea, and over the small island in it", 180),
+            scene("Route21_ToCinnabar", "Onto the sea again"),
+            walk("Route21_ToCinnabar", "STAND", "Over the sea to Cinnabar Island"),
+        }, "", true},
+        {"16.07", "Kinds in the Pokemon Mansion", "the north shore of Cinnabar Island", {
+            fly("Cinnabar_CenterToMansion", "With Sky Dash to the Pokemon Center", "Cinnabar Island"),
+            walk("Cinnabar_CenterToMansion", "DOOR", "To the Pokemon Mansion", 0),
+            walk("Mansion1F_In", "STAND", "Away from the door"),
+            kinds_for_a_while("Mansion1F_Wild", "Catches kinds that it has not caught yet, for as long as new ones show up", 50),
+            train("Mansion1F_Wild", "Catches up to ten, for the experience", 10),
+            walk("Mansion1F_Back", "DOOR", "Out of the mansion", 180),
+            walk("Cinnabar_MansionToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("Cinnabar_CenterToGym", "The nurse heals the party"),
+        }, "", true},
+        {"16.08", "Koga", "Cinnabar Island, before the Pokemon Center", {
+            fly("Fuchsia_LandingToTrace", "With Sky Dash to Fuchsia City", "Fuchsia City"),
+            walk("Fuchsia_LandingToTrace", "SCENE", "Towards the gym"),
+            scene("Fuchsia_TraceToGym", "Jessie and James run off, and the player finds the Gold Teeth"),
+            walk("Fuchsia_TraceToGym", "DOOR", "To the gym", 0),
+            for_kinds(scene("FuchsiaGym_ToTrainer", "A man at the entrance asks for fifty kinds of Pokemon, and Koga shows himself")),
+            walk("FuchsiaGym_ToTrainer", "SCENE", "Through the mist, past the walls that nobody sees"),
+            scene("FuchsiaGym_ToKoga", "The battle with a trainer in the mist"),
+            walk("FuchsiaGym_ToKoga", "SCENE", "On through the mist to Koga"),
+            scene("FuchsiaGym_Out", "The battle with Koga (Weezing, Muk, Golbat, Venomoth)"),
+            walk("FuchsiaGym_Out", "DOOR", "Out of the gym", 180),
+        }, "Soul"},
+        {"16.09", "Strong Push", "Fuchsia City, before the gym", {
+            walk("Fuchsia_GymToWarden", "DOOR", "To the house of the Warden", 0),
+            walk("Warden_ToHim", "TALK", "To the Warden", 300),
+            scene("Warden_ToDoor", "He gets his Gold Teeth back, and the partner learns Strong Push"),
+            walk("Warden_ToDoor", "DOOR", "Out of the house", 180),
+            fly("Fuchsia_LandingToCenter", "With Sky Dash to the Pokemon Center", "Fuchsia City"),
+            walk("Fuchsia_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Fuchsia_ToLapras", "The nurse heals the party"),
+        }},
+    }},
+    {"Giovanni in Viridian City", {
+        {"17.01", "The Mega Stones", "Fuchsia City, before the Pokemon Center", {
+            fly("Viridian_LandingToTrace", "With Sky Dash to Viridian City", "Viridian City"),
+            walk("Viridian_LandingToTrace", "SCENE", "To the rival before the gym"),
+            scene("Lab_MegaToDoor", "The rival takes the player to Professor Oak, for the Mega Stones"),
+            walk("Lab_MegaToDoor", "DOOR", "Out of the lab", 180),
+            scene("Pallet_AfterLab", "A talk in Pallet Town"),
+            walk("Pallet_AfterLab", "STAND", "Away from the lab"),
+        }},
+        {"17.02", "Training for Giovanni", "Pallet Town", {
+            fly("Cinnabar_CenterToMansion", "With Sky Dash to Cinnabar Island", "Cinnabar Island"),
+            walk("Cinnabar_CenterToMansion", "DOOR", "To the Pokemon Mansion", 0),
+            walk("Mansion1F_In", "STAND", "Away from the door"),
+            train("Mansion1F_Wild", "Catches up to fifteen, for the experience", 15),
+            walk("Mansion1F_Back", "DOOR", "Out of the mansion", 180),
+            fly("Viridian_LandingToCenter", "With Sky Dash to the Pokemon Center", "Viridian City"),
+            walk("Viridian_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Viridian_LandingToGym", "The nurse heals the party"),
+        }, "", true},
+        {"17.03", "Giovanni", "Viridian City, before the Pokemon Center", {
+            walk("Viridian_LandingToGym", "DOOR", "To the gym", 0),
+            walk("ViridianGym_ToTamer", "SCENE", "Over the arrows on the floor to the Tamer"),
+            scene("ViridianGym_ToAceTrainer", "The battle against him (Nidorino, Rhyhorn)"),
+            walk("ViridianGym_ToAceTrainer", "SCENE", "Over the arrows to the Ace Trainer"),
+            scene("ViridianGym_ToBlackBelt", "The battle against him (Nidoking)"),
+            walk("ViridianGym_ToBlackBelt", "SCENE", "Over the arrows to the Black Belt"),
+            scene("ViridianGym_ToGiovanni", "The battle against him (Graveler)"),
+            walk("ViridianGym_ToGiovanni", "SCENE", "To Giovanni"),
+            scene("ViridianGym_Out", "The battle with Giovanni (Dugtrio, Nidoking, Rhydon, Nidoqueen)"),
+            walk("ViridianGym_Out", "DOOR", "Over the arrows out of the gym", 180),
+            scene("Viridian_AfterGym", "Blue waits outside"),
+            walk("Viridian_AfterGym", "STAND", "Away from the gym"),
+            fly("Viridian_LandingToCenter", "With Sky Dash to the Pokemon Center", "Viridian City"),
+            walk("Viridian_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Viridian_CenterToRoute22", "The nurse heals the party"),
+        }, "Earth"},
+    }},
+    {"Victory Road", {
+        {"18.01", "The rival on Route 22", "Viridian City, before the Pokemon Center", {
+            walk("Viridian_CenterToRoute22", "SCENE", "Out of Viridian City to the west, onto Route 22"),
+            scene("Route22_ToGate", "The battle with the rival (Pidgeot, Vileplume, Marowak, and Jolteon or Raichu)"),
+            walk("Route22_ToGate", "DOOR", "Over Route 22 to the gate", 0),
+            walk("LeagueGate_Through", "DOOR", "Through the gate, past the guard", 0),
+        }},
+        {"18.02", "Route 23", "Route 23, north of the gate", {
+            walk("Route23_ToWater", "TALK", "Past the guards to the water", 0),
+            scene("Route23_OverWater", "The partner takes the player onto the water with Sea Skim"),
+            walk("Route23_OverWater", "STAND", "Over the water, past the guards"),
+            walk("Route23_ToCave", "DOOR", "Past the last guards to Victory Road", 0),
+        }},
+        {"18.03", "Victory Road, the first floor", "Victory Road, at the entrance", {
+            walk("VictoryRoad1F_ToBlock", "TALK", "To the block of stone", 90),
+            scene("VictoryRoad1F_AtBlock", "The partner makes it move, with Strong Push"),
+            push_onto_switch("VictoryRoad1F_ToTrainer", "Pushes it to the right, onto the switch", 90, 1),
+            scene("VictoryRoad1F_ToTrainer", "A wall comes down"),
+            walk("VictoryRoad1F_ToTrainer", "SCENE", "To the Ace Trainer"),
+            scene("VictoryRoad1F_ToLadder", "The battle against her (Kangaskhan, Venusaur)"),
+            walk("VictoryRoad1F_ToLadder", "DOOR", "To the ladder", 0),
+        }},
+        {"18.04", "Victory Road, the second floor", "Victory Road, on the second floor", {
+            walk("VictoryRoad2F_ToBlock", "STAND", "To the block of stone"),
+            push("VictoryRoad2F_AboveBlock", "Pushes it to the left", 270, 1),
+            walk("VictoryRoad2F_AboveBlock", "STAND", "Around it"),
+            push("VictoryRoad2F_BesideBlock", "Pushes it down", 180, 1),
+            walk("VictoryRoad2F_BesideBlock", "STAND", "Around it"),
+            push_onto_switch("VictoryRoad2F_ToTrainer", "Pushes it to the left, onto the switch", 270, 2),
+            scene("VictoryRoad2F_ToTrainer", "A wall comes down"),
+            walk("VictoryRoad2F_ToTrainer", "SCENE", "To the Juggler"),
+            scene("VictoryRoad2F_ToLadder", "The battle against him (Hypno, Slowbro)"),
+            walk("VictoryRoad2F_ToLadder", "DOOR", "To the ladder", 0),
+        }},
+        {"18.05", "Victory Road, the third floor", "Victory Road, on the third floor", {
+            walk("VictoryRoad3F_ToBlock", "STAND", "To the block of stone"),
+            push("VictoryRoad3F_ToHealer", "Pushes it up", 0, 1),
+            walk("VictoryRoad3F_ToHealer", "TALK", "Around it to the Ace Trainer at the wall", 0),
+            scene("VictoryRoad3F_BesideBlock1", "She heals the party"),
+            walk("VictoryRoad3F_BesideBlock1", "STAND", "Around the block"),
+            push("VictoryRoad3F_AboveBlock1", "Pushes it to the left, twice", 270, 2),
+            walk("VictoryRoad3F_AboveBlock1", "STAND", "Around it"),
+            push("VictoryRoad3F_BesideBlock2", "Pushes it down", 180, 1),
+            walk("VictoryRoad3F_BesideBlock2", "STAND", "Around it"),
+            push("VictoryRoad3F_AboveBlock2", "Pushes it to the left, four times", 270, 4),
+            walk("VictoryRoad3F_AboveBlock2", "STAND", "Around it"),
+            push("VictoryRoad3F_LeftOfBlock", "Pushes it down, three times", 180, 3),
+            walk("VictoryRoad3F_LeftOfBlock", "STAND", "Around it"),
+            push_onto_switch("VictoryRoad3F_ToTrainer", "Pushes it to the right, onto the switch", 90, 1),
+            scene("VictoryRoad3F_ToTrainer", "A wall comes down"),
+            walk("VictoryRoad3F_ToTrainer", "SCENE", "To the next Ace Trainer"),
+            scene("VictoryRoad3F_ToBlock2", "The battle against her (Jynx, Golbat, Arcanine)"),
+            walk("VictoryRoad3F_ToBlock2", "STAND", "To the other block"),
+            push("VictoryRoad3F_IntoHole", "Pushes it into the hole", 90, 1),
+            walk("VictoryRoad3F_IntoHole", "DOOR", "After it into the hole", 90),
+        }},
+        {"18.06", "Out of Victory Road", "Victory Road, on the second floor, below the hole", {
+            walk("VictoryRoad2F_FromHole", "STAND", "To the block that fell down"),
+            push_onto_switch("VictoryRoad2F_ToTrainer2", "Pushes it all the way to the left, onto the switch", 270, 18),
+            scene("VictoryRoad2F_ToTrainer2", "A wall comes down"),
+            walk("VictoryRoad2F_ToTrainer2", "SCENE", "To the Poke Maniac"),
+            scene("VictoryRoad2F_ToLadder2", "The battle against him (Lickitung, Onix, Blastoise)"),
+            walk("VictoryRoad2F_ToLadder2", "DOOR", "To the ladder", 0),
+            walk("VictoryRoad1F_ToLadder2", "DOOR", "To the next ladder", 0),
+            walk("VictoryRoad_Out", "DOOR", "Out of Victory Road", 180),
+        }},
+        {"18.07", "Indigo Plateau", "Indigo Plateau, before Victory Road", {
+            walk("Plateau_ToScene", "SCENE", "To the building of the Pokemon League"),
+            scene("Plateau_ToLeague", "The partner looks at it"),
+        }},
+    }},
+    {"The Pokemon League", {
+        {"19.01", "Training for the Pokemon League", "Indigo Plateau, before the building", {
+            walk("Plateau_ToCave", "DOOR", "Back to Victory Road", 0),
+            walk("VictoryRoad_In", "STAND", "Away from the entrance"),
+            train("VictoryRoad_Wild", "Catches up to twenty, for the experience", 20),
+            walk("VictoryRoad_Back", "DOOR", "Out of Victory Road", 180),
+            walk("Plateau_FromCave", "STAND", "To the building of the Pokemon League"),
+        }, "", true},
+        {"19.02", "The Elite Four and the Champion", "Indigo Plateau, before the building", {
+            walk("Plateau_ToLeague", "DOOR", "Into the building", 0),
+            walk("League_ToNurse", "TALK", "To the nurse", 0),
+            scene("League_NurseToShop", "She heals the party"),
+            walk("League_NurseToShop", "STAND", "To the shop on the left"),
+            shop("League_ShopToDoor", "Buys eleven Full Restores, or as many as there is money for", 0, "Full Restore", 1),
+            walk("League_ShopToDoor", "DOOR", "Into the Pokemon League", 0),
+            walk("Lorelei_ToHer", "SCENE", "To Lorelei"),
+            scene("Lorelei_ToDoor", "The battle with Lorelei (Dewgong, Jynx, Cloyster, Lapras, Slowbro)"),
+            medicine("Lorelei_ToDoor", "Uses Full Restores on who lost HP"),
+            walk("Lorelei_ToDoor", "DOOR", "Past her to the next room", 0),
+            walk("Bruno_ToHim", "SCENE", "To Bruno"),
+            kicks(scene("Bruno_ToDoor", "The battle with Bruno (Onix, Hitmonchan, Hitmonlee, Machamp, Poliwrath)")),
+            medicine("Bruno_ToDoor", "Uses Full Restores on who lost HP"),
+            walk("Bruno_ToDoor", "DOOR", "Past him to the next room", 0),
+            walk("Agatha_ToHer", "SCENE", "To Agatha"),
+            scene("Agatha_ToDoor", "The battle with Agatha (Arbok, Gengar, Golbat, Weezing, Gengar)"),
+            medicine("Agatha_ToDoor", "Uses Full Restores on who lost HP"),
+            walk("Agatha_ToDoor", "DOOR", "Past her to the next room", 0),
+            walk("Lance_ToHim", "SCENE", "To Lance"),
+            scene("Lance_ToDoor", "The battle with Lance (Seadra, Aerodactyl, Gyarados, Charizard, Dragonite)"),
+            medicine("Lance_ToDoor", "Uses Full Restores on who lost HP"),
+            walk("Lance_ToDoor", "DOOR", "Past him to the last room", 0),
+            walk("Champion_ToHim", "SCENE", "To the Champion: the rival"),
+            the_end("The battle with the Champion (Pidgeot, Vileplume, Rapidash, Marowak, Slowbro, and Jolteon or Raichu), the Hall of Fame and the credits"),
+        }},
     }},
 };
 

@@ -57,14 +57,15 @@ struct Step{
     //  after it.
     std::string walk;
     //  WALK: a WalkEnd, and the way to face or to push there, in degrees
-    //  clockwise from up (-1: the way the walk goes).
+    //  clockwise from up (-1: the way the walk goes). PUSH: the way the block goes.
     std::string end = "STAND";
     int degrees = -1;
     //  CATCH: the names. WALK and SCENE: "fighting" where a move of that type is
-    //  the best start of a battle. FLY: the town.
+    //  the best start of a battle. FLY: the town. PUSH: "switch" where the block
+    //  has to get onto one.
     std::string text = "";
     //  CATCH and TRAIN. LIFT: the row of the floor, from 0; with the text "end"
-    //  counted from the last one.
+    //  counted from the last one. PUSH: how many tiles.
     int count = 0;
 };
 struct Segment{
