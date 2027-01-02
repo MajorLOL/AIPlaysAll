@@ -74,6 +74,10 @@ constexpr int SLOT_X[2] = {88, 230};
 constexpr int SLOT_Y[3] = {48, 108, 168};
 
 constexpr int HOLD_MS = 90;
+//  The D-pad is held shorter at first: the list of languages at the start of the game goes on
+//  while it is held. And down to this where the cursor still goes too far.
+constexpr int PAD_MS = 50;
+constexpr int SHORTEST_MS = 20;
 constexpr int MOST_ANSWERS = 16;
 
 
@@ -209,10 +213,10 @@ void FieldMenus::say_once(const std::string& text){
         m_console.log(text, Say::PLAIN);
     }
 }
-void FieldMenus::press(const char* button, double wait_ms){
+void FieldMenus::press(const char* button, double wait_ms, int hold_ms){
     UsumRng::Press what;
     what.buttons.emplace_back(button);
-    m_console.press(what, HOLD_MS);
+    m_console.press(what, hold_ms <= 0 ? HOLD_MS : hold_ms);
     if (wait_ms > 0){
         m_console.wait(wait_ms);
     }
@@ -613,6 +617,7 @@ bool FieldMenus::learn(Window& window, bool sideways, bool deep, double settle_m
         return !looks.back().empty();
     };
 
+    const int pad_ms = settle_ms < 900 ? PAD_MS : HOLD_MS;
     //  What changes by itself is not it.
     for (int c = 0; c < 5; c++){
         if (!look(Step::NOTHING)){
@@ -623,7 +628,7 @@ bool FieldMenus::learn(Window& window, bool sideways, bool deep, double settle_m
     Best best;
     int presses = 0;
     while (presses < MOST_ANSWERS){
-        press(next, settle_ms);
+        press(next, settle_ms, pad_ms);
         presses++;
         if (!look(Step::NEXT)){
             return false;
@@ -639,8 +644,10 @@ bool FieldMenus::learn(Window& window, bool sideways, bool deep, double settle_m
     }
     //  Where nothing is seen it goes back as often as it went on.
     const int backs = best.followed.next == 0 ? presses : 3;
+    int gone_back = 0;
     for (int c = 0; c < backs; c++){
-        press(back, settle_ms);
+        press(back, settle_ms, pad_ms);
+        gone_back++;
         if (!look(Step::BACK)){
             return false;
         }
@@ -656,6 +663,10 @@ bool FieldMenus::learn(Window& window, bool sideways, bool deep, double settle_m
     best = best_now();
 
     if (best.followed.next == 0 || best.followed.back == 0){
+        //  (Something else changed by chance, and it did not go back all the way.)
+        for (; gone_back < presses; gone_back++){
+            press(back, settle_ms, pad_ms);
+        }
         std::string changed;
         int count = 0;
         for (size_t c = 4; c < looks[0][0].bytes.size() && count < 16; c++){
@@ -748,6 +759,7 @@ bool FieldMenus::learn(Window& window, bool also_sideways){
 bool FieldMenus::move_to(const Window& window, int which){
     const bool sideways = m_layouts[window.vtable].sideways;
     int lost = 0;
+    int hold_ms = PAD_MS;
     for (int c = 0; c < 30 && lost < 4; c++){
         const int now = cursor_of(window);
         if (now < 0){
@@ -761,8 +773,10 @@ bool FieldMenus::move_to(const Window& window, int which){
             }
             continue;
         }
-        press(which > now ? (sideways ? "RIGHT" : "DOWN") : (sideways ? "LEFT" : "UP"), 0);
+        press(which > now ? (sideways ? "RIGHT" : "DOWN") : (sideways ? "LEFT" : "UP"), 0, hold_ms);
         lost = wait_until(1200, [&]{ return cursor_of(window) != now; }) ? 0 : lost + 1;
+        const int then = cursor_of(window);
+        hold_ms = lost != 0 ? HOLD_MS : then >= 0 && std::abs(then - now) > 1 ? std::max(hold_ms * 2 / 3, SHORTEST_MS) : hold_ms;
     }
     say("The cursor does not get to answer " + std::to_string(which + 1) + ". It is " + window_text(window) + ".", Say::BAD);
     return false;
@@ -1317,7 +1331,7 @@ std::optional<GameOptions> FieldMenus::options(){
 }
 
 //  On the screen of the options. The rows go around; the values stop at both ends.
-void FieldMenus::change_options(uint32_t now, uint32_t wanted){
+void FieldMenus::change_options(uint32_t now, uint32_t wanted, int pad_ms){
     Window window;
     window.address = m_world.find_object("Config", CONFIG_FRAME, 2).value_or(0);
     window.vtable = window.address != 0 ? word(window.address) : 0;
@@ -1340,14 +1354,14 @@ void FieldMenus::change_options(uint32_t now, uint32_t wanted){
             }
         }else{
             for (; at < row; at++){
-                press("DOWN", 350);
+                press("DOWN", 350, pad_ms);
             }
         }
         //  To an end it can press too often.
         const bool end = to == 0 || to == option.values - 1;
         const int presses = std::min(std::abs(to - from), option.values) + (end ? 1 : 0);
         for (int c = 0; c < presses; c++){
-            press(to < from ? "LEFT" : "RIGHT", 350);
+            press(to < from ? "LEFT" : "RIGHT", 350, pad_ms);
         }
     }
 }
@@ -1378,7 +1392,7 @@ bool FieldMenus::set_options(const GameOptions& wish){
             break;
         }
         m_console.wait(900);
-        change_options(now, wanted);
+        change_options(now, wanted, c % 2 == 0 ? HOLD_MS : PAD_MS);
         //  A keeps them, and goes back to the menu.
         bool closed = false;
         for (int i = 0; i < 4 && !closed; i++){

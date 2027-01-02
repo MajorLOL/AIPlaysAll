@@ -68,7 +68,7 @@ public:
         word(OPTIONS + 4, 0x12340001);
         few_entries();
         tick();
-        pressed_now = [this](const UsumRng::Press& what, int){
+        pressed_now = [this](const UsumRng::Press& what, int hold_ms){
             const std::string button = what.buttons.empty() ? "" : what.buttons[0];
             const int x = what.touch_x;
             const int y = what.touch_y;
@@ -77,6 +77,10 @@ public:
                 return;
             }
             at(now() + reaction_ms, [=, this]{ happens(button, x, y); });
+            const bool pad = button == "DOWN" || button == "UP" || button == "RIGHT" || button == "LEFT";
+            for (double ms = again_ms; pad && again_ms > 0 && ms < hold_ms; ms += again_ms){
+                at(now() + reaction_ms + ms, [=, this]{ happens(button, x, y); });
+            }
         };
     }
 
@@ -88,6 +92,8 @@ public:
     bool cursor_hidden = false;
     bool stops_at_the_ends = false;
     double reaction_ms = 60;
+    //  While the D-pad is held the cursor goes on, each time after so long. 0: it does not.
+    double again_ms = 0;
     std::set<size_t> lost;
     int lose_every = 0;
     bool menu_works = true;
@@ -551,6 +557,7 @@ public:
         for (int c = 1; c <= 9; c++){
             ask("press " + std::to_string(c) + " is lost", [&](MenuGame& game){ game.lost = {(size_t)c}; }, {{2, 1}, {3, 2}});
         }
+        ask("it goes on while the D-pad is held", [](MenuGame& game){ game.again_ms = 66.7; game.stops_at_the_ends = true; }, {{2, 1}, {3, 1}, {2, 0}, {5, 3}});
         ask("every fourth press is lost", [](MenuGame& game){ game.lose_every = 4; }, {{3, 2}, {2, 1}});
         const std::string blind = ask("no cursor to see", [](MenuGame& game){ game.cursor_hidden = true; }, {{2, 1}, {3, 2}, {2, 0}});
         check(blind.find("counts from the first one to answer 2") != std::string::npos, "the log does not say that it counts:\n" + blind);

@@ -196,13 +196,13 @@ public:
     }
     virtual bool find_game() override{ return !gone; }
     virtual bool read(uint32_t address, size_t size, std::vector<uint8_t>& bytes, double& ms) override{
-        run_to(m_now + 6);
+        run_to(m_now + read_ms);
         readings++;
         if (gone || (address < 0x100000 || address >= 0x34184000)){
             return false;
         }
         bytes = memory(address, size);
-        ms = m_now - 3;
+        ms = m_now - read_ms / 2;
         return true;
     }
     virtual bool search(uint32_t address, uint32_t length, const std::vector<uint8_t>& what, uint32_t& found) override{
@@ -265,6 +265,8 @@ public:
 
     std::string said;
     int readings = 0;
+    //  How long one reading takes. (Over Wi-Fi from a real 2DS: almost 100.)
+    double read_ms = 6;
     bool gone = false;
 
     //  What a test adds to the game: what the buttons of the program do, where the walls
