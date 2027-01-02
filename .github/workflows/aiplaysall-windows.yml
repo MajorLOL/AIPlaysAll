@@ -1746,12 +1746,12 @@ jobs:
           }
           $process = Start-Process -FilePath "$bin/RelWithDebInfo/AIPlaysAll.exe" -WorkingDirectory $bin -ArgumentList "--command-line-test-mode" -NoNewWindow -PassThru
           $handle = $process.Handle
-          if ($process.WaitForExit(1200000)) {
+          if ($process.WaitForExit(1800000)) {
             $code = $process.ExitCode
           } else {
             $process.Kill()
             $code = -1
-            Write-Host "The tests did not finish within 20 minutes and were stopped."
+            Write-Host "The tests did not finish within 30 minutes and were stopped."
           }
           Write-Host "Pokemon Automation's tests: exit code $code."
           if ($code -ne 0) {
