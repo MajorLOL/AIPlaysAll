@@ -1319,6 +1319,13 @@ Not counted in the table above.
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
 - M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026; `get_status` with the story, the badges, the resets and what failed, 28 December 2026)
 
+## An AI agent starts and stops the program (1 January 2027)
+
+- M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`start_program` presses Start in the window first, `get_status` names the picked program)
+- M `SerialPrograms/Source/Integrations/ProgramTracker.cpp`, `ProgramTracker.h` (#2235 and #2263 on this fork's tracker; no buttons from outside while AI Plays runs)
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the window for `AIPlaysAll_PaMcpServer`)
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp` (the text of `MCP_SERVER`)
+
 ## An own JPEG encoder (23 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_FastJpeg.cpp`, `AIPlaysAll_FastJpeg.h`, `AIPlaysAll_FastJpeg_x64_AVX2.cpp`, `AIPlaysAll_FastJpeg_x64_AVX2.h`
