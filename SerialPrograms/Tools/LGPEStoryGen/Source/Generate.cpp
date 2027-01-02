@@ -190,7 +190,7 @@ namespace AutoStoryData{
             std::string name = "S" + segment.id;
             name[name.find('.')] = '_';
             out << "    {\"" << segment.id << "\", " << quoted(segment.name) << ", " << name << ", "
-                << segment.steps.size() << ", " << quoted(segment.badge) << "},\n";
+                << segment.steps.size() << ", " << quoted(segment.badge) << ", " << (segment.training ? "true" : "false") << "},\n";
         }
     }
     out << "};\n\n\n\n}\n}\n}\n}\n#endif\n";
@@ -229,6 +229,9 @@ std::string guide_of(const Walks& walks){
             }
             if (!segment.badge.empty()){
                 out << "<br>**" << segment.badge << " Badge**";
+            }
+            if (segment.training){
+                out << "<br>It is played again each time that the battle after it is lost";
             }
             out << " |\n";
         }

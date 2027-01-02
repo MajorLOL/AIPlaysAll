@@ -71,6 +71,8 @@ public:
     //  The next battles start with a move of the type Fighting, if there is one.
     //  Otherwise with one of the type Electric.
     void fighting_first(bool yes){ m_fighting_first = yes; }
+    //  The last scene failed after a battle: it was probably lost.
+    bool lost_battle() const{ return m_lost_battle; }
 
 
 private:
@@ -154,6 +156,7 @@ private:
     double m_closed_page = -1e9;
     size_t m_learn_pages = 0;
     bool m_fighting_first = false;
+    bool m_lost_battle = false;
     struct Lesson{
         bool on = false;
         size_t row = 0;                     //  The move to ask for.

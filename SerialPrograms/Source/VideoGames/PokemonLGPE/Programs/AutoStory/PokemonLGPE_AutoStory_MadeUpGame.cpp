@@ -258,10 +258,17 @@ void MadeUpLetsGo::enter_step(bool keep_place){
         }else if (label.find("battle") != std::string::npos){
             const bool brock = label.find("Brock") != std::string::npos;
             const bool two = label.find("Miguel") != std::string::npos || label.find("Misty") != std::string::npos;
-            for (Card& card : battle_cards(brock || two ? 2 : 1, brock)){
+            const bool surge = label.find("Surge") != std::string::npos;
+            for (Card& card : battle_cards(surge ? 3 : brock || two ? 2 : 1, brock)){
                 show(std::move(card));
             }
             show(text());
+            if (surge && m_times_lost < m_settings.loses){
+                Card black = pause(StoryShows::BLACK, 2000);
+                black.then = [this]{ lose(); };
+                show(black);
+                break;
+            }
         }
         if (label.find("partner") != std::string::npos){
             show(question([](bool){}));
@@ -310,9 +317,10 @@ void MadeUpLetsGo::start_at(const std::string& checkpoint_id){
     enter_step(true);
     m_save = {m_step, m_at};
 }
-void MadeUpLetsGo::start_at_step(const std::string& checkpoint_id, StepType type){
+void MadeUpLetsGo::start_at_step(const std::string& checkpoint_id, StepType type, size_t skip){
     start_at(checkpoint_id);
-    while (!checkpoint().empty() && m_steps[m_step]->type != type){
+    while (!checkpoint().empty() && (m_steps[m_step]->type != type || skip > 0)){
+        skip -= m_steps[m_step]->type == type ? 1 : 0;
         m_step++;
     }
     m_cards.clear();
@@ -323,6 +331,7 @@ bool MadeUpLetsGo::load_save(){
         return false;
     }
     m_cards.clear();
+    m_lost = false;
     m_tilt = 0;
     m_step = m_save->first;
     m_at = m_save->second;
@@ -375,13 +384,18 @@ void MadeUpLetsGo::move(double ms){
     check_place();
 }
 bool MadeUpLetsGo::inside() const{
-    return m_step < m_steps.size() && m_steps[m_step]->type == StepType::HEAL;
+    return m_lost || (m_step < m_steps.size() && m_steps[m_step]->type == StepType::HEAL);
+}
+void MadeUpLetsGo::lose(){
+    m_lost = true;
+    m_times_lost++;
+    m_at = {0, 2};
 }
 void MadeUpLetsGo::move_inside(const GroundPoint& way){
     //  The counter is 2.2 tiles ahead, and the door is in the wall behind.
     m_at.x = std::clamp(m_at.x + way.x, -3.5, 3.5);
     m_at.y = std::clamp(m_at.y + way.y, 0., 2.2);
-    if (m_at.y <= 0 && way.y < 0 && std::abs(m_at.x) < 0.6){
+    if (!m_lost && m_at.y <= 0 && way.y < 0 && std::abs(m_at.x) < 0.6){
         Card black = pause(StoryShows::BLACK, 900);
         black.then = [this]{ next_step(); };
         show(black);

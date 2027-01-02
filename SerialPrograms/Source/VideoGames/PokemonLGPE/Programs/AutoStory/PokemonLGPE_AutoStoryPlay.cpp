@@ -457,23 +457,34 @@ StoryResult StoryPlayer::scene(const Route& next, bool catches){
     constexpr double SURE = 1500;
     //  Without a text, a battle or the place.
     constexpr double SILENCE = 2.5 * MINUTE;
+    //  A lost battle ends in front of the nurse of a Pokemon Center, and the talk
+    //  with her has no end.
+    constexpr double AFTER_BATTLE = 5 * MINUTE;
 
     m_backend.let_go();
     m_caught = false;
     m_throws = 0;
     look();
     const double started = m_now;
+    std::optional<double> battled;
     m_busy = m_now;
     double alive = m_now;
     std::optional<double> since;
     double seen = 0;
     while (true){
         const StoryLook now = look();
-        if (m_now - started > ENOUGH){
+        m_lost_battle = battled.has_value();
+        if (battled && m_now - *battled > AFTER_BATTLE){
+            return failed("battle_lost", "the story does not go on after the battle, so it was probably lost");
+        }
+        if (!battled && m_now - started > ENOUGH){
             return failed("scene_too_long", "it did not end within 12 minutes");
         }
         if (now.screen.shows != StoryShows::OTHER){
             alive = m_now;
+            if (now.screen.battle){
+                battled = m_now;
+            }
             since = std::nullopt;
             if (catches && now.screen.shows == StoryShows::CATCH_MENU){
                 if (StoryResult failure = throw_ball(now)){
@@ -490,6 +501,7 @@ StoryResult StoryPlayer::scene(const Route& next, bool catches){
                 since = m_now;
             }else if (m_now - *since >= SURE){
                 in_the_world();
+                m_lost_battle = false;
                 return std::nullopt;
             }
             continue;
@@ -717,7 +729,7 @@ StoryResult StoryPlayer::train(const Route& place, size_t count){
 StoryResult StoryPlayer::catch_some(
     const Route& grass, const std::vector<std::string>& slugs, size_t count, bool must
 ){
-    const double ENOUGH = (must ? 25 : 10) * MINUTE;
+    const double ENOUGH = (must ? 25 : std::max(10., 1.5 * (double)count)) * MINUTE;
     //  For the experience alone, one that breaks out again and again is not worth
     //  the balls.
     constexpr size_t THROWS_FOR_ONE = 8;

@@ -51,6 +51,10 @@ size_t badges_before(const std::string& checkpoint_id);
 //  The one that the checkpoint wins. "": none.
 std::string badge_of(const std::string& checkpoint_id);
 
+//  The checkpoint to play after this one failed and its save was loaded: the
+//  training right before it when it lost a battle, and otherwise itself.
+std::string checkpoint_after_load(const std::string& checkpoint_id, bool lost_battle);
+
 
 
 }

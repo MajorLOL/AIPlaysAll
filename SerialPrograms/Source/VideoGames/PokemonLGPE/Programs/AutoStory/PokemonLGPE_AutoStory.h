@@ -4,7 +4,7 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  Plays the story of Let's Go, Pikachu! and Let's Go, Eevee! from a new game
- *  through Misty, Bill and the S.S. Anne.
+ *  through Misty, the S.S. Anne and Lt. Surge.
  *
  */
 

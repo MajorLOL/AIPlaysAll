@@ -83,6 +83,17 @@ const std::vector<WalkSource> WALK_SOURCES = {
     {"Vermilion_CenterToHarbor", {{110438.6, 110438.8}, {110410.0, 110407.0, 1.0, -0.6}, {3315.0, 3306.2, 0.2, -0.8}, {3060.0, 3063.2}}},
     {"Vermilion_HarborToCenter", {{3299.0, 3299.4}, {3304.0, 3315.0, -0.9, 0.2}, {110407.0, 110410.2, -0.2, 0.8}}},
     {"Route6_Grass", {{3325.2, 3324.8}, {2873.8, 2875.6}, {2946.0, 2951.0}}},
+    {"Vermilion_CenterToTree", {{7111.1, 7114.8}}},
+    {"Vermilion_ToTree", {{7114.4, 7114.7}, {7121.3, 7121.6, -0.9, -1.25}}},
+    {"Vermilion_TreeToGym", {{7129.6, 7134.2}}},
+    {"VermilionGym_ToFirstCan", {{7145.9, 7151.2}}},
+    {"VermilionGym_ToSecondCan", {{7156.8, 7158.2}}},
+    {"VermilionGym_ToSurge", {{7164.4, 7167.4}}},
+    {"VermilionGym_ToDoor", {{113700.0, 113705.2}}},
+    {"Vermilion_GymToTree", {{113711.9, 113713.5}}},
+    {"Vermilion_TreeToMisty", {{113718.6, 113723.6}}},
+    {"Route11_ToCenter", {{113758.0, 113758.2}, {114343.2, 114351.0}, {114356.8, 114361.0, -4.75, 2.5}}},
+    {"Vermilion_CenterToGrass", {{110410.2, 110406.0}, {3316.2, 3325.2}}},
 };
 
 namespace{
@@ -118,8 +129,8 @@ Step train(const std::string& place, const std::string& label, int count){
 Step lesson(const std::string& next, const std::string& label, int degrees){
     return {.type = "LESSON", .label = label, .walk = next, .degrees = degrees};
 }
-//  The opponents are of the type Rock.
-Step rocks(Step step){
+//  Against opponents that Double Kick works best on.
+Step kicks(Step step){
     step.text = "fighting";
     return step;
 }
@@ -181,8 +192,8 @@ const std::vector<Chapter> STORY = {
         {"01.06", "Brock", "Pewter City, near the Pokemon Center", {
             walk("Pewter_ToGym", "DOOR", "To the gym", 0),
             scene("PewterGym_ToBrock", "The check at the entrance"),
-            rocks(walk("PewterGym_ToBrock", "SCENE", "Past the trainers to Brock")),
-            rocks(scene("PewterGym_FromBrock", "The battle with Brock")),
+            kicks(walk("PewterGym_ToBrock", "SCENE", "Past the trainers to Brock")),
+            kicks(scene("PewterGym_FromBrock", "The battle with Brock")),
             walk("PewterGym_FromBrock", "DOOR", "Out of the gym", 180),
             scene("Pewter_ToRoute4", "Blue, before the gym"),
         }, "Boulder"},
@@ -297,6 +308,37 @@ const std::vector<Chapter> STORY = {
             walk("Pier_ToSailor", "SCENE", "Over the pier"),
             scene("Vermilion_HarborToCenter", "The S.S. Anne sails"),
             walk("Vermilion_HarborToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("Vermilion_CenterToHarbor", "The nurse heals the party"),
+        }},
+    }},
+    {"Lt. Surge", {
+        {"06.01", "Training on Route 6", "Vermilion City, before the Pokemon Center", {
+            walk("Vermilion_CenterToGrass", "STAND", "Back to the tall grass of Route 6"),
+            train("Route6_Grass", "Catches up to twelve, for the experience", 12),
+            walk("Route6_ToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("Vermilion_CenterToTree", "The nurse heals the party"),
+        }, "", true},
+        {"06.02", "Lt. Surge", "Vermilion City, before the Pokemon Center", {
+            walk("Vermilion_CenterToTree", "SCENE", "To the gym, which is behind a tree"),
+            scene("Vermilion_ToTree", "The guide of the gym"),
+            walk("Vermilion_ToTree", "TALK", "To the tree", 180),
+            scene("Vermilion_TreeToGym", "The partner chops it down"),
+            walk("Vermilion_TreeToGym", "DOOR", "Into the gym", 0),
+            scene("VermilionGym_ToFirstCan", "The guide and the electric barriers"),
+            walk("VermilionGym_ToFirstCan", "TALK", "Past the trainers, to the trash can with the first switch", 180),
+            scene("VermilionGym_ToSecondCan", "The first barrier goes off"),
+            walk("VermilionGym_ToSecondCan", "TALK", "To the trash can next to it", 180),
+            scene("VermilionGym_ToSurge", "The second barrier goes off"),
+            walk("VermilionGym_ToSurge", "SCENE", "To Lt. Surge"),
+            kicks(scene("VermilionGym_ToDoor", "The battle with Lt. Surge, and the Thunder Badge")),
+            walk("VermilionGym_ToDoor", "DOOR", "Out of the gym", 180),
+        }, "Thunder"},
+        {"06.03", "Diglett's Cave", "Vermilion City, before the gym", {
+            walk("Vermilion_GymToTree", "TALK", "To the tree, which has grown again", 0),
+            scene("Vermilion_TreeToMisty", "The partner chops it down"),
+            walk("Vermilion_TreeToMisty", "SCENE", "To Misty, before the Poke Mart"),
+            scene("Route11_ToCenter", "She takes the player along to Diglett's Cave"),
+            walk("Route11_ToCenter", "DOOR", "Back over Route 11 and into the Pokemon Center", 0),
             heal("Vermilion_CenterToHarbor", "The nurse heals the party"),
         }},
     }},

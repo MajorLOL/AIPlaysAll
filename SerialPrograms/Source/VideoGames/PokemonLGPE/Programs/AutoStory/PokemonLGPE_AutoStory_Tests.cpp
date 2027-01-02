@@ -213,7 +213,15 @@ Played play(MadeUpLetsGo& game, const std::string& from, const std::string& to, 
     };
     story.reload = [&](Pokemon::StoryBackend&, const Pokemon::StoryCheckpoint&) -> std::optional<std::string>{
         ret.reloads++;
-        return game.load_save() ? std::optional<std::string>(game.checkpoint()) : std::nullopt;
+        if (!game.load_save()){
+            return std::nullopt;
+        }
+        const std::string next = checkpoint_after_load(game.checkpoint(), player.lost_battle());
+        if (next != game.checkpoint()){
+            //  The same place, and another way from there.
+            game.start_at(next);
+        }
+        return next;
     };
     Pokemon::RunState state;
     ret.failure = run_checkpoints(
@@ -248,7 +256,9 @@ constexpr Part PARTS[] = {
     {"Bill",                        "04.03", "04.04", "05.01", 12},
     {"the Underground Path",        "05.01", "05.01", "05.02", 13},
     {"to Vermilion City",           "05.02", "05.02", "05.03", 14},
-    {"the S.S. Anne",               "05.03", "05.04", "",      15},
+    {"the S.S. Anne",               "05.03", "05.04", "06.01", 15},
+    {"Lt. Surge",                   "06.01", "06.02", "06.03", 16},
+    {"Diglett's Cave",              "06.03", "06.03", "",      17},
 };
 UnitTestResult check_part(const Part& part, CancellableScope& scope){
     MadeUpLetsGo::Settings settings;
@@ -474,6 +484,42 @@ UnitTestResult check_light_floor(CancellableScope&){
     return true;
 }
 
+//  After a lost battle the training comes first, and then the battle again.
+UnitTestResult check_lost(CancellableScope& scope){
+    const SegmentData& gym = *std::find_if(
+        std::begin(AutoStoryData::SEGMENTS), std::end(AutoStoryData::SEGMENTS),
+        [](const SegmentData& segment){ return std::string(segment.badge) == "Thunder"; }
+    );
+    //  The last scene is the battle.
+    size_t scenes = 0;
+    for (size_t c = 0; c < gym.count; c++){
+        scenes += gym.steps[c].type == StepType::SCENE ? 1 : 0;
+    }
+    for (size_t loses : {1, 0}){
+        MadeUpLetsGo::Settings settings;
+        settings.picture_ms = 150;
+        settings.loses = loses;
+        MadeUpLetsGo game(scope, settings);
+        game.start_at_step(gym.id, StepType::SCENE, scenes - 1);
+        StoryPlayer player(game);
+        const StoryResult failure = player.scene(route_of(AutoStoryData::VermilionGym_ToDoor));
+        if (loses > 0 ? !failure || failure->code != "battle_lost" : failure.has_value()){
+            return std::format("lost {}: {}", loses, failure ? failure->code : "it went on");
+        }
+        if (player.lost_battle() != (loses > 0)){
+            return std::format("lost {}: it takes it for {}", loses, player.lost_battle() ? "lost" : "won");
+        }
+    }
+    for (const auto& [failed, next] : {
+        std::pair<const char*, const char*>{"06.02", "06.01"}, {"06.01", "06.01"}, {"03.02", "03.02"}, {"00.01", "00.01"},
+    }){
+        if (checkpoint_after_load(failed, true) != next || checkpoint_after_load(failed, false) != failed){
+            return std::format("after {}: {}", failed, checkpoint_after_load(failed, true));
+        }
+    }
+    return true;
+}
+
 UnitTestResult check_frozen(CancellableScope& scope){
     MadeUpLetsGo game(scope, {});
     game.start_at("01.05");
@@ -508,6 +554,7 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("made-up game: the teacher", check_lesson);
     database.add<Test>("made-up game: a user with a save", check_has_save);
     database.add<Test>("made-up game: a player that does not move", check_frozen);
+    database.add<Test>("made-up game: a lost battle", check_lost);
 }
 
 
