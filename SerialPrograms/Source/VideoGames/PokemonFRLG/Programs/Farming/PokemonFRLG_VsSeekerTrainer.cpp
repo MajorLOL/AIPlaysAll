@@ -305,11 +305,13 @@ private:
     //  noted it.
     void guarded(const std::function<void()>& action){
         m_rt.whited_out = false;
+        m_rt.poisoned_out = false;
         try{
             action();
         }catch (OperationFailedException&){
             if (m_rt.whited_out){
-                throw VsSeekerLost{m_last_wild};
+                //  (Poison on the way: not the battle with the trainer.)
+                throw VsSeekerLost{m_last_wild || m_rt.poisoned_out};
             }
             throw;
         }

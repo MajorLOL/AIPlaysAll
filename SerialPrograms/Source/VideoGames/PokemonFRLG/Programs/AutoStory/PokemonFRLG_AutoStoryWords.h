@@ -32,6 +32,7 @@
 #define PokemonAutomation_PokemonFRLG_AutoStoryWords_H
 
 #include <stddef.h>
+#include <set>
 #include <string>
 #include <vector>
 #include "CommonFramework/Language.h"
@@ -117,6 +118,17 @@ bool story_may_say_fainted_walking(const std::string& text);
 //  Whether "name", the letters of a Pokemon's name as read, is the species
 //  "slug" ("nidoran-f"), one letter of it read wrong at most.
 bool story_same_name(const std::string& name, const std::string& slug);
+
+//  Whether the Pokemon "name" that poison wore out is the one in front.
+//  "member": its place in the team of the story (-1: none of it). "seen": the
+//  slug last seen in front, "training": of the one that trains in front (empty:
+//  not known, or none), "became": what that one was and became on the way. A
+//  name that is no species (a nickname, or read badly) counts as the one in
+//  front: that is who fights, and who is poisoned then.
+bool story_front_wore_out(
+    const std::string& name, int member, const std::string& seen,
+    const std::string& training, const std::set<std::string>& became
+);
 
 //  The X item that "text", a description in the bag, is of: 'A' X ATTACK, 'D'
 //  X DEFEND, 'P' X SPEED, 'Y' X ACCURACY, 'S' X SPECIAL; 0: of none of them.

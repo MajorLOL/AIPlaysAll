@@ -488,6 +488,8 @@ struct StoryRuntime{
     //  The last battle was lost: the player whited out and is at the last
     //  Pokemon Center, healed (set before the reload exception).
     bool whited_out = false;
+    //  ... and no battle did that: poison, on the way.
+    bool poisoned_out = false;
     //  ... and the save was made after that: a run that starts from it in the
     //  rooms of the League finds the player in front of the nurse (set before
     //  the same exception, with "whited_out"). Loading it again is no use.
@@ -979,7 +981,10 @@ StoryPage story_wait_for_page(StoryRuntime& rt, Milliseconds longest, bool speed
 //  another direction than the last talk's, WaitForAorBPress() in scrcmd.c,
 //  and the walk goes on. So where a REPEL ends is counted by the generator,
 //  Builder: repel_plan().) "sign": whether it was a sign's.
-bool story_close_text_on_the_way(StoryRuntime& rt, bool* sign = nullptr);
+//  Also "FLAREON fainted...", from poison. When that was the last Pokemon, the
+//  player is back in front of the nurse: "lost" is set, or (nullptr) this
+//  throws as a lost battle does.
+bool story_close_text_on_the_way(StoryRuntime& rt, bool* sign = nullptr, bool* lost = nullptr);
 
 //  Close menus and text boxes until the player can move.
 void story_back_to_overworld(StoryRuntime& rt, const std::string& where);

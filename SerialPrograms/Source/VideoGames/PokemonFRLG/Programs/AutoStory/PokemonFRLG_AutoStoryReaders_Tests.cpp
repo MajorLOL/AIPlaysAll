@@ -909,6 +909,17 @@ public:
             check(story_same_name("flareon", "flareon") && story_same_name("fareon", "flareon"), "a letter of the name missing");
             check(story_same_name("nidoranf", "nidoran-f") && story_same_name("mrmime", "mr-mime"), "names with marks");
             check(!story_same_name("vaporeon", "flareon") && !story_same_name("pidgey", "pidgeotto"), "another species");
+            //  Who of the team it was.
+            const std::set<std::string> nobody;
+            const std::set<std::string> eevee{"eevee", "flareon"};
+            check(story_front_wore_out("blastoise", 0, "", "", nobody), "the starter is in front");
+            check(!story_front_wore_out("oddish", 1, "blastoise", "", nobody), "a member further back");
+            check(story_front_wore_out("oddish", 1, "oddish", "", nobody), "a member that was seen in front");
+            check(story_front_wore_out("fluffy", -1, "", "", nobody), "a nickname");
+            check(!story_front_wore_out("blastoise", 0, "", "flareon", eevee), "the starter, while another one trains in front");
+            check(story_front_wore_out("flareon", 2, "", "eevee", eevee), "what the one that trains became");
+            check(story_front_wore_out("fluffy", -1, "", "charizard", nobody), "a nickname in front, in the Level Trainer");
+            check(!story_front_wore_out("pidgey", -1, "", "charizard", nobody), "another one of the party there");
             StoryBattleMemory memory;
             memory.no_moves_left = true;
             memory.no_list_in_row = 2;

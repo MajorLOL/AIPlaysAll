@@ -10,6 +10,7 @@
 #include <mutex>
 #include <set>
 #include <string_view>
+#include "PokemonFRLG_AutoStoryDex.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 
 namespace PokemonAutomation{
@@ -701,6 +702,23 @@ bool story_same_name(const std::string& name, const std::string& slug){
     const std::string a = only_letters(story_fold(name));
     const std::string b = only_letters(slug);
     return a.size() <= b.size() + 1 && letters_wrong(a, b) <= 1;
+}
+
+bool story_front_wore_out(
+    const std::string& name, int member, const std::string& seen,
+    const std::string& training, const std::set<std::string>& became
+){
+    if (!training.empty()){
+        const std::vector<AutoStoryDex::SpeciesInfo>& all = AutoStoryDex::species();
+        const bool known = member >= 0 || std::any_of(all.begin(), all.end(), [&](const AutoStoryDex::SpeciesInfo& info){
+            return story_same_name(name, info.slug);
+        });
+        if (known){
+            return story_same_name(name, training) ||
+                std::any_of(became.begin(), became.end(), [&](const std::string& slug){ return story_same_name(name, slug); });
+        }
+    }
+    return member <= 0 || (!seen.empty() && story_same_name(name, seen));
 }
 
 char story_x_item(const std::string& text){
