@@ -39,6 +39,17 @@ bool screen_from(AutoStoryScroll::Screen& screen, const StoryTile& tile){
     return true;
 }
 
+//  The name of a map over that screen: a white box with a dark line around it
+//  (pokefirered, src/map_name_popup.c: 16 x 3 cells).
+void draw_map_name(AutoStoryScroll::Screen& screen){
+    for (int y = 0; y < 24; y++){
+        for (int x = 0; x < 128; x++){
+            const bool letter = y >= 5 && y < 15 && x >= 30 && x < 98 && x % 3 == 0;
+            screen.pixels[y * AutoStoryScroll::SCREEN_WIDTH + x] = y >= 21 || x < 3 || x >= 125 || letter ? 90 : 250;
+        }
+    }
+}
+
 }   //  namespace
 
 
@@ -327,6 +338,7 @@ std::vector<std::string> test_places_on_runs(size_t& runs){
     runs = 0;
     size_t looks = 0;
     size_t clear = 0;
+    size_t clear_with_name = 0;
     std::set<std::tuple<std::string, int, int, int, int, int>> seen;
     const StoryScript* const stories[] = {
         &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER(),
@@ -369,15 +381,22 @@ std::vector<std::string> test_places_on_runs(size_t& runs){
                             continue;
                         }
                         looks++;
-                        const Place place = AutoStoryPlace::find_place_on_run(
-                            screen, counted.map, counted.x, counted.y, dx, dy, at_end ? 0 : count, at_end ? count : 0
-                        );
-                        clear += place.clear ? 1 : 0;
-                        if (place.clear && (counted.x + place.x != stands.x || counted.y + place.y != stands.y) && failed.size() < 20){
-                            failed.push_back(
-                                stands.words() + " taken for (" + std::to_string(counted.x + place.x) + ", " +
-                                std::to_string(counted.y + place.y) + "): " + place.summary()
+                        //  And with the name of a map still on the screen.
+                        for (const bool with_name : {false, true}){
+                            if (with_name){
+                                draw_map_name(screen);
+                            }
+                            const Place place = AutoStoryPlace::find_place_on_run(
+                                screen, counted.map, counted.x, counted.y, dx, dy, at_end ? 0 : count, at_end ? count : 0
                             );
+                            (with_name ? clear_with_name : clear) += place.clear ? 1 : 0;
+                            if (place.clear && (counted.x + place.x != stands.x || counted.y + place.y != stands.y) && failed.size() < 20){
+                                failed.push_back(
+                                    stands.words() + (with_name ? " with a name on the screen" : "") + " taken for (" +
+                                    std::to_string(counted.x + place.x) + ", " +
+                                    std::to_string(counted.y + place.y) + "): " + place.summary()
+                                );
+                            }
                         }
                     }
                 }
@@ -387,6 +406,12 @@ std::vector<std::string> test_places_on_runs(size_t& runs){
     }
     if (looks == 0 || clear * 100 < looks * 97){
         failed.push_back("only " + std::to_string(clear) + " of " + std::to_string(looks) + " places are clear");
+    }
+    if (clear_with_name * 100 < looks * 95){
+        failed.push_back(
+            "only " + std::to_string(clear_with_name) + " of " + std::to_string(looks) +
+            " places are clear with a name on the screen"
+        );
     }
 
     //  The pillars of the Indigo Plateau, 27 December 2026: too far from the
@@ -404,6 +429,43 @@ std::vector<std::string> test_places_on_runs(size_t& runs){
     const Place on_run = AutoStoryPlace::find_place_on_run(screen, stands.map, 15, 22, 0, 1, 0, 9);
     if (around.clear || !on_run.clear || on_run.x != 0 || on_run.y != 9){
         failed.push_back("the Indigo Plateau: around the tile " + around.summary() + ", on the run " + on_run.summary());
+    }
+
+    //  From Route 13 onto Route 12 over the water, 2 January 2027: 22 tiles up
+    //  were counted, a REPEL that wore off took the time of 5 of them, and the
+    //  name of Route 12 was on the screen.
+    stands.map = "Route 13";
+    stands.x = 66;
+    stands.y = -3;
+    if (!screen_from(screen, stands)){
+        failed.push_back("no map of Route 13");
+        return failed;
+    }
+    draw_map_name(screen);
+    const Place short_of_it = AutoStoryPlace::find_place_on_run(screen, stands.map, 66, -8, 0, -1, 22, 0);
+    if (!short_of_it.clear || short_of_it.x != 0 || short_of_it.y != 5){
+        failed.push_back("Route 12 with its name on the screen: " + short_of_it.summary());
+    }
+    //  The 5 tiles that this left: further beside the next runs than the usual
+    //  look goes, and the name is gone.
+    stands.map = "Route 12";
+    stands.x = 15;
+    stands.y = 97;
+    if (!screen_from(screen, stands)){
+        failed.push_back("no map of Route 12");
+        return failed;
+    }
+    const Place near_it = AutoStoryPlace::find_place_on_run(screen, stands.map, 15, 92, 1, 0, 0, 2);
+    const Place wider = AutoStoryPlace::find_place_on_run(
+        screen, stands.map, 15, 92, 1, 0, 0, 2, 2 * AutoStoryPlace::DEFAULT_REACH
+    );
+    if (near_it.clear || !wider.clear || wider.x != 0 || wider.y != 5){
+        failed.push_back("5 tiles beside the run on Route 12: " + near_it.summary() + ", further around " + wider.summary());
+    }
+    //  More to go than the whole run: the expected tile is looked at all the same.
+    const Place before_it = AutoStoryPlace::find_place_on_run(screen, stands.map, 15, 97, 1, 0, -6, 8);
+    if (!before_it.clear || before_it.x != 0 || before_it.y != 0){
+        failed.push_back("6 tiles before the run on Route 12: " + before_it.summary());
     }
 
     //  In front of a nurse or not (story_heal()): the three kinds of Pokemon

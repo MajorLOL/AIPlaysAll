@@ -34,6 +34,37 @@ constexpr int PLAYER_X1 = 17;
 constexpr int PLAYER_Y0 = 6;
 constexpr int PLAYER_Y1 = 11;
 
+//  The cells under the name of the map, which slides in over the top left of
+//  the screen and stays for two seconds (pokefirered, src/map_name_popup.c:
+//  16 x 3 cells, up to 24 x 3 with a floor behind the name).
+constexpr int NAME_X1 = 24;
+constexpr int NAME_Y1 = 3;
+
+//  Whether that name is up: the white under its letters, 112 pixels wide, and
+//  the dark line below it.
+bool name_is_up(const AutoStoryScroll::Screen& screen){
+    constexpr int LEFT = 10;
+    constexpr int RIGHT = 118;
+    auto mean_of_row = [&](int y){
+        int sum = 0;
+        for (int x = LEFT; x < RIGHT; x++){
+            sum += screen.at(x, y);
+        }
+        return sum / (RIGHT - LEFT);
+    };
+    int darkest = 255;
+    int brightest = 0;
+    for (int y = 15; y < 18; y++){
+        for (int x = LEFT; x < RIGHT; x++){
+            const int pixel = screen.at(x, y);
+            darkest = std::min(darkest, pixel);
+            brightest = std::max(brightest, pixel);
+        }
+    }
+    const int line = std::min({mean_of_row(19), mean_of_row(20), mean_of_row(21), mean_of_row(22)});
+    return darkest >= 150 && brightest - darkest <= 50 && darkest - line >= 40;
+}
+
 //  Fewer cells than this known to the map data: not enough to tell.
 constexpr int MIN_CELLS = 120;
 
@@ -126,6 +157,9 @@ struct Window{
 bool player_cell(int x, int y){
     return x >= PLAYER_X0 && x < PLAYER_X1 && y >= PLAYER_Y0 && y < PLAYER_Y1;
 }
+bool name_cell(int x, int y){
+    return x < NAME_X1 && y < NAME_Y1;
+}
 
 //  How well the screen fits the map with the player on (x, y): the
 //  correlation of the two, which does not mind a capture card that is
@@ -135,7 +169,10 @@ bool player_cell(int x, int y){
 //  of the differences of the map and is not over people, so a single person
 //  would spoil the fit: there the sixteenth of the cells that fits worst is
 //  left out, as many as four people cover.
-double fit(const double (&seen)[CELLS_X * CELLS_Y], const Window& window, int x, int y, bool fog, int rows){
+//  "name": the name of the map may be up, the cells under it do not count.
+double fit(
+    const double (&seen)[CELLS_X * CELLS_Y], const Window& window, int x, int y, bool fog, int rows, bool name
+){
     constexpr int FOG_CELLS = AutoStoryScroll::FOG_PIXELS / CELL_PIXELS;
     struct Cell{
         double a;
@@ -147,7 +184,7 @@ double fit(const double (&seen)[CELLS_X * CELLS_Y], const Window& window, int x,
     size_t all = 0;
     for (int cy = 0; cy < rows; cy++){
         for (int cx = 0; cx < CELLS_X; cx++){
-            const int shade = player_cell(cx, cy) ? -1 : window.cell(x, y, cx, cy);
+            const int shade = player_cell(cx, cy) || (name && name_cell(cx, cy)) ? -1 : window.cell(x, y, cx, cy);
             if (shade >= 0){
                 cells[all++] = {
                     seen[cy * CELLS_X + cx], (double)shade,
@@ -246,7 +283,7 @@ struct Tiles{
 Place find_place_in(
     const MapSet& maps,
     const AutoStoryScroll::Screen& screen,
-    const std::string& map, int x, int y, const Tiles& tiles, int rows = CELLS_Y
+    const std::string& map, int x, int y, const Tiles& tiles, int rows = CELLS_Y, bool name = false
 ){
     Place place;
     const int index = find_map(maps, map);
@@ -279,7 +316,7 @@ Place find_place_in(
             if (window.tile(x + dx, y + dy) < 0){
                 continue;
             }
-            const double value = fit(seen, window, x + dx, y + dy, maps.maps[index].fog, rows);
+            const double value = fit(seen, window, x + dx, y + dy, maps.maps[index].fog, rows, name);
             if (value > place.best){
                 place.next = place.best;
                 place.best = value;
@@ -313,13 +350,29 @@ Place find_place_on_run(
     const std::string& map, int x, int y,
     int dir_x, int dir_y, int back, int ahead, int reach
 ){
-    return find_place_in(
-        MAP_SET, screen, map, x, y,
-        Tiles{
-            std::min(-dir_x * back, dir_x * ahead) - reach, std::min(-dir_y * back, dir_y * ahead) - reach,
-            std::max(-dir_x * back, dir_x * ahead) + reach, std::max(-dir_y * back, dir_y * ahead) + reach
-        }
-    );
+    //  (The expected tile itself is always one of them, also when the player
+    //  has more to go than the whole run.)
+    back = std::max(back, 0);
+    ahead = std::max(ahead, 0);
+    const Tiles tiles{
+        std::min(-dir_x * back, dir_x * ahead) - reach, std::min(-dir_y * back, dir_y * ahead) - reach,
+        std::max(-dir_x * back, dir_x * ahead) + reach, std::max(-dir_y * back, dir_y * ahead) + reach
+    };
+    const Place place = find_place_in(MAP_SET, screen, map, x, y, tiles);
+    if (!name_is_up(screen)){
+        return place;
+    }
+    //  The run went onto another map, and its name is up: the same without the
+    //  cells under it. (From Route 13 onto Route 12 over the water,
+    //  2 January 2027: a MAX REPEL wore off on the way, its text closed by
+    //  itself as the d-pad was held, and the player stopped 5 tiles short. That
+    //  place fitted best, but 0.695 was not clear; the next run went on from
+    //  there, and ended in the failure.)
+    //  On a third of the tiles of the maps that join on, drawn from the map data
+    //  with a name over them: 92% clear this way, 39% before, and 47 wrong, not
+    //  107, of 32,912.
+    const Place without_name = find_place_in(MAP_SET, screen, map, x, y, tiles, CELLS_Y, true);
+    return without_name.clear && (!place.clear || without_name.best > place.best) ? without_name : place;
 }
 
 namespace{
