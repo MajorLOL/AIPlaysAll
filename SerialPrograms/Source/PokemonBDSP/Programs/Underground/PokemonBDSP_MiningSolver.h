@@ -115,6 +115,18 @@ struct MiningAction{
 MiningAction next_mining_action(MiningGoal goal, const MiningView& view);
 
 
+//  An item of which the place is known, also while it is covered.
+struct KnownItem{
+    std::string name;
+    MiningItem kind = MiningItem::Other;
+    std::vector<MiningTile> tiles;
+};
+//  For a wall of which every item is known: dig them out, Mysterious Shards first.
+MiningAction next_known_mining_action(const MiningView& view, const std::vector<KnownItem>& items);
+//  False if what shows by now is something else than those items.
+bool is_known_wall(const MiningView& view, const std::vector<KnownItem>& items);
+
+
 //  Tiles of items that touch belong to one item: give those the same id. Returns the ids of the
 //  items that have at least two tiles and no covered tile next to them.
 std::vector<int> label_mining_items(MiningCells& cells);
@@ -135,6 +147,7 @@ struct MiningMemory{
 
     const MiningGoal goal;
     const int announced_items;
+    std::vector<KnownItem> known_items;     //  Empty if it is not known what is in the wall.
     MiningTile cursor{6, 4};
     MiningTool tool = MiningTool::Pickaxe;
     int integrity = MINING_INTEGRITY;
