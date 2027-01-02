@@ -11,8 +11,8 @@ Each part is a **segment**: 10 to 40 minutes of play. The program reads the memo
 ## Before you start
 
 1. Your own English game, as a `.gb` or `.gbc` file. AIPlaysAll does not include or download one.
-2. On the tile of the game, under *Video Input*, pick *Built-in mGBA (experimental)* and choose that file. As the controller: *TCP: mGBA Link* with its default address. ([More about it](../mGBA/README.md).)
-3. Choose *Auto Story* and press Start. Without a save it begins a new game; with one it goes on from there. *Start a new game* replaces the save on the cartridge: keep a copy of the `.sav` file next to your game if it matters to you.
+2. Under **Games**, open the game, choose *Auto Story* and press **Everything on one page**. Under *Video Input*, pick *Built-in mGBA (experimental)* and choose that file. As the controller: *TCP: mGBA Link* with its default address. ([More about it](../mGBA/README.md).)
+3. Press Start. Without a save it begins a new game; with one it goes on from there. *Start a new game* replaces the save on the cartridge: keep a copy of the `.sav` file next to your game if it matters to you.
 
 ## The chapters
 

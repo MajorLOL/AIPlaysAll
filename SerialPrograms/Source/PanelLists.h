@@ -8,6 +8,10 @@
 #define PokemonAutomation_ProgramTabs_H
 
 #include <map>
+#include <string>
+#include <utility>
+#include <vector>
+#include <QJsonObject>
 #include <QWidget>
 #include "CommonFramework/Panels/PanelList.h"
 #include "AIPlaysAll/AIPlaysAll_Home.h"
@@ -50,6 +54,13 @@ std::unique_ptr<AIPlaysAll::SetupProgramOptions> make_setup_options(
 // line (a long list as how many there are; without its console and its
 // notifications). Empty when there is no such program.
 QString setup_options_text(int game, const QString& program);
+
+// AIPlaysAll, for the tests: {the id of a program, options that another page
+// fills in there}. Returns what is wrong: a program that does not exist, an
+// option that it does not have, or a value that it does not take.
+std::vector<std::string> check_filled_options(
+    const std::vector<std::pair<std::string, std::vector<QJsonObject>>>& programs
+);
 
 
 // The program selection UI on the left side of the program window.

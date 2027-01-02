@@ -33,7 +33,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | 🔶 | FireRed / LeafGreen **Auto Story** on a Switch: from a new game to the Hall of Fame and on, toward a full Pokédex. It played the whole story once, in 57 hours over 34 runs, and still stops at some places ([known limitations](#known-limitations)) |
 | ⬜ | Pokémon Emerald **Auto Story**: from the moving truck to the fifth badge (Norman) |
 | ⬜ | Pokémon Brilliant Diamond and Shining Pearl **Auto Story**: from a new game to the Hall of Fame ([how](docs/BDSP-AUTOSTORY.md); up to Floaroma Town played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch, the rest only in a model of the game; not with AIPlaysAll yet) |
-| ⬜ | Pokémon: Let's Go, Pikachu! and Eevee! **Auto Story**: from a new game through Misty, the second badge ([how](docs/LGPE-AUTOSTORY.md)). It needs a board that plays as a right Joy-Con, and has not run on a Switch yet |
+| ⬜ | Pokémon: Let's Go, Pikachu! and Eevee! **Auto Story**: from a new game through Lt. Surge, the third badge ([how](docs/LGPE-AUTOSTORY.md)). It needs a board that plays as a right Joy-Con, and has not run on a Switch yet |
 | ⬜ | Pokémon Legends: Z-A **Auto Story**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet), and **Follow the Story** from there on, Main Missions 4 to 42 (never tried on a Switch) |
 | ⬜ | Pokémon Sword and Shield **Auto Story**: from a new game through the fifth badge, with two parts to play yourself ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
 | ⬜ | Pokémon Red, Blue, Yellow, Gold, Silver and Crystal **Auto Story**: from a new game to the Hall of Fame (Gold, Silver and Crystal: on to Red on Mt. Silver), in the built-in mGBA emulator with your own game file, only tried on a model of the games ([Red, Blue, Yellow](docs/RBY-AUTOSTORY.md), [Gold, Silver, Crystal](docs/GSC-AUTOSTORY.md)) |
@@ -59,7 +59,7 @@ Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to
 
 ## Known limitations
 
-- **Auto Story** (FireRed / LeafGreen) has played the story to the Hall of Fame and far into the Pokédex collection on a real Switch, but over many runs with restarts in between: it still stops at some places. The [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes. The other stories (Emerald, Brilliant Diamond / Shining Pearl, Sword / Shield, Legends: Z-A) have not run on a Switch with AIPlaysAll yet.
+- **Auto Story** (FireRed / LeafGreen) has played the story to the Hall of Fame and far into the Pokédex collection on a real Switch, but over many runs with restarts in between: it still stops at some places. The [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes. That of Legends: Z-A played up to Main Mission 3 on one Switch, that of Scarlet / Violet as far as Porto Marinada, and that of Sword / Shield stopped early; the others have not run on a console yet.
 - **Most consoles** above have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Twitch streaming** is being tested and debugged on live streams: detours, `!help` and the other chat commands still go wrong at times. The stream's **commentary** is in test too. **Co-op** has not been tried on a real Switch over the internet yet.
 - **Pokémon GO Auto play** has only run on a Galaxy Z Fold3 for long, and using it is against Niantic's Terms of Service.
@@ -75,7 +75,7 @@ The up-to-date list, which every release repeats under "Known issues": [docs/KNO
 | **Beta** | A dev build that ran two days without a new error, and was tried by hand on a console. For testers. | About once a week |
 | **Dev** | Every change merged into `main` whose tests passed. For whoever develops. | Several a day |
 
-In the program, **About** chooses which channel it follows: a new copy follows the stable builds (the newest beta while there is none yet), a copy from before the stable channel the betas. A build is called `0.3.8.4`: the 4th build of the 8th day of version 0.3. The version goes up only when a [milestone](MILESTONES.md) is reached; 1.0 is Auto Story playing all of FireRed and LeafGreen.
+In the program, **Settings**, **About AIPlaysAll** chooses which channel it follows: a new copy follows the stable builds (the newest beta while there is none yet), a copy from before the stable channel the betas. A build is called `0.3.8.4`: the 4th build of the 8th day of version 0.3. The version goes up only when a [milestone](MILESTONES.md) is reached; 1.0 is Auto Story playing all of FireRed and LeafGreen.
 
 ## Read more
 

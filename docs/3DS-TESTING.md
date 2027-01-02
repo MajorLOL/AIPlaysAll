@@ -29,7 +29,7 @@
 ## Test 1: Connect the 3DS
 
 1. On the 3DS, open Ultra Sun or Ultra Moon (another game is fine too, then only the connection is tested), load your save and let the player stand still. Then turn on the two things above.
-2. In AIPlaysAll, open the setup, choose **Nintendo 2DS/3DS** and type the address of the 3DS. **Test the connection** there looks for a program that sends the picture first. Without one, it should say that Luma3DS answers. **Continue** keeps the address, whatever the test says.
+2. In AIPlaysAll, open the setup (**Devices**, **New console**), choose **Nintendo 2DS/3DS** and type the address of the 3DS. **Test the connection** there looks for a program that sends the picture first. Without one, it should say that Luma3DS answers. **Continue** keeps the address, whatever the test says.
 3. In the list **Nintendo 2DS/3DS**, choose **Connect the 3DS**. Nothing on the 3DS that sends the picture? Turn **Test the picture** off.
 4. Press **Start**. The program connects, looks at the game for a few seconds, and presses HOME twice: the HOME menu opens and goes away again.
 

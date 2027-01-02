@@ -11,6 +11,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokeballNames.h"
 #include "Pokemon/Resources/Pokemon_PokemonNames.h"
+#include "AIPlaysAll/AIPlaysAll_CollectionImport.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "Pokemon_Notification.h"
 
@@ -191,6 +192,11 @@ void send_catch_notification(
     CatchResult result
 ){
     Color color = result == CatchResult::POKEMON_CAUGHT ? COLOR_GREEN : COLOR_ORANGE;
+
+    //  AIPlaysAll: the page "Collection" has it from now on.
+    if (result == CatchResult::POKEMON_CAUGHT && pokemon_slugs != nullptr){
+        AIPlaysAll::Collection::program_caught(env.program_info().program_id, *pokemon_slugs);
+    }
 
     std::vector<std::pair<std::string, std::string>> embeds;
 

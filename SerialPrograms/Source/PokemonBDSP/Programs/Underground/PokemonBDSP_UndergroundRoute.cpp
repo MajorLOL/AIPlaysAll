@@ -195,12 +195,19 @@ std::vector<RingLeg> plan_ring_legs(const RingTile& from, const RingTile& to){
     return ret;
 }
 
-RingRoute plan_ring_route(const RingTile& start_door, std::vector<RingTarget> targets){
-    if (start_door == RING_NORTH_DOOR){
+RingTile far_end_of_ring(const RingTile& door){
+    const int BEFORE_DOOR = 2;
+    return door == RING_NORTH_DOOR
+        ? RingTile{RING_SOUTH_DOOR.x + BEFORE_DOOR, RING_SOUTH_DOOR.y}
+        : RingTile{RING_NORTH_DOOR.x + BEFORE_DOOR, RING_NORTH_DOOR.y};
+}
+
+RingRoute plan_ring_route(const RingTile& start, std::vector<RingTarget> targets){
+    if (start.y == RING_NORTH_DOOR.y){
         std::reverse(targets.begin(), targets.end());
     }
     RingRoute ret;
-    RingTile at = start_door;
+    RingTile at = start;
     for (const RingTarget& target : targets){
         const RingTile tile = ring_tile_of(target);
         ret.stops.push_back(RingStop{tile, plan_ring_legs(at, tile), ring_walls_at(tile)});

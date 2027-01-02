@@ -32,7 +32,7 @@ The program saves after every checkpoint and sets the start checkpoint to the ne
 
 A checkpoint that fails loads the save before it and is played again, as often as *Attempts per Checkpoint* says. When it stops for good, the program takes a picture of the screen, goes to HOME and says at which checkpoint and step it was.
 
-With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
+With *Start again by itself after an error* AIPlaysAll then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
 
 ## The AI rescues when stuck
 
@@ -51,7 +51,7 @@ With *Start again by itself after an error* the programs page then presses Start
 
 ## Where the story comes from
 
-It is made the way the [FireRed and LeafGreen AutoStory](FRLG-AUTOSTORY.md) is: a [generator](../SerialPrograms/Tools/SinnohStoryGen/README.md) plays the story in a model of the game, and what it did is what the program plays. Three things are different:
+It is made the way the [Auto Story of FireRed and LeafGreen](FRLG-AUTOSTORY.md) is: a [generator](../SerialPrograms/Tools/SinnohStoryGen/README.md) plays the story in a model of the game, and what it did is what the program plays. Three things are different:
 
 - **The maps and scenes are Diamond's.** There is no decompilation of Brilliant Diamond and Shining Pearl, and the maps, people and scripts inside the games are not public in a form that may be used here. The remakes keep the maps of Diamond and Pearl tile for tile, so the generator reads [pret/pokediamond](https://github.com/pret/pokediamond). What the remakes changed is only known where someone looked: up to `01.11`.
 - **The teams below are Diamond's too.** Those of the Gym Leaders, Team Galactic and the League were compared with notes of speedruns of the remakes; the levels of the last battle with Barry are the remakes' own. The other trainers were not compared.

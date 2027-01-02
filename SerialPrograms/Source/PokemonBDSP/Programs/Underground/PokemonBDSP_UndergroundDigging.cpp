@@ -6,6 +6,7 @@
  *
  */
 
+#include <algorithm>
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
@@ -24,16 +25,29 @@ namespace PokemonBDSP{
 using namespace Pokemon;
 
 
-//  Three small Mysterious Shards buy a slate, or one large one.
-const uint64_t SMALL_SHARDS_PER_SLATE = 3;
-
 const size_t MAX_ERRORS_IN_A_ROW = 3;
+
+//  After this many walls in the tunnel without an answer, don't try it again in this run.
+const size_t MAX_UNSOLVED_IN_A_ROW = 3;
+//  After this many, the known state is probably of no use any more.
+const size_t MAX_LOST_IN_A_ROW = 5;
 
 
 static const EnumDropdownDatabase<MiningGoal>& MiningGoal_Database(){
     static const EnumDropdownDatabase<MiningGoal> database({
         {MiningGoal::Everything,    "everything",   "Everything"},
         {MiningGoal::ShardsOnly,    "shards",       "Mysterious Shards only"},
+    });
+    return database;
+}
+
+
+static const EnumDropdownDatabase<UndergroundDigging::WorkOut>& WorkOut_Database(){
+    using WorkOut = UndergroundDigging::WorkOut;
+    static const EnumDropdownDatabase<WorkOut> database({
+        {WorkOut::Nowhere,      "no",           "No"},
+        {WorkOut::InTunnel,     "tunnel",       "In the tunnel"},
+        {WorkOut::ThisWall,     "this-wall",    "Only the wall in front of you"},
     });
     return database;
 }
@@ -63,6 +77,8 @@ struct UndergroundDigging_Descriptor::Stats : public StatsTracker{
         , spheres(m_stats["Spheres"])
         , boxes(m_stats["Boxes"])
         , others(m_stats["Stones, Fossils, Other"])
+        , worked_out(m_stats["Walls Worked Out"])
+        , not_worked_out(m_stats["Blinks Without Answer"])
         , battles(m_stats["Battles"])
         , errors(m_stats["Errors"])
     {
@@ -75,11 +91,13 @@ struct UndergroundDigging_Descriptor::Stats : public StatsTracker{
         m_display_order.emplace_back("Spheres");
         m_display_order.emplace_back("Boxes");
         m_display_order.emplace_back("Stones, Fossils, Other");
+        m_display_order.emplace_back("Walls Worked Out", HIDDEN_IF_ZERO);
+        m_display_order.emplace_back("Blinks Without Answer", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Battles", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
     uint64_t slates() const{
-        return large_shards + small_shards / SMALL_SHARDS_PER_SLATE;
+        return large_shards + small_shards / (uint64_t)SMALL_SHARDS_PER_SLATE;
     }
     std::atomic<uint64_t>& cycles;
     std::atomic<uint64_t>& digs;
@@ -90,6 +108,8 @@ struct UndergroundDigging_Descriptor::Stats : public StatsTracker{
     std::atomic<uint64_t>& spheres;
     std::atomic<uint64_t>& boxes;
     std::atomic<uint64_t>& others;
+    std::atomic<uint64_t>& worked_out;
+    std::atomic<uint64_t>& not_worked_out;
     std::atomic<uint64_t>& battles;
     std::atomic<uint64_t>& errors;
 };
@@ -116,6 +136,24 @@ UndergroundDigging::UndergroundDigging()
         MiningGoal_Database(),
         LockMode::LOCK_WHILE_RUNNING,
         MiningGoal::Everything
+    )
+    , WORK_OUT(
+        "<b>Work out the walls:</b><br>The program reads the blinks of the player, works out which walls come in the next "
+        "minutes, and starts the dig when there is a Mysterious Shard in one. Without this, 1 wall in 10 has one. You need "
+        "the National Pokedex. The first wall takes about 8 minutes, each next one about 4."
+        "<br><b>In the tunnel:</b> only at the walls on the right. A Diglett that is still around spoils it. Then the program "
+        "digs as usual, and after 3 times it stops trying."
+        "<br><b>Only the wall in front of you:</b> the surest way. Go to a quiet tunnel where you have not dug yet and collect all "
+        "Diglett. Stand in front of a sparkling wall to your left or right and press Start, again for each wall.",
+        WorkOut_Database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        WorkOut::Nowhere
+    )
+    , GAME(
+        "<b>Game:</b><br>Only to work out the walls: the chances are not the same in both games.",
+        BdspGameVersion_Database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        BdspGameVersion::BrilliantDiamond
     )
     , SLATES(
         "<b>Stop after this many slates:</b><br>One large or three small Mysterious Shards buy one slate in Ramanas Park. "
@@ -149,6 +187,9 @@ UndergroundDigging::UndergroundDigging()
     PA_ADD_STATIC(HOW_TO);
     PA_ADD_OPTION(CYCLES);
     PA_ADD_OPTION(DIG_FOR);
+    PA_ADD_OPTION(WORK_OUT);
+    PA_ADD_OPTION(GAME);
+    PA_ADD_OPTION(BLINKS);
     PA_ADD_OPTION(SLATES);
     PA_ADD_OPTION(SAVE_EVERY);
     PA_ADD_OPTION(EXPLORER_KIT);
@@ -182,6 +223,79 @@ void UndergroundDigging::count_dig(SingleSwitchProgramEnvironment& env, const Di
         "The dig is done: " + std::to_string(result.hits) + " hits, " + std::to_string(result.items.size()) + " items.",
         COLOR_BLUE
     );
+}
+
+void UndergroundDigging::press_for_forecast(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context, WallTurn turn, bool or_stop
+){
+    UndergroundDigging_Descriptor::Stats& stats = env.current_stats<UndergroundDigging_Descriptor::Stats>();
+
+    const bool known = m_predictor.knows_state();
+    std::string failure;
+    if (m_predictor.press_for_shards(env, context, BLINKS, GAME, turn, or_stop || !known, failure)){
+        m_unsolved_in_a_row = 0;
+        m_lost_in_a_row = 0;
+        return;
+    }
+    stats.not_worked_out++;
+    env.update_stats();
+    BLINKS.reset();
+
+    const std::string message = "The wall could not be worked out: " + failure + ".";
+    if (or_stop){
+        clear_dialog(env.console, context, BUTTON_B);
+        throw UserSetupError(
+            env.console,
+            message + "\n\nStand in front of a sparkling wall to your left or right, with the eye of the player in sight. "
+            "If you did: there is probably a Diglett left in this area. Collect it, or leave the area and come back."
+        );
+    }
+    env.log(message + " Digging without knowing what is in it.", COLOR_ORANGE);
+    if (!known){
+        m_unsolved_in_a_row++;
+        if (m_unsolved_in_a_row >= MAX_UNSOLVED_IN_A_ROW){
+            env.log("No walls will be worked out any more in this run.", COLOR_RED);
+        }
+    }else if (++m_lost_in_a_row >= MAX_LOST_IN_A_ROW){
+        m_lost_in_a_row = 0;
+        m_predictor.forget_state();
+    }
+    pbf_press_button(context, BUTTON_A, 104ms, 256ms);
+}
+DigForecast UndergroundDigging::forecast_dig(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context, WallTurn turn, bool or_stop
+){
+    DigForecast ret;
+    ret.press = [this, &env, &context, turn, or_stop]{
+        press_for_forecast(env, context, turn, or_stop);
+    };
+    ret.find_items = [this, &env](const MiningCells& cells, const MiningTile& cursor, int announced_items){
+        std::vector<KnownItem> items = m_predictor.find_items(env.console, cells, cursor, announced_items);
+        if (!items.empty()){
+            env.current_stats<UndergroundDigging_Descriptor::Stats>().worked_out++;
+            env.update_stats();
+        }
+        return items;
+    };
+    return ret;
+}
+
+void UndergroundDigging::dig_this_wall(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    if (!ShortDialogDetector().detect(underground_snapshot(env.console, context))){
+        pbf_press_button(context, BUTTON_A, 104ms, 1500ms);
+    }
+    //  For the next walls the user can have gone to another tunnel.
+    const WallTurn turn = m_predictor.knows_state() ? WallTurn::Unknown : WallTurn::FirstInArea;
+    const std::optional<DigResult> result = dig_from_dialog(
+        env.console, context, DIG_FOR, forecast_dig(env, context, turn, true)
+    );
+    if (!result){
+        throw UserSetupError(
+            env.console,
+            "The game does not ask whether to dig. Stand in front of a sparkling wall to your left or right."
+        );
+    }
+    count_dig(env, *result);
 }
 
 void UndergroundDigging::save(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
@@ -220,11 +334,28 @@ RingTile UndergroundDigging::run_cycle(
     stats.battles += bounce.battles;
     env.update_stats();
 
-    const std::vector<RingTarget> targets = open_underground_map(stream, context);
+    std::vector<RingTarget> targets = open_underground_map(stream, context);
+    RingTile start = bounce.door;
+
+    const auto is_side_wall = [](const RingTarget& target){ return target.tunnel == RingTunnel::EastVertical; };
+    const bool work_out = WORK_OUT == WorkOut::InTunnel
+        && (m_predictor.knows_state() || m_unsolved_in_a_row < MAX_UNSOLVED_IN_A_ROW);
+    if (work_out){
+        if (m_predictor.knows_state() && DIG_FOR == MiningGoal::ShardsOnly){
+            //  The time for the other walls is better spent on new ones.
+            std::erase_if(targets, [&](const RingTarget& target){ return !is_side_wall(target); });
+        }
+        if (std::any_of(targets.begin(), targets.end(), is_side_wall)){
+            env.log("Through the whole tunnel first, for the Diglett in it.");
+            start = far_end_of_ring(bounce.door);
+            underground_run(context, time_ring_legs(plan_ring_legs(bounce.door, start), start, timing));
+        }
+    }
     if (targets.empty()){
         return bounce.door;
     }
-    const RingRoute route = plan_ring_route(bounce.door, targets);
+    const RingRoute route = plan_ring_route(start, targets);
+    WallTurn turn = WallTurn::FirstInArea;
 
     for (size_t c = 0; c < route.stops.size(); c++){
         const RingStop& stop = route.stops[c];
@@ -235,10 +366,15 @@ RingTile UndergroundDigging::run_cycle(
         underground_run(context, time_ring_legs(stop.legs, stop.tile, timing));
         const bool dug = dig_at_stop(
             stream, context, stop, timing,
-            [&]{
-                const std::optional<DigResult> result = dig_from_dialog(stream, context, DIG_FOR);
+            [&](MapDirection facing){
+                const bool side_wall = facing == MapDirection::East || facing == MapDirection::West;
+                const std::optional<DigResult> result = dig_from_dialog(
+                    stream, context, DIG_FOR,
+                    work_out && side_wall ? forecast_dig(env, context, turn, false) : DigForecast()
+                );
                 if (result){
                     count_dig(env, *result);
+                    turn = WallTurn::AfterDig;
                 }
                 return result.has_value();
             },
@@ -266,6 +402,16 @@ void UndergroundDigging::program(SingleSwitchProgramEnvironment& env, ProControl
 
     //  Connect the controller.
     require_player(env.console, context, BUTTON_LCLICK);
+
+    m_unsolved_in_a_row = 0;
+    m_lost_in_a_row = 0;
+    BLINKS.reset();
+    if (WORK_OUT == WorkOut::ThisWall){
+        dig_this_wall(env, context);
+        GO_HOME_WHEN_DONE.run_end_of_program(context);
+        send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+        return;
+    }
 
     start(env, context);
 

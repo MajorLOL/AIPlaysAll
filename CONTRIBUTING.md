@@ -88,7 +88,7 @@ What the labels on [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/
 | `enhancement` | A new feature or an improvement. |
 | `consoles` | Another console as an output. |
 | `claude` | The AI in the program: the AI Assistant, AI Plays. |
-| `speed` | Makes the AutoStory faster. |
+| `speed` | Makes an Auto Story faster. |
 | `good first issue` | A small code change, good for a first pull request. |
 | `help wanted` | The maintainer would like someone to take this. |
 | `parked` | Looked at, not going on for now. |
